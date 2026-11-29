@@ -1,0 +1,158 @@
+import type {
+  AppState,
+  Camera,
+  PlaybackRun,
+  SearchFilters,
+  SearchResult,
+} from "../types";
+import { norm } from "../utils/format";
+export const activeRun = (c: Camera) =>
+  c.playlist.find(
+    (p) => p.mode !== "offline" && ["playing", "paused"].includes(p.status),
+  );
+export const queue = (c: Camera) =>
+  c.playlist.filter((p) => p.status === "waiting");
+export const isComplete = (s: AppState, p: PlaybackRun) =>
+  p.status === "played" &&
+  p.indexed >=
+    (s.sources.find((v) => v.id === p.sourceId)?.duration || Infinity);
+export const historyRuns = (s: AppState, c: Camera) =>
+  c.playlist.filter((p) => p.mode === "offline" || isComplete(s, p));
+export const databaseFrames = (s: AppState) =>
+  s.cameras.reduce(
+    (n, c) =>
+      n + c.playlist.reduce((m, p) => m + Math.floor(p.indexed * c.fps), 0),
+    0,
+  );
+export function resetReason(s: AppState, p: PlaybackRun): string {
+  if (p.mode === "offline") return "Chỉ áp dụng cho lượt Streaming.";
+  if (!isComplete(s, p)) return "Chỉ Reset khi đã phát và xử lý AI hoàn tất.";
+  if (s.saved.some((mark) => mark.id.startsWith(`r_${p.id}_`)))
+    return "Đã có kết quả tham chiếu trong Kho cá nhân hoặc Bộ sưu tập. Không thể Reset; kết quả đã lưu được giữ nguyên.";
+  if (!s.sources.find((v) => v.id === p.sourceId)?.available)
+    return "Chọn lại file nguồn trước khi Reset và phát lại.";
+  return "";
+}
+export function getResults(s: AppState): SearchResult[] {
+  const out: SearchResult[] = [];
+  for (const c of s.cameras)
+    for (const p of c.playlist) {
+      const src = s.sources.find((v) => v.id === p.sourceId);
+      if (
+        !src ||
+        !p.startAt ||
+        p.indexed < 1 ||
+        p.status === "waiting" ||
+        (p.mode === "offline" && !isComplete(s, p))
+      )
+        continue;
+      for (
+        let n = src.duration < 6 ? 1 : 6, j = 0;
+        n <= Math.min(p.indexed, src.duration);
+        n += 8, j++
+      ) {
+        const title = src.local
+          ? `Khung hình mô phỏng · ${src.name}`
+          : src.tags[Math.floor(j / 2) % src.tags.length] ||
+            "Cảnh giao thông mẫu";
+        out.push({
+          id: `r_${p.id}_${n}`,
+          playlistId: p.id,
+          sourceId: src.id,
+          cameraId: c.id,
+          title: title.charAt(0).toUpperCase() + title.slice(1),
+          offset: n,
+          availableUntil: p.elapsed,
+          indexedUntil: p.indexed,
+          time: new Date(
+            new Date(p.startAt).getTime() + n * 1000,
+          ).toISOString(),
+          scene: src.scene,
+          score: Math.round((0.95 - (j % 6) * 0.025) * 100) / 100,
+        });
+      }
+    }
+  return out;
+}
+export function candidates(
+  s: AppState,
+  q: SearchFilters = s.search,
+): SearchResult[] {
+  let list = getResults(s);
+  if (q.camera !== "all") list = list.filter((r) => r.cameraId === q.camera);
+  const fmt = (
+    r: SearchResult,
+    options: Intl.DateTimeFormatOptions,
+    locale = "en-GB",
+  ) =>
+    new Intl.DateTimeFormat(locale, {
+      timeZone: "Asia/Ho_Chi_Minh",
+      ...options,
+    }).format(new Date(r.time));
+  if (q.date)
+    list = list.filter(
+      (r) =>
+        fmt(
+          r,
+          { year: "numeric", month: "2-digit", day: "2-digit" },
+          "en-CA",
+        ) === q.date,
+    );
+  const hm = (r: SearchResult) =>
+    fmt(r, { hour: "2-digit", minute: "2-digit", hour12: false });
+  if (q.start) list = list.filter((r) => hm(r) >= q.start);
+  if (q.end) list = list.filter((r) => hm(r) <= q.end);
+  if (q.mode === "text") {
+    const words = norm(q.query)
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter(
+        (w) =>
+          w.length > 1 &&
+          ![
+            "tim",
+            "cac",
+            "nhung",
+            "doan",
+            "video",
+            "canh",
+            "co",
+            "mau",
+          ].includes(w),
+      );
+    if (words.length)
+      list = list
+        .map((r) => ({
+          ...r,
+          match:
+            words.filter((w) => norm(r.title).includes(w)).length /
+            words.length,
+        }))
+        .filter((r) => r.match >= 0.5)
+        .sort((a, b) => (b.match || 0) - (a.match || 0) || b.score - a.score);
+  } else if (q.referenceId) {
+    const ref = getResults(s).find((r) => r.id === q.referenceId);
+    if (ref)
+      list.sort(
+        (a, b) =>
+          Number(b.scene === ref.scene) - Number(a.scene === ref.scene) ||
+          b.score - a.score,
+      );
+  }
+  if (q.group) {
+    const seen = new Set<string>();
+    list = list.filter((r) => {
+      const key = `${r.playlistId}-${norm(r.title)}-${Math.floor(r.offset / 24)}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+  return list.sort(
+    q.sort === "newest"
+      ? (a, b) => Date.parse(b.time) - Date.parse(a.time)
+      : q.sort === "oldest"
+        ? (a, b) => Date.parse(a.time) - Date.parse(b.time)
+        : () => 0,
+  );
+}

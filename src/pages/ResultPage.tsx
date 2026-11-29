@@ -1,0 +1,270 @@
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useTrafficLens } from "../hooks/useTrafficLens";
+import { service } from "../services";
+import { getResults } from "../services/selectors";
+import { downloadFrame } from "../utils/downloadFrame";
+import { date, time } from "../utils/format";
+import { useFeedback } from "../app/Feedback";
+import { useBookmarkActions } from "../components/search/BookmarkActions";
+import { useVideoSeekKeys } from "../hooks/useVideoSeekKeys";
+import { Button, Icon, PageHead, Tag } from "../components/ui/primitives";
+import { Scene } from "../components/Scene";
+export default function ResultPage() {
+  const { id } = useParams(),
+    s = useTrafficLens(),
+    r = getResults(s).find((r) => r.id === id),
+    navigate = useNavigate(),
+    location = useLocation(),
+    ui = useFeedback(),
+    bookmarks = useBookmarkActions();
+  const [position, setPosition] = useState(r?.offset || 0),
+    [playing, setPlaying] = useState(false);
+  const src = s.sources.find((v) => v.id === r?.sourceId),
+    cam = s.cameras.find((c) => c.id === r?.cameraId),
+    m = s.saved.find((m) => m.id === id),
+    start = Math.max(0, (r?.offset || 0) - 10),
+    end = Math.min(
+      src?.duration || 0,
+      r?.availableUntil || 0,
+      (r?.offset || 0) + 10,
+    );
+  useVideoSeekKeys((delta) => {
+    setPosition((current) => Math.max(start, Math.min(end, current + delta)));
+  });
+  useEffect(() => {
+    setPosition(r?.offset || 0);
+    setPlaying(false);
+  }, [id, r?.offset]);
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(
+      () =>
+        setPosition((p) => {
+          if (p + 1 >= end) {
+            setPlaying(false);
+            return end;
+          }
+          return p + 1;
+        }),
+      1000,
+    );
+    return () => clearInterval(timer);
+  }, [playing, end]);
+  if (!r || !src || !cam)
+    return (
+      <PageHead
+        title="Không tìm thấy kết quả"
+        subtitle="Kết quả không còn trong dữ liệu mẫu hiện tại."
+        actions={
+          <Button onClick={() => navigate("/search")}>Về tra cứu</Button>
+        }
+      />
+    );
+  const returnTo =
+    (location.state as { returnTo?: string } | null)?.returnTo || "/search";
+  const frames = [-10, -5, 0, 5, 10]
+    .map((delta) => ({ offset: r.offset + delta, delta }))
+    .filter((f) => f.offset >= start && f.offset <= end);
+  return (
+    <>
+      <div className="back-row">
+        <Button variant="ghost" onClick={() => navigate(returnTo)}>
+          <Icon name="chevron-left" />
+          {returnTo === "/saved" ? "Quay lại kho cá nhân" : "Quay lại kết quả"}
+        </Button>
+      </div>
+      <PageHead
+        title="Chi tiết cảnh đã tìm thấy"
+        subtitle={`${cam.id} · ${cam.name} · ${date(r.time, true)} · Thời gian mô phỏng`}
+        eyebrow="KẾT QUẢ TRA CỨU"
+        actions={
+          <Button variant="primary" onClick={() => bookmarks.toggle(r.id)}>
+            <Icon name={m ? "check" : "bookmark"} />
+            {m ? "Đã lưu" : "Lưu kết quả"}
+          </Button>
+        }
+      />
+      <div className="detail-layout">
+        <div>
+          <section className="panel result-player">
+            <div className="result-stage">
+              <Scene scene={src.scene} time={position} />
+              <div className="player-corner">
+                <Icon name="camera" />
+                {cam.id}
+                <span>·</span>
+                {time(position)} trong file
+              </div>
+              {!playing && (
+                <div className="player-center">
+                  <Button
+                    variant="player-play"
+                    aria-label="Phát đoạn minh họa"
+                    onClick={() => {
+                      if (position >= end) setPosition(start);
+                      setPlaying(true);
+                    }}
+                  >
+                    <Icon name="play" />
+                  </Button>
+                </div>
+              )}
+            </div>
+            <div className="player-controls">
+              <p className="small muted">Phím ← / →: lùi hoặc tua 5 giây.</p>
+              <div className="row space-between">
+                <div className="actions">
+                  <Button
+                    variant="ghost small"
+                    onClick={() => setPosition(Math.max(start, position - 5))}
+                  >
+                    <Icon name="chevron-left" />
+                    Lùi 5 giây
+                  </Button>
+                  <Button
+                    variant="secondary small"
+                    onClick={() => {
+                      if (position >= end) setPosition(start);
+                      setPlaying(!playing);
+                    }}
+                  >
+                    <Icon name={playing ? "pause" : "play"} />
+                    {playing ? "Tạm dừng" : "Phát"}
+                  </Button>
+                  <Button
+                    variant="ghost small"
+                    onClick={() => setPosition(Math.min(end, position + 5))}
+                  >
+                    Tiến 5 giây
+                    <Icon name="chevron-right" />
+                  </Button>
+                </div>
+                <span className="small mono">
+                  {time(position)} / {time(end)}
+                </span>
+              </div>
+              <input
+                aria-label="Vị trí xem video"
+                type="range"
+                min={start}
+                max={end}
+                step={1}
+                value={position}
+                onChange={(e) => setPosition(Number(e.target.value))}
+              />
+              <div className="row space-between small muted">
+                <span>Đoạn từ {time(start)}</span>
+                <span>Đến {time(end)}</span>
+              </div>
+            </div>
+          </section>
+          <section className="panel section-gap">
+            <header className="panel-head">
+              <h2>Các khung hình lân cận</h2>
+              <span className="small muted">Chọn để xem tại thời điểm đó</span>
+            </header>
+            <div className="panel-body filmstrip">
+              {frames.map((f) => (
+                <button
+                  key={f.offset}
+                  className={`filmstrip-item ${position === f.offset ? "selected" : ""}`}
+                  onClick={() => setPosition(f.offset)}
+                >
+                  <Scene scene={src.scene} time={f.offset} label="" />
+                  <span>
+                    {f.delta === 0
+                      ? "Kết quả tìm được"
+                      : `${f.delta > 0 ? "+" : ""}${f.delta} giây`}
+                  </span>
+                  <small>{time(f.offset)}</small>
+                </button>
+              ))}
+            </div>
+          </section>
+          <p className="section-note">
+            Các cảnh mẫu là hình minh họa có chuyển động mô phỏng. Thanh tua này
+            chỉ đổi phần đang xem; không điều khiển camera hoặc pipeline.
+          </p>
+        </div>
+        <aside className="panel result-info">
+          <div className="panel-body">
+            <Tag tone="blue">KẾT QUẢ MẪU</Tag>
+            <h2>{r.title}</h2>
+            <dl className="meta-list">
+              {[
+                ["Camera", `${cam.id} · ${cam.name}`],
+                ["Video nguồn", src.name],
+                ["Thời điểm trong file", time(r.offset)],
+                ["Ngày mô phỏng", date(r.time, true)],
+                [
+                  "Điểm tương đồng mẫu",
+                  `${r.score.toFixed(2)} · Không phải xác suất`,
+                ],
+                ["Dữ liệu đã xử lý tới", time(r.indexedUntil)],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="divider" />
+            <div className="stack">
+              <Button
+                variant="primary"
+                onClick={() =>
+                  void ui.attempt(
+                    async () => {
+                      await service.command({
+                        type: "search.update",
+                        patch: {
+                          mode: "image",
+                          referenceId: r.id,
+                          imageName: `Khung hình ${r.cameraId} tại ${time(r.offset)}`,
+                          executed: false,
+                          camera: "all",
+                        },
+                      });
+                      navigate("/search");
+                    },
+                    "Đã dùng khung hình làm ảnh tham chiếu. Bấm Tìm kiếm.",
+                    false,
+                  )
+                }
+              >
+                <Icon name="image" />
+                Tìm cảnh tương tự
+              </Button>
+              <Button
+                onClick={() =>
+                  void ui.attempt(() => downloadFrame(r), undefined, false)
+                }
+              >
+                <Icon name="download" />
+                Tải ảnh minh họa
+              </Button>
+              {m && (
+                <Button onClick={() => bookmarks.collections(r.id)}>
+                  <Icon name="folder" />
+                  Thêm vào bộ sưu tập
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                onClick={() => navigate(`/camera/${cam.id}`)}
+              >
+                <Icon name="camera" />
+                Mở camera nguồn
+              </Button>
+            </div>
+            <p className="small muted section-gap">
+              Tìm cảnh tương tự hỗ trợ tra cứu nhiều nguồn; không xác nhận cùng
+              một phương tiện.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </>
+  );
+}

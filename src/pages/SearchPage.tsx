@@ -1,0 +1,352 @@
+import { useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import { useTrafficLens } from "../hooks/useTrafficLens";
+import { service } from "../services";
+import { candidates, getResults } from "../services/selectors";
+import { getImageQuery, setImageQuery } from "../services/imageQuery";
+import type { SearchState } from "../types";
+import { useFeedback } from "../app/Feedback";
+import { useSearchHistory } from "../components/search/HistoryDrawer";
+import { ResultCard } from "../components/search/ResultCard";
+import { Scene } from "../components/Scene";
+import { Button, Field, Icon, PageHead } from "../components/ui/primitives";
+export default function SearchPage() {
+  const s = useTrafficLens(),
+    q = s.search,
+    ui = useFeedback(),
+    history = useSearchHistory(),
+    navigate = useNavigate(),
+    ref = useRef<HTMLInputElement>(null),
+    results = getResults(s),
+    img = results.find((r) => r.id === q.referenceId);
+  const update = (patch: Partial<SearchState>) =>
+    void ui.attempt(
+      () => service.command({ type: "search.update", patch }),
+      undefined,
+      false,
+    );
+  const run = (addHistory = true) =>
+    void ui.attempt(
+      () => service.command({ type: "search.execute", history: addHistory }),
+      undefined,
+      false,
+    );
+  const clear = () =>
+    update({ camera: "all", date: "", start: "", end: "", executed: false });
+  let list = q.snapshotIds
+    .map((id) => results.find((r) => r.id === id))
+    .filter((r): r is NonNullable<typeof r> => !!r);
+  list.sort(
+    q.sort === "newest"
+      ? (a, b) => Date.parse(b.time) - Date.parse(a.time)
+      : q.sort === "oldest"
+        ? (a, b) => Date.parse(a.time) - Date.parse(b.time)
+        : (a, b) => b.score - a.score,
+  );
+  const pages = Math.max(1, Math.ceil(list.length / 6)),
+    page = Math.min(q.page, pages);
+  return (
+    <>
+      <PageHead
+        title="Tìm đúng cảnh bạn cần."
+        eyebrow="TRA CỨU THÔNG MINH"
+        subtitle="Nhập mô tả hoặc chọn ảnh. Bộ lọc giúp giới hạn camera và thời gian."
+        actions={
+          <Button onClick={history.open}>
+            <Icon name="clock" />
+            Lịch sử
+          </Button>
+        }
+      />
+      <section className="panel hero-search">
+        <div className="search-mode" role="tablist" aria-label="Cách tìm kiếm">
+          {(["text", "image"] as const).map((mode) => (
+            <button
+              key={mode}
+              className={`tab ${q.mode === mode ? "active" : ""}`}
+              role="tab"
+              aria-selected={q.mode === mode}
+              onClick={() => update({ mode, executed: false })}
+            >
+              <Icon name={mode === "text" ? "search" : "image"} />
+              {mode === "text" ? "Bằng văn bản" : "Bằng hình ảnh"}
+            </button>
+          ))}
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            run();
+          }}
+        >
+          <div className="query-area">
+            {q.mode === "text" ? (
+              <>
+                <label className="screenreader-only" htmlFor="query">
+                  Mô tả cảnh cần tìm
+                </label>
+                <textarea
+                  id="query"
+                  className="query-input"
+                  rows={2}
+                  placeholder="Ví dụ: Xe tải màu trắng ở giao lộ"
+                  value={q.query}
+                  onChange={(e) => update({ query: e.target.value })}
+                />
+              </>
+            ) : (
+              <div className="image-query">
+                {img ? (
+                  <div className="image-query-thumb">
+                    <Scene scene={img.scene} label="" />
+                  </div>
+                ) : getImageQuery() ? (
+                  <img
+                    src={getImageQuery()?.url}
+                    alt="Ảnh tham chiếu đã chọn"
+                  />
+                ) : (
+                  <div className="image-query-placeholder">
+                    <Icon name="image" />
+                  </div>
+                )}
+                <div>
+                  <strong>{q.imageName || "Chọn một ảnh giao thông"}</strong>
+                  <p className="muted small">
+                    Tìm các cảnh có nội dung hình ảnh tương tự.
+                  </p>
+                  <input
+                    ref={ref}
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      if (!file.type.startsWith("image/")) {
+                        ui.toast("Chọn một file ảnh.");
+                        return;
+                      }
+                      setImageQuery(file);
+                      update({
+                        imageName: file.name,
+                        referenceId: null,
+                        executed: false,
+                      });
+                    }}
+                  />
+                  <Button
+                    variant="secondary small"
+                    onClick={() => ref.current?.click()}
+                  >
+                    <Icon name="upload" />
+                    {q.imageName ? "Đổi ảnh" : "Chọn ảnh"}
+                  </Button>
+                  {q.imageName && (
+                    <Button
+                      variant="ghost small"
+                      onClick={() => {
+                        setImageQuery();
+                        update({
+                          imageName: "",
+                          referenceId: null,
+                          executed: false,
+                        });
+                      }}
+                    >
+                      Bỏ ảnh
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+            <Button variant="primary search-submit" type="submit">
+              <Icon name="search" />
+              Tìm kiếm
+            </Button>
+          </div>
+          {q.mode === "text" ? (
+            <div className="suggestions">
+              <span>Thử tìm:</span>
+              {["Xe tải màu trắng", "Xe buýt màu vàng", "Ô tô màu xanh"].map(
+                (query) => (
+                  <Button
+                    variant="suggestion-chip"
+                    key={query}
+                    onClick={() =>
+                      void ui.attempt(
+                        async () => {
+                          await service.command({
+                            type: "search.update",
+                            patch: { query, mode: "text" },
+                          });
+                          await service.command({
+                            type: "search.execute",
+                            history: true,
+                          });
+                        },
+                        undefined,
+                        false,
+                      )
+                    }
+                  >
+                    {query}
+                  </Button>
+                ),
+              )}
+            </div>
+          ) : (
+            <p className="section-note">
+              Bản mẫu minh họa luồng tìm bằng ảnh; các kết quả mẫu chưa được so
+              khớp bằng AI.
+            </p>
+          )}
+          <div className="search-filters">
+            <Field label="Camera">
+              <select
+                value={q.camera}
+                onChange={(e) => update({ camera: e.target.value })}
+              >
+                <option value="all">Tất cả camera</option>
+                {s.cameras.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.id} · {c.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Ngày mô phỏng">
+              <input
+                type="date"
+                value={q.date}
+                onChange={(e) => update({ date: e.target.value })}
+              />
+            </Field>
+            <Field label="Từ giờ">
+              <input
+                type="time"
+                value={q.start}
+                onChange={(e) => update({ start: e.target.value })}
+              />
+            </Field>
+            <Field label="Đến giờ">
+              <input
+                type="time"
+                value={q.end}
+                onChange={(e) => update({ end: e.target.value })}
+              />
+            </Field>
+            <Button variant="ghost small" onClick={clear}>
+              Xóa bộ lọc
+            </Button>
+          </div>
+          <div className="search-options">
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={q.group}
+                onChange={(e) => update({ group: e.target.checked })}
+              />
+              <span>Gộp các khung hình gần nhau</span>
+            </label>
+            <span className="small muted">
+              Chỉ tra cứu dữ liệu đã được xử lý.
+            </span>
+          </div>
+        </form>
+      </section>
+      {q.executed ? (
+        <>
+          <div className="results-toolbar">
+            <div>
+              <h2>{list.length} kết quả mẫu</h2>
+              <span className="muted small">
+                Điểm xếp hạng là số minh họa, không phải phần trăm chính xác.
+              </span>
+            </div>
+            <div className="actions">
+              <Button variant="secondary small" onClick={() => run(false)}>
+                <Icon name="refresh" />
+                Cập nhật kết quả
+              </Button>
+              <select
+                className="sort-select"
+                aria-label="Sắp xếp kết quả"
+                value={q.sort}
+                onChange={(e) =>
+                  update({ sort: e.target.value as SearchState["sort"] })
+                }
+              >
+                <option value="relevance">Độ liên quan</option>
+                <option value="newest">Mới nhất</option>
+                <option value="oldest">Cũ nhất</option>
+              </select>
+            </div>
+          </div>
+          <div className="new-results-hint">
+            {candidates(s).some((r) => !q.snapshotIds.includes(r.id))
+              ? "Có dữ liệu mới. Bấm Cập nhật kết quả để tìm lại."
+              : ""}
+          </div>
+          {list.length ? (
+            <>
+              <div className="grid cards-3 results-grid">
+                {list.slice((page - 1) * 6, page * 6).map((r) => (
+                  <ResultCard result={r} key={r.id} />
+                ))}
+              </div>
+              <div className="pagination">
+                <span className="muted small">
+                  Trang {page} / {pages}
+                </span>
+                <div className="actions">
+                  <Button
+                    variant="secondary small"
+                    disabled={page <= 1}
+                    onClick={() => update({ page: page - 1 })}
+                  >
+                    Trang trước
+                  </Button>
+                  <Button
+                    variant="secondary small"
+                    disabled={page >= pages}
+                    onClick={() => update({ page: page + 1 })}
+                  >
+                    Trang sau
+                  </Button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <section className="panel empty">
+              <Icon name="search" />
+              <h2>Chưa có kết quả phù hợp</h2>
+              <p>
+                Thử mô tả ngắn hơn, mở rộng bộ lọc hoặc phát thêm video từ
+                camera.
+              </p>
+              <div className="actions">
+                <Button onClick={clear}>Xóa bộ lọc</Button>
+                <Button
+                  variant="primary"
+                  onClick={() => navigate("/manage/cameras")}
+                >
+                  Mở camera
+                </Button>
+              </div>
+            </section>
+          )}
+        </>
+      ) : (
+        <section className="panel empty">
+          <Icon name="search" />
+          <h2>Sẵn sàng tra cứu</h2>
+          <p>
+            Nhập mô tả hoặc chọn ảnh, sau đó bấm Tìm kiếm. Các bộ lọc được áp
+            dụng cùng lúc.
+          </p>
+        </section>
+      )}
+    </>
+  );
+}
