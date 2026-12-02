@@ -1,0 +1,3 @@
+# Optional licence-plate OCR (TL_ENABLE_OCR=true). PaddleOCR 2.x API.
+paddlepaddle==2.6.2
+paddleocr==2.8.1

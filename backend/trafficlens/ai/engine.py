@@ -1,0 +1,222 @@
+"""Inference engine: detection → per-run ByteTrack → selective appearance embedding, colour and OCR.
+
+Only "good" crops are embedded (first sighting, or a crop at least 15 % better than the best so far,
+at most ``max_embeddings`` per track): CLIP is the expensive part on CPU, detection runs on every
+sampled frame.
+"""
+
+from __future__ import annotations
+
+import base64
+import logging
+import threading
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+import cv2
+import numpy as np
+
+from ..domain.vocabulary import COLOR_PROMPTS
+from .models import Detector, ImageEmbedder, PlateReader, TextEmbedder
+
+logger = logging.getLogger(__name__)
+
+CLASS_IDS = {"bicycle": 1, "car": 2, "motorcycle": 3, "bus": 5, "truck": 7}
+ID_CLASSES = {v: k for k, v in CLASS_IDS.items()}
+
+
+class TrackerFactory:
+    """ByteTrack (two-stage association of high/low confidence detections), Roboflow ``trackers``."""
+
+    def __init__(self, fps: int, lost_seconds: float) -> None:
+        self.fps = fps
+        self.lost_seconds = lost_seconds
+
+    def create(self):
+        from trackers import ByteTrackTracker
+
+        return ByteTrackTracker(
+            lost_track_buffer=int(self.lost_seconds * 30),  # expressed in 30-FPS frames
+            frame_rate=float(max(self.fps, 1)),
+            track_activation_threshold=0.3,
+            minimum_consecutive_frames=1,
+            high_conf_det_threshold=0.5,
+        )
+
+
+def update_tracker(
+    tracker, detections: list[tuple[str, float, tuple[float, float, float, float]]], timestamp: float
+):
+    import supervision as sv
+
+    if detections:
+        xyxy = np.array([d[2] for d in detections], dtype=np.float32)
+        conf = np.array([d[1] for d in detections], dtype=np.float32)
+        cls = np.array([CLASS_IDS[d[0]] for d in detections], dtype=int)
+    else:
+        xyxy, conf, cls = np.empty((0, 4), dtype=np.float32), np.empty(0, dtype=np.float32), np.empty(0, dtype=int)
+    tracked = tracker.update(sv.Detections(xyxy=xyxy, confidence=conf, class_id=cls), timestamp=timestamp)
+    return [
+        (int(tid), ID_CLASSES.get(int(c), "car"), float(p), tuple(float(v) for v in box))
+        for box, p, c, tid in zip(tracked.xyxy, tracked.confidence, tracked.class_id, tracked.tracker_id, strict=True)
+        if int(tid) >= 0  # -1: not (yet) confirmed as a track
+    ]
+
+
+@dataclass
+class _RunState:
+    tracker: Any
+    best_quality: dict[int, float] = field(default_factory=dict)
+    embeddings: dict[int, int] = field(default_factory=dict)
+    last_used: float = field(default_factory=time.time)
+
+
+class InferenceEngine:
+    def __init__(
+        self,
+        detector: Detector,
+        image_embedder: ImageEmbedder,
+        text_embedder: TextEmbedder,
+        tracker_factory: TrackerFactory,
+        plate_reader: PlateReader | None = None,
+        max_embeddings: int = 6,
+        improvement: float = 1.15,
+        idle_seconds: float = 900,
+    ) -> None:
+        self.detector = detector
+        self.image_embedder = image_embedder
+        self.text_embedder = text_embedder
+        self.tracker_factory = tracker_factory
+        self.plate_reader = plate_reader
+        self.max_embeddings = max_embeddings
+        self.improvement = improvement
+        self.idle_seconds = idle_seconds
+        self._runs: dict[str, _RunState] = {}
+        self._lock = threading.Lock()
+        self._color_names = list(COLOR_PROMPTS)
+        self._color_vectors = image_embedder.embed_prompts([COLOR_PROMPTS[c] for c in self._color_names])
+
+    # ------------------------------------------------------------------ public API
+    def detect(self, frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        frames = sorted(frames, key=lambda f: (f["runId"], int(f["frameNo"])))
+        out: list[dict[str, Any]] = []
+        with self._lock:  # trackers are stateful and must see frames in order
+            self._evict()
+            pending: list[tuple[dict[str, Any], np.ndarray]] = []
+            for frame in frames:
+                image = decode(frame["jpegB64"])
+                state = self._state(frame["runId"])
+                tracked = update_tracker(state.tracker, self.detector.detect(image), int(frame["offsetMs"]) / 1000.0)
+                h, w = image.shape[:2]
+                detections = []
+                for track_no, cls, conf, box in tracked:
+                    det: dict[str, Any] = {
+                        "trackNo": track_no,
+                        "cls": cls,
+                        "conf": round(conf, 4),
+                        "bbox": [round(v, 1) for v in box],
+                        "quality": round(quality(image, box, conf), 5),
+                    }
+                    if self._should_embed(state, track_no, det["quality"]):
+                        crop = crop_box(image, box)
+                        if crop.size:
+                            pending.append((det, crop))
+                    detections.append(det)
+                out.append({"runId": frame["runId"], "frameNo": frame["frameNo"], "offsetMs": frame["offsetMs"],
+                            "detections": detections, "width": w, "height": h})
+            self._describe(pending)
+        return out
+
+    def embed_text(self, texts: list[str]) -> list[list[float]]:
+        return self.text_embedder.embed_texts(texts).astype(float).tolist()
+
+    def release(self, run_id: str) -> None:
+        with self._lock:
+            self._runs.pop(run_id, None)
+
+    # ------------------------------------------------------------------ internals
+    def _state(self, run_id: str) -> _RunState:
+        state = self._runs.get(run_id)
+        if state is None:
+            state = _RunState(tracker=self.tracker_factory.create())
+            self._runs[run_id] = state
+        state.last_used = time.time()
+        return state
+
+    def _evict(self) -> None:
+        cutoff = time.time() - self.idle_seconds
+        for run_id in [r for r, s in self._runs.items() if s.last_used < cutoff]:
+            del self._runs[run_id]
+
+    def _should_embed(self, state: _RunState, track_no: int, q: float) -> bool:
+        best = state.best_quality.get(track_no)
+        count = state.embeddings.get(track_no, 0)
+        if best is not None and (count >= self.max_embeddings or q < best * self.improvement):
+            return False
+        state.best_quality[track_no] = q if best is None else max(best, q)
+        state.embeddings[track_no] = count + 1
+        return True
+
+    def _describe(self, pending: list[tuple[dict[str, Any], np.ndarray]]) -> None:
+        if not pending:
+            return
+        vectors = self.image_embedder.embed_images([crop for _, crop in pending])
+        sims = vectors @ self._color_vectors.T * 100.0
+        probs = np.exp(sims - sims.max(axis=1, keepdims=True))
+        probs /= probs.sum(axis=1, keepdims=True)
+        for (det, crop), vector, p in zip(pending, vectors, probs, strict=True):
+            best = int(np.argmax(p))
+            info: dict[str, Any] = {
+                "embedding": [round(float(v), 6) for v in vector],
+                "color": self._color_names[best],
+                "colorConf": round(float(p[best]), 4),
+                "jpegB64": thumbnail(crop),
+            }
+            if self.plate_reader is not None and crop.shape[0] >= 64 and det["cls"] != "bicycle":
+                try:
+                    reading = self.plate_reader.read(crop)
+                except Exception:
+                    logger.exception("OCR failed")
+                    reading = None
+                if reading:
+                    info["plate"], info["plateConf"] = reading[0], round(reading[1], 4)
+            det["crop"] = info
+
+
+def decode(jpeg_b64: str) -> np.ndarray:
+    data = np.frombuffer(base64.b64decode(jpeg_b64), dtype=np.uint8)
+    image = cv2.imdecode(data, cv2.IMREAD_COLOR)
+    if image is None:
+        raise ValueError("Khung hình JPEG không hợp lệ")
+    return image
+
+
+def crop_box(image: np.ndarray, box, pad: float = 0.06) -> np.ndarray:
+    h, w = image.shape[:2]
+    x1, y1, x2, y2 = box
+    px, py = (x2 - x1) * pad, (y2 - y1) * pad
+    return image[max(0, int(y1 - py)) : min(h, int(y2 + py)), max(0, int(x1 - px)) : min(w, int(x2 + px))]
+
+
+def quality(image: np.ndarray, box, conf: float) -> float:
+    """Best-shot score: size × confidence × sharpness, penalised when cut by the frame border."""
+    h, w = image.shape[:2]
+    x1, y1, x2, y2 = box
+    area = max(0.0, (x2 - x1) * (y2 - y1)) / float(w * h)
+    crop = crop_box(image, box, pad=0)
+    sharp = 0.0
+    if crop.size:
+        gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+        sharp = min(float(cv2.Laplacian(gray, cv2.CV_64F).var()) / 500.0, 1.0)
+    border = 0.5 if x1 <= 2 or y1 <= 2 or x2 >= w - 2 or y2 >= h - 2 else 1.0
+    return float(np.sqrt(area) * conf * (0.5 + 0.5 * sharp) * border)
+
+
+def thumbnail(crop: np.ndarray, max_side: int = 320) -> str:
+    h, w = crop.shape[:2]
+    scale = min(1.0, max_side / max(h, w))
+    if scale < 1.0:
+        crop = cv2.resize(crop, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+    ok, buf = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 85])
+    return base64.b64encode(buf.tobytes()).decode() if ok else ""

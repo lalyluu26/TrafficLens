@@ -1,0 +1,118 @@
+"""Upload video → virtual camera → Kafka (in-memory) → Spark batch processor → AI → index → search/trace."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from fakes import write_video
+from helpers import PipelineHarness, camera, cmd, state
+
+
+def upload(client, paths: list[Path]) -> list[str]:
+    files = [("files", (p.name, p.read_bytes(), "video/mp4")) for p in paths]
+    response = client.post("/api/videos", files=files)
+    assert response.status_code == 201, response.text
+    return response.json()["ids"]
+
+
+def test_offline_upload_to_search_and_cross_camera_trace(client, container, bus, tmp_path):
+    videos = [write_video(tmp_path / f"cam{i}.mp4", seconds=4) for i in (1, 2, 3)]
+    ids = upload(client, videos)
+    s = state(container)
+    assert [v["name"] for v in s["sources"]] == ["cam1.mp4", "cam2.mp4", "cam3.mp4"]
+    assert s["sources"][0]["local"] is True and s["sources"][0]["objectUrl"].endswith(f"/media/videos/{ids[0]}")
+    assert s["sources"][0]["recordedAt"].startswith("2026-11-30T00:00:00")
+    assert s["sources"][0]["duration"] == 4
+
+    harness = PipelineHarness(container, bus)
+    for cam_id, source_id in zip(("CAM-01", "CAM-02", "CAM-03"), ids):
+        cmd(container, {"type": "offline.process", "cameraId": cam_id, "sourceId": source_id})
+        harness.pump()  # sequential, so CAM-01's track exists when CAM-02's is linked
+
+    for cam_id in ("CAM-01", "CAM-02", "CAM-03"):
+        run = camera(container, cam_id)["playlist"][0]
+        assert run["status"] == "played" and run["indexed"] == 4, run
+
+    # Natural-language search: attribute pre-filter (truck, white) + camera from the gazetteer.
+    cmd(container, {"type": "search.update", "patch": {"mode": "text", "query": "xe tải màu trắng ở ngã tư Hàng Xanh"}})
+    cmd(container, {"type": "search.execute", "history": True})
+    s = state(container)
+    parsed = s["search"]["parsed"]
+    assert parsed["filters"]["vehicleType"] == ["truck"] and parsed["filters"]["cameras"] == ["CAM-01"]
+    assert parsed["filters"]["color"] == ["white"]
+    assert len(s["search"]["snapshotIds"]) == 1
+    result = next(r for r in s["results"] if r["id"] == s["search"]["snapshotIds"][0])
+    assert result["id"].startswith(f"r_{camera(container, 'CAM-01')['playlist'][0]['id']}_")
+    assert result["cameraId"] == "CAM-01" and result["vehicleType"] == "truck" and result["color"] == "white"
+    assert result["title"] == "Xe tải màu trắng"
+    assert result["time"].startswith("2026-11-30T00:00:0")  # event time = recorded_at + offset
+    thumb = client.get(result["thumbnailUrl"].replace("http://testserver", ""))
+    assert thumb.status_code == 200 and thumb.headers["content-type"] == "image/jpeg"
+
+    # Online MTMC linking gave the three sightings one global identity.
+    globals_ = {r["globalId"] for r in s["results"]}
+    assert len(globals_) == 1
+
+    # "... rồi đi đâu?" → trace intent → route over the three cameras.
+    cmd(container, {"type": "search.update", "patch": {"query": "xe tải màu trắng qua Hàng Xanh ngày 30/11/2026 rồi đi đâu"}})
+    cmd(container, {"type": "search.execute", "history": False})
+    s = state(container)
+    assert s["search"]["parsed"]["intent"] == "trace"
+    trace = s["trace"]
+    assert trace["status"] == "done" and trace["method"] == "global_id"
+    assert [step["cameraId"] for step in trace["steps"]] == ["CAM-01", "CAM-02", "CAM-03"]
+    assert {step["resultId"] for step in trace["steps"]} <= {r["id"] for r in s["results"]}
+
+    # Count intent → statistics.
+    cmd(container, {"type": "search.update", "patch": {"query": "có bao nhiêu xe tải"}})
+    cmd(container, {"type": "search.execute", "history": False})
+    stats = state(container)["search"]["stats"]
+    assert stats["total"] == 3 and stats["byCamera"] == {"CAM-01": 1, "CAM-02": 1, "CAM-03": 1}
+
+    # "Tìm cảnh tương tự" from a result uses its appearance vector.
+    cmd(container, {"type": "search.update", "patch": {"mode": "image", "referenceId": result["id"], "imageName": "ref"}})
+    cmd(container, {"type": "search.execute", "history": False})
+    similar = state(container)["search"]["snapshotIds"]
+    assert result["id"] not in similar and len(similar) == 2
+
+
+def test_trace_by_expansion_without_global_ids(client, container, bus, tmp_path):
+    ids = upload(client, [write_video(tmp_path / f"cam{i}.mp4", seconds=4) for i in (1, 2)])
+    harness = PipelineHarness(container, bus)
+    for cam_id, source_id in zip(("CAM-01", "CAM-02"), ids):
+        cmd(container, {"type": "offline.process", "cameraId": cam_id, "sourceId": source_id})
+        harness.pump()
+    from trafficlens.db.models import TrackRow
+
+    with container.ctx.db.session() as s:  # forget online links: force topology expansion
+        for row in s.query(TrackRow):
+            row.global_id = None
+        seed = s.query(TrackRow).filter(TrackRow.camera_id == "CAM-01").one().id
+    cmd(container, {"type": "trace.start", "resultId": seed})
+    trace = state(container)["trace"]
+    assert trace["method"] == "expansion"
+    assert [step["cameraId"] for step in trace["steps"]] == ["CAM-01", "CAM-02"]
+    assert trace["steps"][1]["method"] == "reid"
+    cmd(container, {"type": "trace.clear"})
+    assert "trace" not in state(container)
+
+
+def test_streaming_run_plays_in_real_time_and_reset_purges_index(client, container, bus, tmp_path):
+    (source_id,) = upload(client, [write_video(tmp_path / "cam1.mp4", seconds=3)])
+    cmd(container, {"type": "queue.add", "cameraId": "CAM-01", "sourceIds": [source_id]})
+    cmd(container, {"type": "camera.control", "id": "CAM-01"})
+    PipelineHarness(container, bus).pump(timeout=20)
+    cam = camera(container, "CAM-01")
+    run = cam["playlist"][0]
+    assert run["status"] == "played" and run["elapsed"] == 3 and run["indexed"] == 3
+    assert run["kafka"] == run["spark"] == run["ai"] == 3
+    assert cam["state"] == "finished"
+    assert container.ctx.vectors.count() == 1
+    monitor = state(container)["monitor"]
+    assert monitor["tracksIndexed"] == 1 and sum(monitor["ingestRate"]) > 0
+
+    cmd(container, {"type": "stream.reset", "cameraId": "CAM-01", "runId": run["id"]})
+    assert container.ctx.vectors.count() == 0
+    cam = camera(container, "CAM-01")
+    assert cam["playlist"][0]["status"] == "waiting" and cam["state"] == "ready"
+    assert state(container)["monitor"]["tracksIndexed"] == 0

@@ -1,0 +1,7 @@
+# Install torch first from the CPU index (see Dockerfile.ai), or the CUDA index on a GPU machine.
+-r api.txt
+ultralytics>=8.3,<9
+sentence-transformers>=3.3,<6
+supervision>=0.26
+trackers>=2.7,<3
+pillow>=10

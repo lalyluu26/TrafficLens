@@ -1,0 +1,200 @@
+# TrafficLens backend stack: Kafka · Spark · AI service · PostgreSQL · Qdrant · object storage · API · Virtual cameras.
+# Start:  docker compose up -d --build      Frontend: VITE_SERVICE_MODE=api npm run dev
+#
+# Object storage (original videos, evidence thumbnails):
+#   default  → shared Docker volume "object-store" (TL_STORAGE_BACKEND=local), no extra image needed.
+#   S3/MinIO → TL_STORAGE_BACKEND=s3 docker compose --profile s3 up -d --build
+#              (MinIO removed its images from Docker Hub; the profile uses Chainguard's MinIO build.)
+name: trafficlens
+
+x-backend-env: &backend-env
+  TL_DATABASE_URL: postgresql+psycopg://trafficlens:trafficlens@postgres:5432/trafficlens
+  TL_KAFKA_BOOTSTRAP: kafka:19092
+  TL_QDRANT_URL: http://qdrant:6333
+  TL_STORAGE_BACKEND: ${TL_STORAGE_BACKEND:-local}
+  TL_LOCAL_STORAGE_DIR: /objects
+  TL_S3_ENDPOINT: http://minio:9000
+  TL_S3_ACCESS_KEY: trafficlens
+  TL_S3_SECRET_KEY: trafficlens-secret
+  TL_S3_BUCKET: trafficlens
+  TL_AI_SERVICE_URL: http://ai:8100
+  TL_DATASET_CONFIG: /app/config/dataset.yaml
+  TL_SAMPLE_FPS: ${TL_SAMPLE_FPS:-2}
+  TL_TIMEZONE: Asia/Ho_Chi_Minh
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: trafficlens
+      POSTGRES_PASSWORD: trafficlens
+      POSTGRES_DB: trafficlens
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trafficlens"]
+      interval: 5s
+      retries: 20
+
+  qdrant:
+    image: qdrant/qdrant:v1.15.4
+    volumes: [qdrant-data:/qdrant/storage]
+    ports: ["6333:6333"]
+
+  # Optional S3-compatible store (profile "s3"). The image runs as uid 65532, hence the chown step.
+  minio-init:
+    image: busybox:1.37
+    profiles: [s3]
+    command: ["chown", "-R", "65532:65532", "/data"]
+    volumes: [minio-data:/data]
+    restart: "no"
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    profiles: [s3]
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: trafficlens
+      MINIO_ROOT_PASSWORD: trafficlens-secret
+    volumes: [minio-data:/data]
+    ports: ["9000:9000", "9001:9001"]
+    depends_on:
+      minio-init: {condition: service_completed_successfully}
+
+  kafka:
+    image: apache/kafka:3.8.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: CONTROLLER://:29093,PLAINTEXT://:19092,PLAINTEXT_HOST://:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:19092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_MESSAGE_MAX_BYTES: 8388608
+      KAFKA_REPLICA_FETCH_MAX_BYTES: 8388608
+      KAFKA_LOG_RETENTION_HOURS: 48
+    ports: ["9092:9092"]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --list"]
+      interval: 10s
+      retries: 20
+
+  kafka-init:
+    image: apache/kafka:3.8.0
+    depends_on:
+      kafka: {condition: service_healthy}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for spec in tl.frames:3 tl.control:1 tl.progress:3 tl.events:1; do
+          topic=$${spec%%:*}; parts=$${spec##*:}
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+            --topic $$topic --partitions $$parts --replication-factor 1 --config max.message.bytes=8388608
+        done
+    restart: "no"
+
+  ai:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.ai
+      args:
+        WITH_OCR: ${TL_WITH_OCR:-false}
+    environment:
+      <<: *backend-env
+      TL_ENABLE_OCR: ${TL_WITH_OCR:-false}
+      TL_DEVICE: ${TL_DEVICE:-cpu}
+    volumes: [model-cache:/models]
+    ports: ["8100:8100"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8100/health')"]
+      interval: 15s
+      start_period: 300s
+      retries: 40
+
+  api:
+    build: ./backend
+    environment:
+      <<: *backend-env
+      TL_PUBLIC_API_URL: ${TL_PUBLIC_API_URL:-http://localhost:8000/api}
+      TL_CORS_ORIGINS: '["http://localhost:5173","http://127.0.0.1:5173"]'
+      TL_LLM_BASE_URL: ${TL_LLM_BASE_URL:-}
+      TL_LLM_API_KEY: ${TL_LLM_API_KEY:-}
+      TL_LLM_MODEL: ${TL_LLM_MODEL:-}
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+      qdrant: {condition: service_started}
+    volumes: [object-store:/objects]
+    ports: ["8000:8000"]
+
+  simulator:
+    build: ./backend
+    command: ["python", "-m", "trafficlens.simulator.main"]
+    environment:
+      <<: *backend-env
+      TL_CACHE_DIR: /cache
+    volumes: [video-cache:/cache, object-store:/objects]
+    depends_on:
+      api: {condition: service_started}
+      kafka-init: {condition: service_completed_successfully}
+
+  spark-master:
+    build: {context: ./backend, dockerfile: Dockerfile.spark}
+    init: true
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-master"]
+    ports: ["8080:8080", "7077:7077"]
+
+  spark-worker:
+    build: {context: ./backend, dockerfile: Dockerfile.spark}
+    init: true
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
+    environment:
+      SPARK_WORKER_CORES: ${SPARK_WORKER_CORES:-2}
+      SPARK_WORKER_MEMORY: ${SPARK_WORKER_MEMORY:-2g}
+    depends_on: [spark-master]
+    ports: ["8081:8081"]
+
+  spark-stream:
+    build: {context: ./backend, dockerfile: Dockerfile.spark}
+    init: true
+    user: root  # writes thumbnails into the shared object-store volume
+    command:
+      - /opt/spark/bin/spark-submit
+      - --master
+      - spark://spark-master:7077
+      - --conf
+      - spark.driver.host=spark-stream
+      - --conf
+      - spark.jars.ivy=/tmp/ivy
+      - --conf
+      - spark.executor.memory=1g
+      - --packages
+      - org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3
+      - /app/spark/stream_job.py
+    environment:
+      <<: *backend-env
+      TL_SPARK_CHECKPOINT_DIR: /checkpoints/frames
+    volumes: [spark-checkpoints:/checkpoints, ivy-cache:/tmp/ivy, object-store:/objects]
+    depends_on:
+      spark-worker: {condition: service_started}
+      kafka-init: {condition: service_completed_successfully}
+      ai: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+    restart: on-failure
+
+volumes:
+  object-store:
+  postgres-data:
+  qdrant-data:
+  minio-data:
+  model-cache:
+  video-cache:
+  spark-checkpoints:
+  ivy-cache:

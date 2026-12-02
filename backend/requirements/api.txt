@@ -1,0 +1,5 @@
+-r base.txt
+fastapi>=0.115,<1
+uvicorn[standard]>=0.32,<1
+python-multipart>=0.0.12
+opencv-python-headless>=4.10,<5
