@@ -4,7 +4,7 @@ import { useTrafficLens } from "../../hooks/useTrafficLens";
 import { service } from "../../services";
 import { useFeedback } from "../../app/Feedback";
 import { date, time } from "../../utils/format";
-import { Scene } from "../Scene";
+import { ResultMedia } from "./ResultMedia";
 import { Button, Icon } from "../ui/primitives";
 import { useBookmarkActions } from "./BookmarkActions";
 export function ResultCard({
@@ -33,7 +33,7 @@ export function ResultCard({
         onClick={open}
         aria-label={`Xem video ${r.title} tại ${r.cameraId}`}
       >
-        <Scene scene={v?.scene} />
+        <ResultMedia result={r} scene={v?.scene} label="" />
         <span className="camera-chip">
           <Icon name="camera" />
           {r.cameraId}

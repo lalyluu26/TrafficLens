@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from ..core.config import Settings, get_settings
 from ..core.errors import DomainError, ServiceUnavailableError
@@ -62,8 +63,24 @@ def create_app(
         app.include_router(router, prefix=settings.api_prefix)
 
     @app.get(f"{settings.api_prefix}/health")
-    def health() -> dict[str, str]:
-        return {"status": "ok"}
+    def health(request: Request) -> JSONResponse:
+        """Real readiness check: PostgreSQL and Qdrant must answer (AI/object store are reported too)."""
+        ctx = request.app.state.container.ctx
+        checks: dict[str, str] = {}
+        try:
+            with ctx.db.session() as session:
+                session.execute(text("SELECT 1"))
+            checks["database"] = "ok"
+        except Exception as exc:  # noqa: BLE001 - any driver error means "down"
+            checks["database"] = f"down: {exc.__class__.__name__}"
+        checks["vector_db"] = "ok" if ctx.vectors.ping() else "down"
+        checks["object_store"] = "ok" if ctx.store.ping() else "down"
+        checks["ai_service"] = "ok" if ctx.ai.health() else "down"
+        healthy = checks["database"] == "ok" and checks["vector_db"] == "ok"
+        return JSONResponse(
+            status_code=200 if healthy else 503,
+            content={"status": "ok" if healthy else "degraded", "checks": checks},
+        )
 
     return app
 

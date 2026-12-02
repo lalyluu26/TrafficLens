@@ -34,6 +34,8 @@ export function resetReason(s: AppState, p: PlaybackRun): string {
   return "";
 }
 export function getResults(s: AppState): SearchResult[] {
+  // Backend mode: real AI results. Mock mode: illustrative results generated below.
+  if (s.results) return s.results;
   const out: SearchResult[] = [];
   for (const c of s.cameras)
     for (const p of c.playlist) {

@@ -167,54 +167,97 @@ class BatchProcessor:
             self.aggregator.drop(stale)
         for run_id, run_frames in by_run.items():
             run_frames.sort(key=lambda f: (f.final, f.frame_no))
-            try:
-                self._process_run(run_id, run_frames)
-            except Exception as exc:
-                logger.exception("Batch failed for run %s", run_id)
-                last = run_frames[-1]
-                self._progress(last, "spark", last.offset_ms // 1000, 0, error=f"Lỗi xử lý {run_id}: {exc}")
+            head = run_frames[0]
+            images = [f for f in run_frames if not f.final]
+            final = next((f for f in run_frames if f.final), None)
+            if images:
+                try:
+                    self._process_images(run_id, head, images)
+                except Exception as exc:  # unexpected (database, bus...): report it, never block the run
+                    logger.exception("Batch failed for run %s", run_id)
+                    last = images[-1]
+                    self._progress(last, "spark", last.offset_ms // 1000, 0, error=f"Lỗi xử lý {run_id}: {exc}")
+            if final is not None:
+                # The end-of-run marker is always handled, even if some frames failed above:
+                # otherwise the run would never become "played" and the camera would stay stuck.
+                self._finish_run(run_id, head, final)
 
     def _process_run(self, run_id: str, frames: list[FrameMessage]) -> None:
+        """Process one run's frames of a micro-batch (images first, end-of-run marker last)."""
         head = frames[0]
         images = [f for f in frames if not f.final]
         final = next((f for f in frames if f.final), None)
         if images:
-            self._progress(head, "spark", images[-1].offset_ms // 1000, len(images))
-            detected = self.ai.detect(
-                [
-                    {
-                        "runId": f.run_id,
-                        "frameNo": f.frame_no,
-                        "offsetMs": f.offset_ms,
-                        "jpegB64": f.jpeg_b64,
-                        "width": f.width,
-                        "height": f.height,
-                    }
-                    for f in images
-                ]
-            )
-            by_no = {f.frame_no: f for f in images}
-            for result in detected:
-                frame = by_no.get(int(result["frameNo"]))
-                if frame is not None:
-                    self._observe(frame, result.get("detections", []))
-            last = images[-1]
-            self._progress(head, "ai", last.offset_ms // 1000, len(images))
+            self._process_images(run_id, head, images)
+        if final is not None:
+            self._finish_run(run_id, head, final)
+
+    def _process_images(self, run_id: str, head: FrameMessage, images: list[FrameMessage]) -> None:
+        self._progress(head, "spark", images[-1].offset_ms // 1000, len(images))
+        size = max(1, self.settings.ai_batch_size)
+        skipped = 0
+        for start in range(0, len(images), size):
+            chunk = images[start : start + size]
+            detected = self._detect_with_retry(run_id, chunk)
+            if detected is None:
+                skipped += len(chunk)
+            else:
+                by_no = {f.frame_no: f for f in chunk}
+                for result in detected:
+                    frame = by_no.get(int(result["frameNo"]))
+                    if frame is not None:
+                        self._observe(frame, result.get("detections", []))
+            last = chunk[-1]
+            # Progress advances even over a skipped chunk: those seconds are reported, not silently lost.
+            self._progress(head, "ai", last.offset_ms // 1000, len(chunk))
             written = self.sink.write(self.aggregator.expire(run_id, last.offset_ms))
             indexed_until = max(0, int((last.offset_ms - self.aggregator.timeout_ms) // 1000))
             latency = max(0.0, time.time() - last.produced_at) if last.mode == "streaming" else None
-            self._progress(head, "indexed", indexed_until, len(images), latency=latency)
+            self._progress(head, "indexed", indexed_until, len(chunk), latency=latency)
             if written:
                 self._event("Vector Database", f"Đã lập chỉ mục {written} phương tiện từ {head.camera_id}.")
-        if final is not None:
-            written = self.sink.write(self.aggregator.flush(run_id))
+        if skipped:
+            self._event(
+                "AI Service",
+                f"Bỏ qua {skipped}/{len(images)} khung hình của {head.camera_id} ({run_id}) vì AI không phản hồi.",
+                level="error",
+            )
+
+    def _detect_with_retry(self, run_id: str, chunk: list[FrameMessage]) -> list[dict[str, Any]] | None:
+        payload = [
+            {
+                "runId": f.run_id,
+                "frameNo": f.frame_no,
+                "offsetMs": f.offset_ms,
+                "jpegB64": f.jpeg_b64,
+                "width": f.width,
+                "height": f.height,
+            }
+            for f in chunk
+        ]
+        attempts = max(1, self.settings.ai_retries)
+        for attempt in range(1, attempts + 1):
             try:
-                self.ai.release_run(run_id)
-            except Exception:
-                logger.warning("AI service could not release run %s", run_id)
-            for stage in ("spark", "ai", "indexed"):
-                self._progress(final, stage, final.duration, 0, finished=True)
-            self._event("Spark", f"Hoàn tất lượt {run_id} ({head.camera_id}); {written} phương tiện cuối.")
+                return self.ai.detect(payload)
+            except Exception as exc:
+                logger.warning("AI detect failed for %s (attempt %s/%s): %s", run_id, attempt, attempts, exc)
+                if attempt < attempts:
+                    time.sleep(self.settings.ai_retry_backoff_seconds * attempt)
+        return None
+
+    def _finish_run(self, run_id: str, head: FrameMessage, final: FrameMessage) -> None:
+        written = 0
+        try:
+            written = self.sink.write(self.aggregator.flush(run_id))
+        except Exception:
+            logger.exception("Could not flush the last tracks of run %s", run_id)
+        try:
+            self.ai.release_run(run_id)
+        except Exception:
+            logger.warning("AI service could not release run %s", run_id)
+        for stage in ("spark", "ai", "indexed"):
+            self._progress(final, stage, final.duration, 0, finished=True)
+        self._event("Spark", f"Hoàn tất lượt {run_id} ({head.camera_id}); {written} phương tiện cuối.")
 
     def _observe(self, frame: FrameMessage, detections: list[dict[str, Any]]) -> None:
         event_time: datetime = parse_iso(frame.event_time)

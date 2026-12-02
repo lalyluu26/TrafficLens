@@ -51,13 +51,17 @@ class Settings(BaseSettings):
     offline_speed: float = 8.0  # Offline decode speed vs real time (0 = unlimited)
     frame_max_width: int = 960
     frame_jpeg_quality: int = 80
-    spark_max_offsets_per_trigger: int = 400
+    # Small micro-batches keep each AI call short on CPU (Offline produces ~16 frames/s per camera).
+    spark_max_offsets_per_trigger: int = 32
     spark_trigger_seconds: float = 1.0
     spark_checkpoint_dir: str = "/tmp/trafficlens-checkpoints/frames"
 
     # --- AI ----------------------------------------------------------------------------------
     ai_service_url: str = "http://localhost:8100"
-    ai_timeout_seconds: float = 60.0
+    ai_timeout_seconds: float = 180.0
+    ai_batch_size: int = 16  # frames per /v1/detect request
+    ai_retries: int = 3  # attempts per request before the chunk is reported as failed
+    ai_retry_backoff_seconds: float = 2.0
     detector_weights: str = "yolov8n.pt"
     detector_confidence: float = 0.35
     image_embed_model: str = "clip-ViT-B-32"

@@ -8,7 +8,8 @@ import type { SearchState } from "../types";
 import { useFeedback } from "../app/Feedback";
 import { useSearchHistory } from "../components/search/HistoryDrawer";
 import { ResultCard } from "../components/search/ResultCard";
-import { Scene } from "../components/Scene";
+import { QueryInsight } from "../components/search/QueryInsight";
+import { ResultMedia } from "../components/search/ResultMedia";
 import { Button, Field, Icon, PageHead } from "../components/ui/primitives";
 export default function SearchPage() {
   const s = useTrafficLens(),
@@ -98,7 +99,7 @@ export default function SearchPage() {
               <div className="image-query">
                 {img ? (
                   <div className="image-query-thumb">
-                    <Scene scene={img.scene} label="" />
+                    <ResultMedia result={img} scene={img.scene} label="" />
                   </div>
                 ) : getImageQuery() ? (
                   <img
@@ -257,11 +258,16 @@ export default function SearchPage() {
       </section>
       {q.executed ? (
         <>
+          <QueryInsight state={s} />
           <div className="results-toolbar">
             <div>
-              <h2>{list.length} kết quả mẫu</h2>
+              <h2>
+                {list.length} {s.results ? "kết quả" : "kết quả mẫu"}
+              </h2>
               <span className="muted small">
-                Điểm xếp hạng là số minh họa, không phải phần trăm chính xác.
+                {s.results
+                  ? "Điểm xếp hạng là độ tương đồng/độ tin cậy, không phải xác suất đúng."
+                  : "Điểm xếp hạng là số minh họa, không phải phần trăm chính xác."}
               </span>
             </div>
             <div className="actions">
@@ -284,7 +290,8 @@ export default function SearchPage() {
             </div>
           </div>
           <div className="new-results-hint">
-            {candidates(s).some((r) => !q.snapshotIds.includes(r.id))
+            {(q.hasNewResults ??
+            candidates(s).some((r) => !q.snapshotIds.includes(r.id)))
               ? "Có dữ liệu mới. Bấm Cập nhật kết quả để tìm lại."
               : ""}
           </div>

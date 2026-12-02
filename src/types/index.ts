@@ -13,6 +13,8 @@ export interface SourceVideo {
   local: boolean;
   available: boolean;
   objectUrl?: string;
+  /** Backend only: original recording time declared in the dataset manifest. */
+  recordedAt?: string;
 }
 export interface PlaybackRun {
   id: string;
@@ -48,6 +50,16 @@ export interface SearchResult {
   scene: number;
   score: number;
   match?: number;
+  /** Backend only (real AI metadata). Absent in the mock, which keeps its illustrative scenes. */
+  thumbnailUrl?: string;
+  vehicleType?: string;
+  color?: string;
+  plate?: string;
+  trackId?: string;
+  globalId?: string;
+  confidence?: number;
+  firstOffset?: number;
+  lastOffset?: number;
 }
 export interface SavedResult {
   id: string;
@@ -72,11 +84,37 @@ export interface SearchFilters {
   imageName: string;
   referenceId: string | null;
 }
+export interface ParsedQuery {
+  intent: "search" | "count" | "trace";
+  filters: {
+    vehicleType: string[];
+    color: string[];
+    plate?: string;
+    cameras: string[];
+    timeRange?: [string, string];
+    direction?: string;
+  };
+  semanticText: string | null;
+  limit: number;
+  parser: "rules" | "llm";
+  notes: string[];
+}
+export interface SearchStats {
+  total: number;
+  byCamera: Record<string, number>;
+  byVehicleType: Record<string, number>;
+  byColor: Record<string, number>;
+}
 export interface SearchState extends SearchFilters {
   executed: boolean;
   snapshotIds: string[];
   page: number;
   lastSearched?: string;
+  /** Backend only: how the natural-language question was understood. */
+  parsed?: ParsedQuery;
+  stats?: SearchStats;
+  hasNewResults?: boolean;
+  latencyMs?: number;
 }
 export interface SearchHistory {
   id: string;
@@ -89,6 +127,45 @@ export interface SearchHistory {
   time: string;
   imageName?: string;
   referenceId?: string | null;
+}
+export interface TraceStep {
+  resultId: string;
+  cameraId: string;
+  cameraName: string;
+  time: string;
+  offset: number;
+  score: number;
+  method: "seed" | "global_id" | "plate" | "reid";
+  thumbnailUrl?: string;
+}
+export interface TraceState {
+  seedId: string;
+  status: "done" | "empty";
+  method: "global_id" | "expansion" | "none";
+  steps: TraceStep[];
+  createdAt: string;
+  note: string;
+  query?: string;
+}
+export interface MonitorState {
+  nodes: {
+    name: string;
+    description: string;
+    status: "ok" | "idle" | "down";
+    detail: string;
+  }[];
+  logs: {
+    time: string;
+    component: string;
+    level: "info" | "error";
+    message: string;
+  }[];
+  rateLabels: string[];
+  ingestRate: number[];
+  processRate: number[];
+  indexLatencySeconds: number | null;
+  searchLatencyMs: number | null;
+  tracksIndexed: number;
 }
 export interface AppState {
   version: 3;
@@ -108,6 +185,10 @@ export interface AppState {
     guideSection: string;
   };
   updatedAt: string;
+  /** Backend only: results referenced by the snapshot, saved items and trace. */
+  results?: SearchResult[];
+  trace?: TraceState;
+  monitor?: MonitorState;
 }
 export interface CameraInput {
   name: string;
@@ -139,4 +220,6 @@ export type DomainCommand =
   | { type: "saved.note"; id: string; note: string }
   | { type: "saved.collections"; id: string; collectionIds: string[] }
   | { type: "collection.save"; id?: string; name: string; description: string }
-  | { type: "collection.delete"; id: string };
+  | { type: "collection.delete"; id: string }
+  | { type: "trace.start"; resultId: string }
+  | { type: "trace.clear" };

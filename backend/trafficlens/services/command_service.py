@@ -26,7 +26,7 @@ from ..schemas import commands as c
 from ..schemas.state import SearchState, UiState
 from .camera_controller import CameraController
 from .context import AppContext
-from .search_service import SearchService
+from .search_service import PreparedQuery, SearchService
 from .trace_service import TraceService
 
 logger = logging.getLogger(__name__)
@@ -42,10 +42,15 @@ class CommandService:
     def execute(self, command: Any) -> None:
         outbox: list[ControlMessage] = []
         cleanup: list[str] = []  # run ids whose vectors/thumbnails must go once the transaction commits
+        # Slow calls (LLM, text embedding by the AI service) happen BEFORE taking the global lock.
+        prepared = self.search.prepare() if command.type == "search.execute" else None
         with self.ctx.lock:
             with self.ctx.db.session() as session:
-                handler = getattr(self, "_" + command.type.replace(".", "_"))
-                handler(session, command, outbox, cleanup)
+                if prepared is not None:
+                    self._search_execute(session, command, outbox, cleanup, prepared=prepared)
+                else:
+                    handler = getattr(self, "_" + command.type.replace(".", "_"))
+                    handler(session, command, outbox, cleanup)
             for run_id in cleanup:
                 self._purge_run_artifacts(run_id)
             self.ctx.publish_control(outbox)
@@ -223,8 +228,8 @@ class CommandService:
         patch = {name: getattr(cmd.patch, name) for name in cmd.patch.model_fields_set}
         docs.put("search", state.model_copy(update=patch).to_json_dict())
 
-    def _search_execute(self, s: Session, cmd: c.SearchExecute, *_: Any) -> None:
-        parsed = self.search.execute(s, add_history=cmd.history)
+    def _search_execute(self, s: Session, cmd: c.SearchExecute, *_: Any, prepared: PreparedQuery | None = None) -> None:
+        parsed = self.search.execute(s, add_history=cmd.history, prepared=prepared)
         if parsed is not None and parsed.intent == "trace":
             # "... rồi đi đâu?": trace the best match right away (the user can pick another seed later).
             q = SearchState.model_validate(DocumentRepository(s).get("search") or {})

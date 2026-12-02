@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import time
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -42,6 +43,20 @@ IMAGE_UPLOAD_UNSUPPORTED = (
 )
 
 
+@dataclass
+class PreparedQuery:
+    """Slow, read-only part of a text search (LLM parsing + text embedding), computed WITHOUT the global
+    state lock so that pipeline progress and other commands are not blocked while the AI service answers."""
+
+    mode: str
+    query: str
+    started: float
+    parsed: ParsedQuery | None = None
+    vector: list[float] | None = None
+    embed_failed: bool = False
+    notes: list[str] = field(default_factory=list)
+
+
 class SearchService:
     def __init__(self, ctx: AppContext, understanding: QueryUnderstanding) -> None:
         self.ctx = ctx
@@ -49,18 +64,44 @@ class SearchService:
         self.tz = ZoneInfo(ctx.settings.timezone)
 
     # ------------------------------------------------------------------ public API
-    def execute(self, session: Session, add_history: bool) -> ParsedQuery | None:
+    def prepare(self) -> PreparedQuery:
+        """Run outside the lock: validate, understand the question and embed its open description."""
+        started = time.perf_counter()
+        with self.ctx.db.session() as session:
+            q = SearchState.model_validate(DocumentRepository(session).get("search") or {})
+            names = CameraRepository(session).names()
+        self._validate(q)
+        prepared = PreparedQuery(mode=q.mode, query=q.query, started=started)
+        if q.mode != "text":
+            return prepared
+        prepared.parsed = self.understanding.parse(q.query, datetime.now(self.tz), names)
+        if prepared.parsed.semantic_text:
+            try:
+                prepared.vector = self.ctx.ai.embed_text([prepared.parsed.semantic_text])[0]
+            except ServiceUnavailableError as exc:
+                prepared.embed_failed = True
+                logger.warning("%s", exc.message)
+        return prepared
+
+    def execute(self, session: Session, add_history: bool, prepared: PreparedQuery | None = None) -> ParsedQuery | None:
         started = time.perf_counter()
         docs = DocumentRepository(session)
         q = SearchState.model_validate(docs.get("search") or {})
         self._validate(q)
+        if prepared is not None and (prepared.mode, prepared.query) != (q.mode, q.query):
+            prepared = None  # the question changed in between: fall back to the in-lock path
+        if prepared is not None:
+            started = prepared.started
 
         searchable = self._searchable_runs(session)
         parsed: ParsedQuery | None = None
         scores: dict[str, float]
         if q.mode == "text":
-            parsed = self.understanding.parse(q.query, datetime.now(self.tz), CameraRepository(session).names())
-            candidates, scores = self._text_candidates(session, q, parsed, searchable)
+            if prepared is not None and prepared.parsed is not None:
+                parsed = prepared.parsed
+            else:
+                parsed = self.understanding.parse(q.query, datetime.now(self.tz), CameraRepository(session).names())
+            candidates, scores = self._text_candidates(session, q, parsed, searchable, prepared)
         else:
             candidates, scores = self._similar_candidates(session, q, searchable)
 
@@ -166,7 +207,12 @@ class SearchService:
         return out
 
     def _text_candidates(
-        self, session: Session, q: SearchState, parsed: ParsedQuery, searchable: list[str]
+        self,
+        session: Session,
+        q: SearchState,
+        parsed: ParsedQuery,
+        searchable: list[str],
+        prepared: PreparedQuery | None = None,
     ) -> tuple[list[TrackRow], dict[str, float]]:
         f = parsed.filters
         cameras = list(f.cameras)
@@ -202,12 +248,19 @@ class SearchService:
             tracks = [t for t in tracks if distance.get(t.id, 9) <= 1]
             scores = {t.id: (1.0 - 0.2 * distance[t.id]) * max(t.plate_conf, 0.5) for t in tracks}
         if parsed.semantic_text and tracks:
-            try:
-                vector = self.ctx.ai.embed_text([parsed.semantic_text])[0]
-            except ServiceUnavailableError as exc:
-                parsed.notes.append("AI service chưa sẵn sàng; chỉ lọc theo thuộc tính, chưa xếp hạng ngữ nghĩa.")
-                logger.warning("%s", exc.message)
+            unavailable = "AI service chưa sẵn sàng; chỉ lọc theo thuộc tính, chưa xếp hạng ngữ nghĩa."
+            if prepared is not None and prepared.vector is not None:
+                vector = prepared.vector
+            elif prepared is not None and prepared.embed_failed:
+                parsed.notes.append(unavailable)
                 return tracks, scores
+            else:
+                try:
+                    vector = self.ctx.ai.embed_text([parsed.semantic_text])[0]
+                except ServiceUnavailableError as exc:
+                    parsed.notes.append(unavailable)
+                    logger.warning("%s", exc.message)
+                    return tracks, scores
             hits = self.ctx.vectors.search(
                 vector, VectorFilter(track_ids=[t.id for t in tracks]), limit=min(len(tracks), 1000)
             )

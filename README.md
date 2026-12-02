@@ -108,3 +108,127 @@ Cấu hình CORS của FastAPI cho origin Vite (ví dụ `http://localhost:5173`
 - Kiểm tra giao diện local: Tổng quan, nguồn video/chọn camera Offline, tiến độ Offline, phóng to Streaming, tra cứu, lưu/xem kết quả, tạo bộ sưu tập và lọc nhật ký Giám sát.
 
 Các lệnh được xác minh với Node.js 24 / npm 11 trên môi trường Linux. Chưa kiểm thử mọi trình duyệt hoặc mọi phiên bản Windows. Bộ ZIP không chứa node_modules, bản build dist, thông tin triển khai, API key, token, dữ liệu trình duyệt hay MP4 cá nhân. Chỉ chứa mã nguồn, cấu hình công khai, package-lock và tài liệu.
+
+---
+
+# Backend TrafficLens (Giai đoạn 2)
+
+Phần này được **bổ sung** cho bản frontend ở trên; toàn bộ nội dung và chế độ mock cũ giữ nguyên. Khi chạy `npm run dev` không cấu hình gì, giao diện vẫn dùng `MockTrafficLensService` như trước. Khi đặt `VITE_SERVICE_MODE=api`, giao diện gọi backend thật trong thư mục `backend/`.
+
+## Kiến trúc
+
+```
+Tải MP4 ─► FastAPI ─► Kho đối tượng (video gốc) + PostgreSQL (metadata)
+              │ tl.control (start / pause / stop theo lượt phát)
+              ▼
+     Virtual Camera Simulator ── giải mã, phát 1× (Offline: nhanh hơn), lấy mẫu TL_SAMPLE_FPS ảnh/giây,
+              │                   gắn nhãn thời gian sự kiện tại nguồn
+              │ tl.frames (khóa = mã camera)
+              ▼
+     Spark Structured Streaming ── micro-batch, checkpoint offset Kafka (phát lại kiểu Kappa)
+              │  └─► AI Service: YOLOv8n + ByteTrack + CLIP (màu zero-shot, vector ngoại hình) [+ PaddleOCR]
+              ▼
+     Gộp quỹ đạo (bỏ phiếu loại xe/màu/biển số, ảnh đại diện, hướng) → PostgreSQL + Qdrant + kho đối tượng
+     Liên kết liên camera trực tuyến (topo + cửa sổ thời gian + Re-ID + biển số) → định danh toàn cục
+              │ tl.progress / tl.events
+              ▼
+     FastAPI dựng AppState → GET /api/state (frontend đọc mỗi giây)
+```
+
+| Thư mục/file                     | Vai trò                                                                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `backend/trafficlens/api/`       | FastAPI: `GET /api/state`, `POST /api/commands`, `POST /api/videos`, phát video có HTTP Range, ảnh minh chứng             |
+| `backend/trafficlens/services/`  | Nghiệp vụ: lệnh (port từ `mock/service.ts`), điều phối camera ảo, tìm kiếm lai, truy vết, giám sát                        |
+| `backend/trafficlens/nlq/`       | Hiểu câu hỏi tiếng Việt (có/không dấu) và tiếng Anh → biểu diễn trung gian JSON; LLM tùy chọn, luật là phương án dự phòng |
+| `backend/trafficlens/pipeline/`  | Hợp đồng thông điệp Kafka, gộp quỹ đạo, liên kết liên camera, xử lý micro-batch                                           |
+| `backend/trafficlens/simulator/` | Camera ảo phát video đã tải lên thành luồng khung hình                                                                    |
+| `backend/trafficlens/ai/`        | Dịch vụ suy luận (phát hiện, theo dõi, vector, màu, OCR)                                                                  |
+| `backend/spark/stream_job.py`    | Job Spark Structured Streaming                                                                                            |
+| `backend/config/dataset.yaml`    | Danh mục camera, từ điển địa danh, đồ thị topo camera, thời điểm ghi hình gốc của từng video                              |
+| `backend/tests/`                 | 42 kiểm thử pytest (quy tắc nghiệp vụ, API, parser, pipeline đầu–cuối, job Spark, độ bền khi AI chậm/lỗi)                 |
+| `docker-compose.yml`             | Toàn bộ hạ tầng: Kafka (KRaft), Spark master/worker/driver, PostgreSQL, Qdrant, kho đối tượng, AI, API, simulator         |
+
+## Chạy bằng Docker
+
+Yêu cầu: Docker Desktop/Engine có Compose v2, khoảng 10–12 GB RAM trống, Internet ở lần chạy đầu (tải image, YOLOv8n từ GitHub, mô hình CLIP từ Hugging Face, gói Kafka cho Spark từ Maven).
+
+```bash
+docker compose up -d --build          # lần đầu build lâu (PyTorch CPU, Spark)
+docker compose ps                     # chờ ai = healthy, spark-stream = running
+docker compose logs -f api spark-stream simulator
+```
+
+Sau đó chạy frontend ở chế độ backend:
+
+```bash
+cp .env.example .env.local            # rồi sửa VITE_SERVICE_MODE=api
+npm install
+npm run dev
+```
+
+Giao diện quản trị phụ: Spark UI `http://localhost:8080`, MinIO console `http://localhost:9001` (chỉ khi bật profile `s3`; trafficlens / trafficlens-secret), Qdrant `http://localhost:6333/dashboard`, tài liệu API `http://localhost:8000/docs`.
+
+### Kho đối tượng: volume cục bộ hoặc MinIO
+
+MinIO đã gỡ image `minio/minio` khỏi Docker Hub nên `docker pull minio/minio` báo `pull access denied`. Vì vậy mặc định video gốc và ảnh minh chứng được lưu trong volume Docker dùng chung `object-store` (`TL_STORAGE_BACKEND=local`), không cần thêm image nào.
+
+Nếu muốn dùng kho tương thích S3 như mô tả ở mục 2.8.5, bật profile `s3` (dùng bản MinIO do Chainguard build):
+
+```bash
+TL_STORAGE_BACKEND=s3 docker compose --profile s3 up -d --build
+```
+
+Hai chế độ dùng chung toàn bộ code; chỉ khác lớp `LocalObjectStore` và `S3ObjectStore` trong `backend/trafficlens/infra/storage.py`. Đổi chế độ sau khi đã có dữ liệu thì cần tải lại video.
+
+Tùy chọn (đặt trong `.env` cạnh `docker-compose.yml`):
+
+| Biến                                                   | Mặc định                    | Ý nghĩa                                                                                                                                      |
+| ------------------------------------------------------ | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TL_SAMPLE_FPS`                                        | `2`                         | Số ảnh/giây camera ảo gửi vào pipeline                                                                                                       |
+| `TL_WITH_OCR`                                          | `false`                     | `true` để build kèm PaddleOCR và nhận dạng biển số                                                                                           |
+| `TL_DEVICE`                                            | `cpu`                       | `cuda` nếu build AI image với PyTorch CUDA (`TORCH_INDEX`)                                                                                   |
+| `TL_LLM_BASE_URL`, `TL_LLM_API_KEY`, `TL_LLM_MODEL`    | trống                       | Endpoint tương thích OpenAI để phân tích câu hỏi bằng LLM; trống thì dùng bộ phân tích theo luật                                             |
+| `TL_PUBLIC_API_URL`                                    | `http://localhost:8000/api` | Địa chỉ trình duyệt dùng để tải video/ảnh từ backend                                                                                         |
+| `TL_AI_BATCH_SIZE`, `TL_SPARK_MAX_OFFSETS_PER_TRIGGER` | `16`, `32`                  | Số khung hình mỗi lần gọi AI và mỗi micro-batch Spark; giảm nếu máy yếu                                                                      |
+| `TL_AI_TIMEOUT_SECONDS`, `TL_AI_RETRIES`               | `180`, `3`                  | Thời gian chờ và số lần thử lại khi AI chậm; quá số lần thử, đoạn khung hình được bỏ qua và ghi lỗi ở trang Giám sát, lượt phát vẫn hoàn tất |
+
+## Kịch bản demo đồ án
+
+1. Khai báo trong `backend/config/dataset.yaml` các camera, cạnh topo (camera nào đi tới camera nào, sau bao nhiêu giây) và `recorded_at` cho từng file video. **Truy vết liên camera chỉ có ý nghĩa khi các video thật sự quay cùng một dòng xe ở các điểm khác nhau** (ví dụ CityFlow/AI City Challenge) và có thời điểm ghi hình gốc; nếu không khai báo, thời điểm sự kiện là lúc bấm phát.
+2. Kho nguồn → Tải video lên (MP4 H.264). Video được lưu ở kho đối tượng và phát lại bằng URL của backend.
+3. Với mỗi camera: **Xử lý Offline** (nạp nhanh dữ liệu lịch sử) hoặc **Thêm Streaming** rồi bấm Bắt đầu để xem camera ảo phát 1× và 5 chặng Camera → Kafka → Spark → AI → DB tăng dần theo số đo thật.
+4. Tra cứu thông minh bằng câu hỏi tự nhiên, ví dụ:
+   - `xe tải màu trắng ở giao lộ A từ 7 giờ đến 8 giờ sáng nay`
+   - `có bao nhiêu xe máy qua đại lộ B chiều hôm qua` (ý định thống kê)
+   - `xe biển số 51C-123.45` / `biển số 51C*` (cần bật OCR)
+   - `ô tô màu đỏ có thùng phủ bạt` (phần mô tả mở được xếp hạng bằng vector CLIP)
+   - `xe tải màu xanh qua giao lộ A rồi đi đâu?` (ý định truy vết)
+     Khung "Hệ thống hiểu câu hỏi của bạn là" hiển thị biểu diễn trung gian để người dùng kiểm tra.
+5. Ở chi tiết kết quả: xem đoạn video gốc quanh thời điểm phát hiện, ảnh minh chứng, bấm **Truy vết phương tiện này** để mở trang Truy vết (lộ trình qua các camera kèm điểm tin cậy).
+6. Giám sát hệ thống: trạng thái 5 thành phần, tốc độ tiếp nhận/xử lý, độ trễ lập chỉ mục và tìm kiếm đo thật, nhật ký pipeline.
+
+## Phát triển và kiểm thử backend không cần Docker
+
+```bash
+cd backend
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements/dev.txt
+pytest -q                     # thêm `pip install pyspark==3.5.3` để chạy cả test job Spark
+```
+
+Các test thay YOLO/CLIP bằng mô hình giả xác định (phát hiện khối sáng, vector theo màu) nhưng chạy thật ByteTrack, simulator, bộ xử lý micro-batch, PostgreSQL/SQLite, Qdrant (chế độ in-memory), lưu trữ đối tượng và API.
+
+## Thay đổi phía frontend (chỉ bổ sung)
+
+- `src/types/index.ts`: thêm trường tùy chọn (`results`, `trace`, `monitor`, `search.parsed`, `search.stats`, `thumbnailUrl`, `vehicleType`, `color`, `plate`, `globalId`…) và lệnh `trace.start`, `trace.clear`.
+- `getResults()` dùng `state.results` của backend khi có; chế độ mock vẫn sinh kết quả minh họa như cũ.
+- `http.ts` hiển thị thông báo lỗi tiếng Việt từ `{"detail": ...}` của FastAPI.
+- Thêm `QueryInsight`, `ResultMedia`, `EvidenceVideo`, `LiveRateChart`, trang `TracePage` (menu "Truy vết"); Tra cứu, Chi tiết kết quả và Giám sát hiển thị dữ liệu thật khi có backend, giữ nguyên hiển thị mô phỏng khi chạy mock.
+
+## Giới hạn đã biết
+
+- Tìm bằng ảnh chọn từ máy chưa được gửi lên backend; ở chế độ backend dùng nút "Tìm cảnh tương tự" trên một kết quả (dùng vector của kết quả đó).
+- Vector ngoại hình dùng CLIP cho cả tìm kiếm ngữ nghĩa và tái nhận diện; có thể thay bằng mô hình Re-ID chuyên biệt (OSNet/FastReID) qua `ImageEmbedder` trong `backend/trafficlens/ai/models.py`.
+- Màu xe phân loại zero-shot bằng CLIP; OCR biển số chạy trên ảnh cắt của xe (chưa có bộ phát hiện biển số riêng) nên độ chính xác phụ thuộc góc quay.
+- Trạng thái giao diện (`ui`, `search`, lịch sử) là một người dùng, đúng như hợp đồng `AppState` của frontend. API chạy một worker để giữ thứ tự cập nhật tiến độ.
+- Trên CPU, nên giữ `TL_SAMPLE_FPS` = 1–2 và 2–3 camera Streaming cùng lúc.
