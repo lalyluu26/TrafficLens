@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTrafficLens } from "../hooks/useTrafficLens";
+import { useDraft } from "../hooks/useDraft";
 import { service } from "../services";
 import { candidates, getResults } from "../services/selectors";
 import { getImageQuery, setImageQuery } from "../services/imageQuery";
@@ -26,9 +27,16 @@ export default function SearchPage() {
       undefined,
       false,
     );
+  // Local buffer: Vietnamese input methods (Telex/VNI) break on a field that waits for the server.
+  const query = useDraft(q.query, (value) =>
+    service.command({ type: "search.update", patch: { query: value } }),
+  );
   const run = (addHistory = true) =>
     void ui.attempt(
-      () => service.command({ type: "search.execute", history: addHistory }),
+      async () => {
+        await query.flush();
+        await service.command({ type: "search.execute", history: addHistory });
+      },
       undefined,
       false,
     );
@@ -90,9 +98,8 @@ export default function SearchPage() {
                   id="query"
                   className="query-input"
                   rows={2}
-                  placeholder="Ví dụ: Xe tải màu trắng ở giao lộ"
-                  value={q.query}
-                  onChange={(e) => update({ query: e.target.value })}
+                  placeholder="Ví dụ: Xe buýt dừng trạm, người đứng chờ xe buýt"
+                  {...query.bind}
                 />
               </>
             ) : (
@@ -169,32 +176,36 @@ export default function SearchPage() {
           {q.mode === "text" ? (
             <div className="suggestions">
               <span>Thử tìm:</span>
-              {["Xe tải màu trắng", "Xe buýt màu vàng", "Ô tô màu xanh"].map(
-                (query) => (
-                  <Button
-                    variant="suggestion-chip"
-                    key={query}
-                    onClick={() =>
-                      void ui.attempt(
-                        async () => {
-                          await service.command({
-                            type: "search.update",
-                            patch: { query, mode: "text" },
-                          });
-                          await service.command({
-                            type: "search.execute",
-                            history: true,
-                          });
-                        },
-                        undefined,
-                        false,
-                      )
-                    }
-                  >
-                    {query}
-                  </Button>
-                ),
-              )}
+              {[
+                "Xe tải màu trắng",
+                "Xe buýt dừng trạm",
+                "Người đứng chờ xe buýt",
+                "Xe máy đang chuyển động",
+                "Người đi bộ",
+              ].map((query) => (
+                <Button
+                  variant="suggestion-chip"
+                  key={query}
+                  onClick={() =>
+                    void ui.attempt(
+                      async () => {
+                        await service.command({
+                          type: "search.update",
+                          patch: { query, mode: "text" },
+                        });
+                        await service.command({
+                          type: "search.execute",
+                          history: true,
+                        });
+                      },
+                      undefined,
+                      false,
+                    )
+                  }
+                >
+                  {query}
+                </Button>
+              ))}
             </div>
           ) : (
             <p className="section-note">

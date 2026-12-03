@@ -44,7 +44,9 @@ def test_offline_upload_to_search_and_cross_camera_trace(client, container, bus,
     result = next(r for r in s["results"] if r["id"] == s["search"]["snapshotIds"][0])
     assert result["id"].startswith(f"r_{camera(container, 'CAM-01')['playlist'][0]['id']}_")
     assert result["cameraId"] == "CAM-01" and result["vehicleType"] == "truck" and result["color"] == "white"
-    assert result["title"] == "Xe tải màu trắng"
+    # The box crosses the frame left → right: motion state measured on the real ByteTrack trajectory.
+    assert result["motion"] == "moving" and result.get("activity") is None
+    assert result["title"] == "Xe tải màu trắng · đang chuyển động"
     assert result["time"].startswith("2026-11-30T00:00:0")  # event time = recorded_at + offset
     thumb = client.get(result["thumbnailUrl"].replace("http://testserver", ""))
     assert thumb.status_code == 200 and thumb.headers["content-type"] == "image/jpeg"
@@ -68,6 +70,12 @@ def test_offline_upload_to_search_and_cross_camera_trace(client, container, bus,
     cmd(container, {"type": "search.execute", "history": False})
     stats = state(container)["search"]["stats"]
     assert stats["total"] == 3 and stats["byCamera"] == {"CAM-01": 1, "CAM-02": 1, "CAM-03": 1}
+
+    # Motion filter: the three trucks crossed the frame, none of them stood still.
+    for query, total in (("có bao nhiêu xe tải đang chuyển động", 3), ("có bao nhiêu xe tải đang dừng", 0)):
+        cmd(container, {"type": "search.update", "patch": {"query": query}})
+        cmd(container, {"type": "search.execute", "history": False})
+        assert state(container)["search"]["stats"]["total"] == total, query
 
     # "Tìm cảnh tương tự" from a result uses its appearance vector.
     cmd(container, {"type": "search.update", "patch": {"mode": "image", "referenceId": result["id"], "imageName": "ref"}})
@@ -116,3 +124,22 @@ def test_streaming_run_plays_in_real_time_and_reset_purges_index(client, contain
     cam = camera(container, "CAM-01")
     assert cam["playlist"][0]["status"] == "waiting" and cam["state"] == "ready"
     assert state(container)["monitor"]["tracksIndexed"] == 0
+
+
+def test_offline_reprocess_replaces_the_index_through_the_real_pipeline(client, container, bus, tmp_path):
+    (source_id,) = upload(client, [write_video(tmp_path / "cam1.mp4", seconds=3)])
+    cmd(container, {"type": "offline.process", "cameraId": "CAM-01", "sourceId": source_id})
+    harness = PipelineHarness(container, bus)
+    harness.pump()
+    old = camera(container, "CAM-01")["playlist"][0]
+    assert old["status"] == "played" and container.ctx.vectors.count() == 1
+
+    cmd(container, {"type": "offline.reprocess", "cameraId": "CAM-01", "runId": old["id"]})
+    assert container.ctx.vectors.count() == 0 and state(container)["monitor"]["tracksIndexed"] == 0
+    harness.pump()
+    new = camera(container, "CAM-01")["playlist"][0]
+    assert new["id"] != old["id"] and new["status"] == "played" and new["indexed"] == 3
+    cmd(container, {"type": "search.update", "patch": {"mode": "text", "query": "xe tải đang chuyển động"}})
+    cmd(container, {"type": "search.execute", "history": False})
+    (result_id,) = state(container)["search"]["snapshotIds"]
+    assert result_id.startswith(f"r_{new['id']}_")  # only the new run's vehicle, re-detected by the AI

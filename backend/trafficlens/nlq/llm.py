@@ -29,7 +29,7 @@ SCHEMA = {
         "filters": {
             "type": "object",
             "additionalProperties": False,
-            "required": ["vehicle_type", "color", "plate", "cameras", "time_range", "direction"],
+            "required": ["vehicle_type", "color", "plate", "cameras", "time_range", "direction", "motion", "activity"],
             "properties": {
                 "vehicle_type": {"type": "array", "items": {"enum": list(VEHICLE_LABELS_VI)}},
                 "color": {"type": "array", "items": {"enum": list(COLORS)}},
@@ -42,6 +42,8 @@ SCHEMA = {
                     ]
                 },
                 "direction": {"enum": ["ltr", "rtl", "up", "down", None]},
+                "motion": {"enum": ["moving", "stopped", None]},
+                "activity": {"enum": ["waiting_bus", None]},
             },
         },
         "semantic_text": {"type": ["string", "null"]},
@@ -50,11 +52,17 @@ SCHEMA = {
 
 EXAMPLES = """
 Q: "Xe tải màu xanh đi qua ngã tư Hàng Xanh từ 7 giờ đến 8 giờ sáng nay rồi đi đâu?"
-A: {"intent":"trace","filters":{"vehicle_type":["truck"],"color":["blue","green"],"plate":null,"cameras":["<id of Hàng Xanh>"],"time_range":["<today>T07:00:00+07:00","<today>T08:00:00+07:00"],"direction":null},"semantic_text":null}
+A: {"intent":"trace","filters":{"vehicle_type":["truck"],"color":["blue","green"],"plate":null,"cameras":["<id of Hàng Xanh>"],"time_range":["<today>T07:00:00+07:00","<today>T08:00:00+07:00"],"direction":null,"motion":null,"activity":null},"semantic_text":null}
 Q: "how many motorbikes passed CAM-02 yesterday afternoon"
-A: {"intent":"count","filters":{"vehicle_type":["motorcycle"],"color":[],"plate":null,"cameras":["CAM-02"],"time_range":["<yesterday>T12:00:00+07:00","<yesterday>T18:00:00+07:00"],"direction":null},"semantic_text":null}
+A: {"intent":"count","filters":{"vehicle_type":["motorcycle"],"color":[],"plate":null,"cameras":["CAM-02"],"time_range":["<yesterday>T12:00:00+07:00","<yesterday>T18:00:00+07:00"],"direction":null,"motion":null,"activity":null},"semantic_text":null}
 Q: "o to do co thung phu bat"
-A: {"intent":"search","filters":{"vehicle_type":["car"],"color":["red"],"plate":null,"cameras":[],"time_range":null,"direction":null},"semantic_text":"có thùng phủ bạt"}
+A: {"intent":"search","filters":{"vehicle_type":["car"],"color":["red"],"plate":null,"cameras":[],"time_range":null,"direction":null,"motion":null,"activity":null},"semantic_text":"có thùng phủ bạt"}
+Q: "xe buýt dừng trạm"
+A: {"intent":"search","filters":{"vehicle_type":["bus"],"color":[],"plate":null,"cameras":[],"time_range":null,"direction":null,"motion":"stopped","activity":null},"semantic_text":null}
+Q: "người đứng chờ xe buýt"
+A: {"intent":"search","filters":{"vehicle_type":["person"],"color":[],"plate":null,"cameras":[],"time_range":null,"direction":null,"motion":"stopped","activity":"waiting_bus"},"semantic_text":null}
+Q: "xe máy đang chuyển động"
+A: {"intent":"search","filters":{"vehicle_type":["motorcycle"],"color":[],"plate":null,"cameras":[],"time_range":null,"direction":null,"motion":"moving","activity":null},"semantic_text":null}
 """
 
 
@@ -69,7 +77,10 @@ class LlmQueryParser:
         system = (
             "You convert traffic-camera questions (Vietnamese with or without diacritics, or English) into JSON. "
             "Only use camera ids from the catalogue. 'xanh' alone means both blue and green. Place names that "
-            "contain colour words (e.g. 'Hàng Xanh') are locations, not colours. Resolve relative time against "
+            "contain colour words (e.g. 'Hàng Xanh') are locations, not colours. vehicle_type 'person' means "
+            "pedestrians / people. motion: 'moving' (đang chạy, đang chuyển động, đi bộ) or 'stopped' (dừng, "
+            "đứng, đỗ, chờ); activity 'waiting_bus' only for people waiting for a bus (a bus in that phrase is "
+            "context, not a vehicle_type). Resolve relative time against "
             f"NOW={now.isoformat()} and output ISO-8601 with the same offset. Put descriptions that are not a "
             "type, colour, plate, place, time or direction into semantic_text.\n"
             f"Camera catalogue:\n{catalogue}\nExamples:{EXAMPLES}"
@@ -113,6 +124,8 @@ class LlmQueryParser:
                         "cameras": filters["cameras"],
                         "time_range": filters.get("time_range"),
                         "direction": filters.get("direction"),
+                        "motion": filters.get("motion"),
+                        "activity": filters.get("activity"),
                     },
                     "semantic_text": data.get("semantic_text") or None,
                     "parser": "llm",

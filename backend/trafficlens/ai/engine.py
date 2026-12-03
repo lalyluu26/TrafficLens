@@ -2,7 +2,8 @@
 
 Only "good" crops are embedded (first sighting, or a crop at least 15 % better than the best so far,
 at most ``max_embeddings`` per track): CLIP is the expensive part on CPU, detection runs on every
-sampled frame.
+sampled frame. People are detected too (pedestrians, people waiting at a bus stop); a "person" box that
+sits on a motorbike/bicycle or inside a car/bus is a rider or a passenger and is dropped before tracking.
 """
 
 from __future__ import annotations
@@ -17,13 +18,41 @@ from typing import Any
 import cv2
 import numpy as np
 
-from ..domain.vocabulary import COLOR_PROMPTS
+from ..domain.vocabulary import COLOR_PROMPTS, PERSON_COLOR_PROMPTS
 from .models import Detector, ImageEmbedder, PlateReader, TextEmbedder
 
 logger = logging.getLogger(__name__)
 
-CLASS_IDS = {"bicycle": 1, "car": 2, "motorcycle": 3, "bus": 5, "truck": 7}
+CLASS_IDS = {"person": 0, "bicycle": 1, "car": 2, "motorcycle": 3, "bus": 5, "truck": 7}
 ID_CLASSES = {v: k for k, v in CLASS_IDS.items()}
+TWO_WHEELERS = ("motorcycle", "bicycle")
+
+Detection = tuple[str, float, tuple[float, float, float, float]]
+
+
+def without_riders(detections: list[Detection], rider_overlap: float = 0.25, passenger_overlap: float = 0.6) -> list[Detection]:
+    """Drop "person" boxes that belong to a vehicle: a rider overlaps the motorbike/bicycle box (part of
+    the person's box covers it), a passenger is almost entirely inside a car/bus/truck box. Without this,
+    every motorbike in Vietnamese traffic would also produce a fast "pedestrian"."""
+    vehicles = [d for d in detections if d[0] != "person"]
+    if not vehicles:
+        return detections
+    out: list[Detection] = []
+    for det in detections:
+        if det[0] == "person" and any(
+            overlap_of(det[2], v[2]) >= (rider_overlap if v[0] in TWO_WHEELERS else passenger_overlap) for v in vehicles
+        ):
+            continue
+        out.append(det)
+    return out
+
+
+def overlap_of(inner, outer) -> float:
+    """Share of ``inner``'s area covered by ``outer``."""
+    x1, y1 = max(inner[0], outer[0]), max(inner[1], outer[1])
+    x2, y2 = min(inner[2], outer[2]), min(inner[3], outer[3])
+    area = max(0.0, inner[2] - inner[0]) * max(0.0, inner[3] - inner[1])
+    return (max(0.0, x2 - x1) * max(0.0, y2 - y1)) / area if area > 0 else 0.0
 
 
 class TrackerFactory:
@@ -45,9 +74,7 @@ class TrackerFactory:
         )
 
 
-def update_tracker(
-    tracker, detections: list[tuple[str, float, tuple[float, float, float, float]]], timestamp: float
-):
+def update_tracker(tracker, detections: list[Detection], timestamp: float):
     import supervision as sv
 
     if detections:
@@ -96,6 +123,7 @@ class InferenceEngine:
         self._lock = threading.Lock()
         self._color_names = list(COLOR_PROMPTS)
         self._color_vectors = image_embedder.embed_prompts([COLOR_PROMPTS[c] for c in self._color_names])
+        self._person_color_vectors = image_embedder.embed_prompts([PERSON_COLOR_PROMPTS[c] for c in self._color_names])
 
     # ------------------------------------------------------------------ public API
     def detect(self, frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -107,7 +135,8 @@ class InferenceEngine:
             for frame in frames:
                 image = decode(frame["jpegB64"])
                 state = self._state(frame["runId"])
-                tracked = update_tracker(state.tracker, self.detector.detect(image), int(frame["offsetMs"]) / 1000.0)
+                found = without_riders(self.detector.detect(image))
+                tracked = update_tracker(state.tracker, found, int(frame["offsetMs"]) / 1000.0)
                 h, w = image.shape[:2]
                 detections = []
                 for track_no, cls, conf, box in tracked:
@@ -162,7 +191,8 @@ class InferenceEngine:
         if not pending:
             return
         vectors = self.image_embedder.embed_images([crop for _, crop in pending])
-        sims = vectors @ self._color_vectors.T * 100.0
+        person = np.array([det["cls"] == "person" for det, _ in pending])[:, None]
+        sims = np.where(person, vectors @ self._person_color_vectors.T, vectors @ self._color_vectors.T) * 100.0
         probs = np.exp(sims - sims.max(axis=1, keepdims=True))
         probs /= probs.sum(axis=1, keepdims=True)
         for (det, crop), vector, p in zip(pending, vectors, probs, strict=True):
@@ -173,7 +203,7 @@ class InferenceEngine:
                 "colorConf": round(float(p[best]), 4),
                 "jpegB64": thumbnail(crop),
             }
-            if self.plate_reader is not None and crop.shape[0] >= 64 and det["cls"] != "bicycle":
+            if self.plate_reader is not None and crop.shape[0] >= 64 and det["cls"] not in ("bicycle", "person"):
                 try:
                     reading = self.plate_reader.read(crop)
                 except Exception:

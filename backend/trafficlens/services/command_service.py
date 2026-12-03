@@ -191,6 +191,40 @@ class CommandService:
         self.controller.start_offline(s, camera, run, outbox)
         log_buffer.add("Video Ingestion", "info", f"Bắt đầu xử lý Offline {source.name} tại {camera.id}.")
 
+    def _offline_reprocess(
+        self, s: Session, cmd: c.OfflineReprocess, outbox: list[ControlMessage], cleanup: list[str]
+    ) -> None:
+        """Process an Offline video again with the current AI (new model, new rules, or a run that got
+        stuck while the pipeline was down). The old index of the run is removed; the new run gets a new
+        id, so frames of the old run still in Kafka are dropped by Spark, and keeps its history position."""
+        camera = CameraRepository(s).get(cmd.camera_id, lock=True)
+        run = next((r for r in camera.runs if r.id == cmd.run_id), None) if camera else None
+        if camera is None or run is None:
+            raise DomainError(MSG["offline_not_found"])
+        source = SourceRepository(s).get(run.source_id)
+        # Re-check references inside the transaction (no race with a concurrent "saved.add").
+        reason = rules.reprocess_reason(run, SavedRepository(s).ids(), source is not None)
+        if reason:
+            raise DomainError(reason)
+        TrackRepository(s).delete_run(run.id)
+        self.search.forget_run(s, run.id)
+        self.trace.forget_run(s, run.id)
+        self.controller.stop(camera.id, run, outbox)
+        camera.runs.remove(run)
+        s.flush()
+        fresh = self._new_run(camera.id, run.source_id, run.seq)
+        fresh.id = uid("offline")
+        fresh.mode = "offline"
+        fresh.status = "processing"
+        fresh.start_at = as_utc(source.recorded_at) if source.recorded_at else utcnow()
+        camera.runs.append(fresh)
+        s.flush()
+        self.controller.start_offline(s, camera, fresh, outbox)
+        cleanup.append(run.id)
+        log_buffer.add(
+            "Video Ingestion", "info", f"Xử lý lại Offline {source.name} tại {camera.id}; đã xóa chỉ mục của lượt {run.id}."
+        )
+
     def _stream_reset(self, s: Session, cmd: c.StreamReset, outbox: list[ControlMessage], cleanup: list[str]) -> None:
         camera = CameraRepository(s).get(cmd.camera_id, lock=True)
         run = next((r for r in camera.runs if r.id == cmd.run_id), None) if camera else None

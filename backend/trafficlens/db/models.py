@@ -134,7 +134,7 @@ class KeyValueRow(Base):
 
 
 class TrackRow(Base):
-    """One vehicle trajectory inside one run: the unit of metadata storage (thesis section 2.4)."""
+    """One object trajectory (vehicle or person) inside one run: the unit of metadata storage (thesis section 2.4)."""
 
     __tablename__ = "tracks"
 
@@ -158,11 +158,20 @@ class TrackRow(Base):
     frames: Mapped[int] = mapped_column(Integer, default=0)
     quality: Mapped[float] = mapped_column(Float, default=0.0)
     direction: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # Added after the first release: nullable, created on existing databases by Database.create_schema.
+    motion: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)
+    stop_seconds: Mapped[float | None] = mapped_column(Float, nullable=True, default=0.0)
+    activity: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     thumbnail_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
     global_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     link_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     path: Mapped[list[Any]] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime())
+
+
+# Columns added to existing tables after the first release. ``create_all`` never alters a table that
+# already exists, so Database.create_schema adds them (nullable, no data rewrite) on older databases.
+ADDED_COLUMNS: dict[str, tuple[str, ...]] = {"tracks": ("motion", "stop_seconds", "activity")}
 
 
 class EventLogRow(Base):

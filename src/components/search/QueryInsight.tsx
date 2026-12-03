@@ -1,9 +1,11 @@
 import { useNavigate } from "react-router-dom";
 import type { AppState } from "../../types";
 import {
+  activityLabels,
   colorLabels,
   directionLabels,
   intentLabels,
+  motionLabels,
   vehicleLabels,
 } from "../../data/labels";
 import { date } from "../../utils/format";
@@ -17,7 +19,7 @@ export function QueryInsight({ state: s }: { state: AppState }) {
     chips: [string, string][] = [
       ["Ý định", intentLabels[parsed.intent] || parsed.intent],
       ...f.vehicleType.map((v): [string, string] => [
-        "Loại xe",
+        "Đối tượng",
         vehicleLabels[v] || v,
       ]),
       ...(f.color.length
@@ -44,6 +46,22 @@ export function QueryInsight({ state: s }: { state: AppState }) {
       ...(f.direction
         ? [
             ["Hướng", directionLabels[f.direction] || f.direction] as [
+              string,
+              string,
+            ],
+          ]
+        : []),
+      ...(f.motion
+        ? [
+            ["Chuyển động", motionLabels[f.motion] || f.motion] as [
+              string,
+              string,
+            ],
+          ]
+        : []),
+      ...(f.activity
+        ? [
+            ["Hành vi", activityLabels[f.activity] || f.activity] as [
               string,
               string,
             ],
@@ -81,7 +99,7 @@ export function QueryInsight({ state: s }: { state: AppState }) {
         {parsed.intent === "count" && stats && (
           <dl className="camera-facts section-gap">
             <div>
-              <dt>Tổng số phương tiện</dt>
+              <dt>Tổng số đối tượng</dt>
               <dd>{stats.total.toLocaleString("vi-VN")}</dd>
             </div>
             {Object.entries(stats.byCamera).map(([camera, n]) => (

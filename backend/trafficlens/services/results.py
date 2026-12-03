@@ -22,7 +22,7 @@ class ResultMapper:
             playlist_id=track.run_id,
             source_id=track.source_id,
             camera_id=track.camera_id,
-            title=result_title(track.vehicle_type, track.color, track.plate),
+            title=result_title(track.vehicle_type, track.color, track.plate, track.motion, track.activity),
             offset=track.best_offset_ms // 1000,
             available_until=run.elapsed if run else track.last_offset_ms // 1000,
             indexed_until=run.indexed if run else track.last_offset_ms // 1000,
@@ -38,6 +38,9 @@ class ResultMapper:
             confidence=round(track.vehicle_conf, 3),
             first_offset=track.first_offset_ms // 1000,
             last_offset=track.last_offset_ms // 1000,
+            motion=track.motion,
+            activity=track.activity,
+            stop_seconds=track.stop_seconds if track.motion else None,
         )
 
     def load(self, session: Session, ids: list[str], scores: dict[str, float]) -> list[SearchResult]:

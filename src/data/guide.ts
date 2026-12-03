@@ -173,6 +173,11 @@ export const guideGroups: GuideGroup[] = [
         "Chỉ Reset lượt Streaming đã hoàn tất, không có tham chiếu đã lưu. Xóa dữ liệu lượt chọn, giữ Offline và nguồn, đưa về cuối hàng chờ.",
       ],
       [
+        "Xử lý lại (Offline)",
+        "Hộp thoại xác nhận",
+        "Chỉ cho lượt Offline, kể cả lượt đang kẹt ở Đang xử lý; khóa khi có tham chiếu đã lưu. Xóa chỉ mục cũ của lượt, giữ vị trí trong lịch sử, AI xử lý lại video từ đầu.",
+      ],
+      [
         "Tra cứu camera này / Tra cứu",
         "Trang Tra cứu thông minh",
         "Điền sẵn camera rồi để người dùng thực hiện tìm kiếm.",
@@ -205,6 +210,11 @@ export const guideGroups: GuideGroup[] = [
         "Câu gợi ý",
         "Giữ trang Tra cứu",
         "Điền và chạy một truy vấn mẫu để thử giao diện.",
+      ],
+      [
+        "Mô tả đối tượng đang chuyển động",
+        "Ô mô tả",
+        "Ví dụ: xe buýt dừng trạm, ô tô / xe máy / xe đạp đang chuyển động, người đi bộ, người đứng chờ xe buýt. Backend lọc theo loại đối tượng và trạng thái chạy/dừng đo từ quỹ đạo.",
       ],
       [
         "Chọn ảnh / Đổi ảnh",

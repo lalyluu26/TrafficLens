@@ -17,6 +17,8 @@ class TrackQuery:
     camera_ids: list[str] = field(default_factory=list)
     vehicle_types: list[str] = field(default_factory=list)
     colors: list[str] = field(default_factory=list)
+    motions: list[str] = field(default_factory=list)
+    activities: list[str] = field(default_factory=list)
     plate_like: str | None = None  # SQL LIKE pattern on the normalised plate
     time_from: datetime | None = None
     time_to: datetime | None = None
@@ -53,6 +55,10 @@ class TrackRepository:
             stmt = stmt.where(TrackRow.vehicle_type.in_(q.vehicle_types))
         if q.colors:
             stmt = stmt.where(TrackRow.color.in_(q.colors))
+        if q.motions:
+            stmt = stmt.where(TrackRow.motion.in_(q.motions))
+        if q.activities:
+            stmt = stmt.where(TrackRow.activity.in_(q.activities))
         if q.plate_like:
             stmt = stmt.where(TrackRow.plate.is_not(None), TrackRow.plate.like(q.plate_like))
         # Overlap of [first_time, last_time] with the requested window.

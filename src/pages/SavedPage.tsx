@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useTrafficLens } from "../hooks/useTrafficLens";
+import { useDraft } from "../hooks/useDraft";
 import { service } from "../services";
 import { getResults } from "../services/selectors";
 import { norm } from "../utils/format";
@@ -20,6 +21,10 @@ export default function SavedPage() {
       undefined,
       false,
     );
+  // Local buffer: Vietnamese input methods (Telex/VNI) break on a field that waits for the server.
+  const filter = useDraft(s.ui.savedFilter, (savedFilter) =>
+    service.command({ type: "ui.update", patch: { savedFilter } }),
+  );
   const all = getResults(s);
   const results = s.saved
     .map((m) => ({ m, r: all.find((r) => r.id === m.id) }))
@@ -27,7 +32,7 @@ export default function SavedPage() {
       ({ m, r }) =>
         r &&
         (selected === "all" || m.collectionIds.includes(selected)) &&
-        norm(r.title + " " + m.note).includes(norm(s.ui.savedFilter)),
+        norm(r.title + " " + m.note).includes(norm(filter.value)),
     )
     .map(({ r }) => r!);
   return (
@@ -111,18 +116,7 @@ export default function SavedPage() {
                 type="search"
                 placeholder="Tìm trong kết quả và ghi chú đã lưu"
                 aria-label="Tìm trong kho cá nhân"
-                value={s.ui.savedFilter}
-                onChange={(e) =>
-                  void ui.attempt(
-                    () =>
-                      service.command({
-                        type: "ui.update",
-                        patch: { savedFilter: e.target.value },
-                      }),
-                    undefined,
-                    false,
-                  )
-                }
+                {...filter.bind}
               />
             </label>
           </div>

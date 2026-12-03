@@ -60,6 +60,10 @@ export interface SearchResult {
   confidence?: number;
   firstOffset?: number;
   lastOffset?: number;
+  /** Backend only: motion state of the track (moving / stopped / stop_go) and derived activity. */
+  motion?: string;
+  activity?: string;
+  stopSeconds?: number;
 }
 export interface SavedResult {
   id: string;
@@ -93,6 +97,8 @@ export interface ParsedQuery {
     cameras: string[];
     timeRange?: [string, string];
     direction?: string;
+    motion?: "moving" | "stopped";
+    activity?: string;
   };
   semanticText: string | null;
   limit: number;
@@ -211,6 +217,7 @@ export type DomainCommand =
     }
   | { type: "queue.remove"; cameraId: string; runId: string }
   | { type: "offline.process"; cameraId: string; sourceId: string }
+  | { type: "offline.reprocess"; cameraId: string; runId: string }
   | { type: "stream.reset"; cameraId: string; runId: string }
   | { type: "search.update"; patch: Partial<SearchState> }
   | { type: "search.execute"; history: boolean }

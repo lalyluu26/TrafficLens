@@ -18,6 +18,7 @@ ProcessingMode = Literal["offline", "streaming"]
 SearchMode = Literal["text", "image"]
 SortMode = Literal["relevance", "newest", "oldest"]
 Intent = Literal["search", "count", "trace"]
+MotionFilter = Literal["moving", "stopped"]
 
 
 class SourceVideo(ApiModel):
@@ -81,6 +82,9 @@ class SearchResult(ApiModel):
     confidence: float | None = optional()
     first_offset: int | None = optional()
     last_offset: int | None = optional()
+    motion: str | None = optional()  # moving / stopped / stop_go
+    activity: str | None = optional()  # bus_stop / walking / standing / waiting_bus
+    stop_seconds: float | None = optional()
 
 
 class SavedResult(ApiModel):
@@ -103,6 +107,9 @@ class QueryFilters(ApiModel):
     cameras: list[str] = Field(default_factory=list)
     time_range: list[str] | None = optional()
     direction: str | None = optional()
+    # additive: "đang chuyển động" / "đang dừng", and activities that need context ("waiting_bus")
+    motion: MotionFilter | None = optional()
+    activity: str | None = optional()
 
 
 class ParsedQuery(ApiModel):

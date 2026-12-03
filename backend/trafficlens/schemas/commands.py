@@ -111,6 +111,12 @@ class StreamReset(ApiModel):
     run_id: str
 
 
+class OfflineReprocess(ApiModel):
+    type: Literal["offline.reprocess"]
+    camera_id: str
+    run_id: str
+
+
 class SearchUpdate(ApiModel):
     type: Literal["search.update"]
     patch: SearchPatch
@@ -184,6 +190,7 @@ DomainCommand = Annotated[
         QueueReorder,
         QueueRemove,
         OfflineProcess,
+        OfflineReprocess,
         StreamReset,
         SearchUpdate,
         SearchExecute,

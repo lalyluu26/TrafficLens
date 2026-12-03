@@ -35,7 +35,8 @@ MSG = {
     "reorder_waiting_only": "Chỉ sắp xếp video chờ phát.",
     "remove_waiting_only": "Chỉ bỏ video chờ phát.",
     "offline_invalid": "Nguồn video hoặc camera không hợp lệ.",
-    "offline_exists": "Video đã có dữ liệu Offline.",
+    "offline_exists": "Video đã có dữ liệu Offline. Muốn AI chạy lại, dùng Xử lý lại trong Dữ liệu lịch sử của camera.",
+    "offline_not_found": "Không tìm thấy lượt Offline.",
     "stream_not_found": "Không tìm thấy lượt Streaming.",
     "video_referenced": "Video còn được tham chiếu.",
     "reselect_api": "FastAPI dùng URL video từ server; không cần chọn lại file.",
@@ -56,6 +57,13 @@ RESET_SAVED = (
     "Không thể Reset; kết quả đã lưu được giữ nguyên."
 )
 RESET_SOURCE = "Chọn lại file nguồn trước khi Reset và phát lại."
+
+REPROCESS_STREAMING = "Chỉ áp dụng cho lượt Offline. Với Streaming, dùng Reset và phát lại."
+REPROCESS_SAVED = (
+    "Đã có kết quả tham chiếu trong Kho cá nhân hoặc Bộ sưu tập. "
+    "Không thể xử lý lại; kết quả đã lưu được giữ nguyên."
+)
+REPROCESS_SOURCE = "Chọn lại file nguồn trước khi xử lý lại."
 
 
 def result_prefix(run_id: str) -> str:
@@ -94,6 +102,19 @@ def reset_reason(
         return RESET_SAVED
     if not source_available:
         return RESET_SOURCE
+    return ""
+
+
+def reprocess_reason(run: RunLike, saved_ids: Iterable[str], source_available: bool = True) -> str:
+    """Why an Offline run cannot be processed again ("" = allowed). Unlike Reset, a run still
+    processing may be restarted: that is how a run stuck while the pipeline was down is recovered."""
+    if run.mode != "offline":
+        return REPROCESS_STREAMING
+    prefix = result_prefix(run.id)
+    if any(saved_id.startswith(prefix) for saved_id in saved_ids):
+        return REPROCESS_SAVED
+    if not source_available:
+        return REPROCESS_SOURCE
     return ""
 
 

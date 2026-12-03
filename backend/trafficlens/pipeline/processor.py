@@ -13,10 +13,10 @@ import logging
 import time
 from collections import defaultdict
 from collections.abc import Iterable
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from ..core.config import Settings
 from ..core.util import parse_iso, uid, utcnow
@@ -60,10 +60,15 @@ class TrackSink:
         if t.thumbnail_b64:
             thumb_key = f"thumbnails/{t.run_id}/{track_id}.jpg"
             self.store.put_bytes(thumb_key, base64.b64decode(t.thumbnail_b64), "image/jpeg")
+        activity = t.activity
+        if activity == "standing" and self._stopped_bus_during(t):
+            activity = "waiting_bus"
         payload: dict[str, Any] = {
             "run_id": t.run_id,
             "camera_id": t.camera_id,
             "vehicle_type": t.vehicle_type,
+            "motion": t.motion,
+            "activity": activity,
             "color": t.color,
             "plate": t.plate,
             "plate_conf": t.plate_conf,
@@ -107,6 +112,9 @@ class TrackSink:
                     frames=t.frames,
                     quality=t.quality,
                     direction=t.direction,
+                    motion=t.motion,
+                    stop_seconds=t.stop_seconds,
+                    activity=activity,
                     thumbnail_key=thumb_key,
                     global_id=global_id,
                     link_score=link_score,
@@ -114,6 +122,41 @@ class TrackSink:
                     created_at=utcnow(),
                 )
             )
+        if activity == "bus_stop":
+            self._mark_waiting_people(t)
+
+    # ------------------------------------------------------------------ "người đứng chờ xe buýt"
+    # A person standing still in the same video while a bus is stopped there (time windows overlap,
+    # with a small slack) is waiting for that bus. Tracks end in any order, so both directions are
+    # checked: a standing person written after the bus, and a bus written after the people.
+    WAIT_SLACK = timedelta(seconds=2)
+
+    def _stopped_bus_during(self, t: FinalTrack) -> bool:
+        with self.db.session() as session:
+            stmt = select(TrackRow.id).where(
+                TrackRow.run_id == t.run_id,
+                TrackRow.activity == "bus_stop",
+                TrackRow.first_time <= t.last_time + self.WAIT_SLACK,
+                TrackRow.last_time >= t.first_time - self.WAIT_SLACK,
+            ).limit(1)
+            return session.scalar(stmt) is not None
+
+    def _mark_waiting_people(self, bus: FinalTrack) -> None:
+        with self.db.session() as session:
+            ids = list(
+                session.scalars(
+                    select(TrackRow.id).where(
+                        TrackRow.run_id == bus.run_id,
+                        TrackRow.activity == "standing",
+                        TrackRow.first_time <= bus.last_time + self.WAIT_SLACK,
+                        TrackRow.last_time >= bus.first_time - self.WAIT_SLACK,
+                    )
+                )
+            )
+            if ids:
+                session.execute(update(TrackRow).where(TrackRow.id.in_(ids)).values(activity="waiting_bus"))
+        for track_id in ids:
+            self.vectors.set_payload(track_id, {"activity": "waiting_bus"})
 
     def _set_global(self, track_id: str, global_id: str) -> None:
         with self.db.session() as session:
@@ -138,7 +181,12 @@ class BatchProcessor:
         self.ai = ai
         self.sink = sink
         self.bus = bus
-        self.aggregator = aggregator or TrackAggregator(settings.track_timeout_seconds, settings.track_min_frames)
+        self.aggregator = aggregator or TrackAggregator(
+            settings.track_timeout_seconds,
+            settings.track_min_frames,
+            still_speed=settings.motion_still_speed,
+            min_stop_seconds=settings.motion_min_stop_seconds,
+        )
 
     @classmethod
     def from_settings(cls, settings: Settings, db: Database, ai: AiBackend, store: ObjectStore,

@@ -2,7 +2,9 @@
 
 When a track ends (not observed for ``timeout`` seconds, or the run ends) the aggregator votes the vehicle
 type and colour (confidence-weighted), votes the plate character by character, averages the best
-appearance embeddings, keeps the best-shot thumbnail and derives the movement direction.
+appearance embeddings, keeps the best-shot thumbnail and derives the movement direction, the motion state
+(moving / stopped / stop-and-go, how long it stood still) and the activity it implies ("bus at the stop",
+"person walking", "person standing").
 """
 
 from __future__ import annotations
@@ -11,6 +13,8 @@ import math
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
+
+from ..domain.vocabulary import activity_of
 
 
 @dataclass
@@ -47,6 +51,8 @@ class _TrackState:
     embeddings: list[tuple[float, list[float]]] = field(default_factory=list)
     best: Observation | None = None
     path: list[list[float]] = field(default_factory=list)
+    # (offset_ms, centre x px, centre y px, object size px) of every observation, for the motion state
+    motion: list[tuple[int, float, float, float]] = field(default_factory=list)
 
 
 @dataclass
@@ -73,6 +79,9 @@ class FinalTrack:
     embedding: list[float]
     thumbnail_b64: str | None
     path: list[list[float]]
+    motion: str | None = None
+    stop_seconds: float = 0.0
+    activity: str | None = None
 
     @property
     def track_id(self) -> str:
@@ -81,10 +90,19 @@ class FinalTrack:
 
 
 class TrackAggregator:
-    def __init__(self, timeout_seconds: float, min_frames: int, max_embeddings: int = 5) -> None:
+    def __init__(
+        self,
+        timeout_seconds: float,
+        min_frames: int,
+        max_embeddings: int = 5,
+        still_speed: float = 0.25,
+        min_stop_seconds: float = 3.0,
+    ) -> None:
         self.timeout_ms = int(timeout_seconds * 1000)
         self.min_frames = min_frames
         self.max_embeddings = max_embeddings
+        self.still_speed = still_speed
+        self.min_stop_seconds = min_stop_seconds
         self._tracks: dict[str, dict[int, _TrackState]] = defaultdict(dict)
 
     def observe(self, run_id: str, camera_id: str, source_id: str, track_no: int, obs: Observation) -> None:
@@ -111,6 +129,8 @@ class TrackAggregator:
         state.path.append(
             [obs.offset_ms, round((x1 + x2) / 2 / max(obs.frame_w, 1), 4), round((y1 + y2) / 2 / max(obs.frame_h, 1), 4)]
         )
+        size = math.sqrt(max(x2 - x1, 1.0) * max(y2 - y1, 1.0))
+        state.motion.append((obs.offset_ms, (x1 + x2) / 2, (y1 + y2) / 2, size))
 
     def expire(self, run_id: str, now_offset_ms: int) -> list[FinalTrack]:
         """Finalise tracks of ``run_id`` not seen for ``timeout`` (event time of the run)."""
@@ -149,6 +169,8 @@ class TrackAggregator:
             color, weight = st.color_votes.most_common(1)[0]
             color_conf = weight / max(st.color_weight, 1e-6)
         plate, plate_conf = vote_plate(st.plates)
+        motion, stop_seconds, speed = motion_of(st.motion, self.still_speed, self.min_stop_seconds)
+        visible_seconds = (st.last.offset_ms - st.first.offset_ms) / 1000.0
         return FinalTrack(
             run_id=st.run_id,
             camera_id=st.camera_id,
@@ -172,6 +194,9 @@ class TrackAggregator:
             embedding=mean_vector([v for _, v in st.embeddings]),
             thumbnail_b64=best.thumbnail_b64,
             path=st.path[-200:],
+            motion=motion,
+            stop_seconds=stop_seconds,
+            activity=activity_of(vehicle_type, motion, speed, stop_seconds / max(visible_seconds, 1e-6)),
         )
 
 
@@ -219,3 +244,44 @@ def direction_of(path: list[list[float]], threshold: float = 0.12) -> str | None
     if abs(dx) >= abs(dy):
         return "ltr" if dx > 0 else "rtl"
     return "down" if dy > 0 else "up"
+
+
+def motion_of(
+    samples: list[tuple[int, float, float, float]],
+    still_speed: float = 0.25,
+    min_stop_seconds: float = 3.0,
+    max_gap_seconds: float = 2.0,
+    min_observed_seconds: float = 1.0,
+) -> tuple[str | None, float, float]:
+    """Motion state of a track → ``(motion, seconds stationary, median moving speed)``.
+
+    Speed is measured in object sizes per second (centre shift / sqrt(box area), plus the relative change
+    of size for objects moving towards or away from the camera), so the same threshold works for a
+    person close to the camera and a bus far away. Between two observations the object is *still* when
+    that speed is below ``still_speed`` (detector jitter of a parked car is ~0.1, a walking person ~1.3,
+    a car in traffic several units). Gaps longer than ``max_gap_seconds`` (occlusion) are not counted.
+    """
+    still = moving = 0.0
+    speeds: list[float] = []
+    for (t0, x0, y0, s0), (t1, x1, y1, s1) in zip(samples, samples[1:]):
+        dt = (t1 - t0) / 1000.0
+        if dt <= 0 or dt > max_gap_seconds:
+            continue
+        size = max((s0 + s1) / 2.0, 1.0)
+        speed = (math.hypot(x1 - x0, y1 - y0) / size + abs(math.log(max(s1, 1.0) / max(s0, 1.0)))) / dt
+        if speed < still_speed:
+            still += dt
+        else:
+            moving += dt
+            speeds.append(speed)
+    observed = still + moving
+    if observed < min_observed_seconds:
+        return None, round(still, 1), 0.0
+    speeds.sort()
+    median = speeds[len(speeds) // 2] if speeds else 0.0
+    mostly_still = still / observed >= 0.8
+    if still >= min_stop_seconds:
+        motion = "stopped" if mostly_still else "stop_go"
+    else:
+        motion = "stopped" if mostly_still else "moving"  # short track: what it did while visible
+    return motion, round(still, 1), round(median, 3)

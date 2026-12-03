@@ -2,7 +2,8 @@
 
 Query plan for one ``search.execute``:
 1. understand the question → ``ParsedQuery`` (intent + slots + open description);
-2. pre-filter tracks by camera / vehicle type / colour / plate / time window, restricted to searchable
+2. pre-filter tracks by camera / object type / colour / plate / time window / motion state / activity
+   (e.g. "xe buýt dừng trạm", "người đứng chờ xe buýt"), restricted to searchable
    runs (Streaming: indexed part; Offline: only once complete — same rule as the prototype);
 3. if an open description remains, embed it with multilingual CLIP and rank the pre-filtered tracks in
    Qdrant (pre-filtering by track id payload); otherwise rank by attribute confidence;
@@ -25,6 +26,7 @@ from ..core.util import iso, parse_iso, uid, utcnow
 from ..db.models import HistoryRow, RunRow, TrackRow
 from ..domain import rules
 from ..domain.rules import MSG
+from ..domain.vocabulary import MOTION_QUERY, PERSON_MOTION_ACTIVITIES
 from ..infra.vectors import VectorFilter
 from ..nlq.parser import plate_distance
 from ..nlq.understanding import QueryUnderstanding
@@ -164,6 +166,8 @@ class SearchService:
             camera_ids=criteria.get("cameras", []),
             vehicle_types=criteria.get("types", []),
             colors=criteria.get("colors", []),
+            motions=criteria.get("motions", []),
+            activities=criteria.get("activities", []),
             created_after=parse_iso(internal["executedAt"]),
             run_ids=self._searchable_runs(session),
             limit=1,
@@ -227,18 +231,29 @@ class SearchService:
         time_from = time_to = None
         if f.time_range:
             time_from, time_to = (parse_iso(v) for v in f.time_range)
-        tracks = TrackRepository(session).query(
-            TrackQuery(
-                camera_ids=cameras,
-                vehicle_types=f.vehicle_type,
-                colors=f.color,
-                plate_like=plate_like,
-                time_from=time_from,
-                time_to=time_to,
-                run_ids=searchable,
-                limit=5000,
-            )
+        motions, activities = _motion_filters(f.vehicle_type, f.motion, f.activity)
+        query = TrackQuery(
+            camera_ids=cameras,
+            vehicle_types=f.vehicle_type,
+            colors=f.color,
+            motions=motions,
+            activities=activities,
+            plate_like=plate_like,
+            time_from=time_from,
+            time_to=time_to,
+            run_ids=searchable,
+            limit=5000,
         )
+        repository = TrackRepository(session)
+        tracks = repository.query(query)
+        if not tracks and f.activity == "waiting_bus":
+            # Nobody stood still while a bus was stopped: show the people standing still instead.
+            query.activities = list(PERSON_MOTION_ACTIVITIES["stopped"])
+            tracks = repository.query(query)
+            if tracks:
+                parsed.notes.append(
+                    "Chưa thấy người đứng đúng lúc có xe buýt dừng; hiển thị những người đang đứng."
+                )
         if f.direction:
             tracks = [t for t in tracks if t.direction == f.direction]
         scores = {t.id: default_score(t) for t in tracks}
@@ -310,7 +325,7 @@ class SearchService:
         seen: set[tuple[Any, ...]] = set()
         out: list[TrackRow] = []
         for t in tracks:
-            key = (t.run_id, t.vehicle_type, t.color, t.plate, t.best_offset_ms // 24000)
+            key = (t.run_id, t.vehicle_type, t.color, t.plate, t.motion, t.best_offset_ms // 24000)
             if key in seen:
                 continue
             seen.add(key)
@@ -330,9 +345,23 @@ class SearchService:
     @staticmethod
     def _criteria(q: SearchState, parsed: ParsedQuery | None) -> dict[str, Any]:
         cameras = [q.camera] if q.camera != "all" else (parsed.filters.cameras if parsed else [])
+        f = parsed.filters if parsed else None
+        motions, activities = _motion_filters(f.vehicle_type, f.motion, f.activity) if f else ([], [])
         return {
             "cameras": cameras,
-            "types": parsed.filters.vehicle_type if parsed else [],
-            "colors": parsed.filters.color if parsed else [],
+            "types": f.vehicle_type if f else [],
+            "colors": f.color if f else [],
+            "motions": motions,
+            "activities": activities,
         }
+
+
+def _motion_filters(types: list[str], motion: str | None, activity: str | None) -> tuple[list[str], list[str]]:
+    """Stored motions / activities that answer the question. Vehicles: a stop-and-go track satisfies both
+    "đang chạy" and "đang dừng". People only: their activity (walking / standing / waiting for a bus)."""
+    if activity:
+        return [], [activity]
+    if motion and types == ["person"]:
+        return [], list(PERSON_MOTION_ACTIVITIES[motion])
+    return list(MOTION_QUERY.get(motion or "", ())), []
 

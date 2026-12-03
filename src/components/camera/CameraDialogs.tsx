@@ -8,7 +8,7 @@ import type {
 } from "../../types";
 import { useTrafficLens } from "../../hooks/useTrafficLens";
 import { service } from "../../services";
-import { resetReason } from "../../services/selectors";
+import { reprocessReason, resetReason } from "../../services/selectors";
 import { useFeedback } from "../../app/Feedback";
 import { Button, Empty, Field, Icon } from "../ui/primitives";
 import { Scene } from "../Scene";
@@ -587,6 +587,72 @@ export function useCameraDialogs() {
           </>
         ),
       }),
+    reprocess: (camera: Camera, run: PlaybackRun) => {
+      const s = service.getSnapshot(),
+        reason = reprocessReason(s, run);
+      if (reason) {
+        ui.toast(reason);
+        return;
+      }
+      const video = s.sources.find((v) => v.id === run.sourceId),
+        stuck = run.status === "processing";
+      ui.open({
+        title: "Xử lý lại Offline",
+        wide: true,
+        body: (
+          <>
+            <p>
+              Xử lý lại lượt Offline của <strong>{video?.name}</strong> tại{" "}
+              {camera.id}?
+            </p>
+            <ul className="reset-explanation">
+              <li>
+                {stuck
+                  ? "Lượt đang dừng ở trạng thái Đang xử lý sẽ được chạy lại từ đầu."
+                  : `Xóa chỉ mục tìm kiếm (metadata, embedding, ảnh minh chứng) của riêng lượt này (${Math.floor(run.indexed * camera.fps)} khung hình).`}
+              </li>
+              <li>
+                Video được giải mã lại và AI xử lý lại từ đầu với mô hình và quy
+                tắc hiện tại (ví dụ: phát hiện người, trạng thái chuyển động).
+              </li>
+              <li>
+                Giữ nguyên file video nguồn, vị trí trong lịch sử, các lượt
+                Streaming và dữ liệu của những video khác.
+              </li>
+              <li>
+                Chỉ tra cứu được dữ liệu của lượt này sau khi xử lý xong toàn
+                bộ. Cần đủ Camera Simulator, Spark và AI Service đang chạy.
+              </li>
+              <li>
+                Nếu có kết quả đã lưu trong Kho cá nhân hoặc Bộ sưu tập tham
+                chiếu lượt này, thao tác bị khóa. Không tự xóa kết quả đã lưu.
+              </li>
+            </ul>
+          </>
+        ),
+        footer: (
+          <>
+            <Cancel />
+            <Button
+              variant="danger"
+              onClick={() =>
+                void ui.attempt(
+                  () =>
+                    service.command({
+                      type: "offline.reprocess",
+                      cameraId: camera.id,
+                      runId: run.id,
+                    }),
+                  "Đã bắt đầu xử lý lại video Offline.",
+                )
+              }
+            >
+              Xác nhận xử lý lại
+            </Button>
+          </>
+        ),
+      });
+    },
     reset: (camera: Camera, run: PlaybackRun) => {
       const s = service.getSnapshot(),
         reason = resetReason(s, run);

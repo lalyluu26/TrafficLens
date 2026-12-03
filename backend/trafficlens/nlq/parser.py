@@ -1,7 +1,8 @@
 """Rule-based natural-language query parser (Vietnamese with/without diacritics, English).
 
 Produces the intermediate representation of thesis section 2.5.3 (``ParsedQuery``): intent detection
-(search / count / trace) and slot filling (vehicle type, colour, plate, cameras, time range, direction),
+(search / count / trace) and slot filling (object type, colour, plate, cameras, time range, direction,
+motion state and activity: "xe buýt dừng trạm", "người đứng chờ xe buýt", "xe máy đang chuyển động"),
 plus ``semantic_text`` — the open description that cannot be mapped to attributes and is matched with
 CLIP vectors. Spans are consumed in a fixed order so that, e.g., "Xanh" inside the place name
 "Hàng Xanh" is never read as a colour, and "đến" in "7 giờ đến 8 giờ" is never read as black.
@@ -31,7 +32,48 @@ VEHICLE_PHRASES: dict[str, str] = {
     "xe may": "motorcycle", "xe gan may": "motorcycle", "xe mo to": "motorcycle", "moto": "motorcycle",
     "motorbike": "motorcycle", "motorbikes": "motorcycle", "motorcycle": "motorcycle", "scooter": "motorcycle",
     "xe dap": "bicycle", "bicycle": "bicycle", "bike": "bicycle",
+    "nguoi di xe may": "motorcycle", "nguoi di xe dap": "bicycle",
+    "nguoi": "person", "khach bo hanh": "person", "bo hanh": "person", "hanh khach": "person",
+    "pedestrian": "person", "pedestrians": "person", "person": "person", "people": "person",
 }
+# Motion / activity cues: (phrase, motion, activity, implied object type). Matched longest first and
+# before the object types, so "chờ xe buýt" never adds "bus" to "người đứng chờ xe buýt".
+# "at_bus_stop" is resolved after the object types: a person at the bus stop is waiting for a bus.
+_WAIT = ("stopped", "waiting_bus", "person")
+_BUS_AT_STOP = ("stopped", None, "bus")
+_AT_STOP = ("stopped", "at_bus_stop", None)
+MOTION_PHRASES: dict[str, tuple[str, str | None, str | None]] = {
+    "dung cho xe buyt": _WAIT, "dung doi xe buyt": _WAIT, "dung cho xe bus": _WAIT, "dung doi xe bus": _WAIT,
+    "cho xe buyt": _WAIT, "doi xe buyt": _WAIT, "cho xe bus": _WAIT, "doi xe bus": _WAIT, "cho bus": _WAIT,
+    "waiting for the bus": _WAIT, "waiting for a bus": _WAIT, "waiting for bus": _WAIT,
+    "dung don tra khach": _BUS_AT_STOP, "don tra khach": _BUS_AT_STOP, "dung don khach": _BUS_AT_STOP,
+    "don khach": _BUS_AT_STOP, "tra khach": _BUS_AT_STOP, "picking up passengers": _BUS_AT_STOP,
+    "o tram xe buyt": _AT_STOP, "tai tram xe buyt": _AT_STOP, "tram xe buyt": _AT_STOP, "tram xe bus": _AT_STOP,
+    "tram bus": _AT_STOP, "at the bus stop": _AT_STOP, "bus stop": _AT_STOP,
+    "dung o tram": ("stopped", None, None), "dung tai tram": ("stopped", None, None),
+    "do o tram": ("stopped", None, None), "dung tram": ("stopped", None, None), "do tram": ("stopped", None, None),
+    "vao tram": ("stopped", None, None), "o tram": ("stopped", None, None), "tai tram": ("stopped", None, None),
+    "dang dung": ("stopped", None, None), "dung lai": ("stopped", None, None), "dung yen": ("stopped", None, None),
+    "dung im": ("stopped", None, None), "dung den do": ("stopped", None, None), "dung do": ("stopped", None, None),
+    "do lai": ("stopped", None, None), "dang do": ("stopped", None, None), "dung cho": ("stopped", None, None),
+    "dung doi": ("stopped", None, None), "dang cho": ("stopped", None, None), "dang doi": ("stopped", None, None),
+    "khong di chuyen": ("stopped", None, None), "khong chuyen dong": ("stopped", None, None),
+    "stopped": ("stopped", None, None), "stopping": ("stopped", None, None), "stationary": ("stopped", None, None),
+    "parked": ("stopped", None, None), "idle": ("stopped", None, None), "waiting": ("stopped", None, None),
+    "standing": ("stopped", None, "person"),
+    "dang chuyen dong": ("moving", None, None), "chuyen dong": ("moving", None, None),
+    "dang di chuyen": ("moving", None, None), "di chuyen": ("moving", None, None),
+    "dang chay": ("moving", None, None), "dang luu thong": ("moving", None, None), "luu thong": ("moving", None, None),
+    "dang di": ("moving", None, None),
+    "nguoi di bo": ("moving", None, "person"), "dang di bo": ("moving", None, "person"), "di bo": ("moving", None, "person"),
+    "nguoi dap xe": ("moving", None, "bicycle"), "dang dap xe": ("moving", None, "bicycle"),
+    "dap xe": ("moving", None, "bicycle"),
+    "moving": ("moving", None, None), "in motion": ("moving", None, None), "driving": ("moving", None, None),
+    "riding": ("moving", None, None), "walking": ("moving", None, "person"), "cycling": ("moving", None, "bicycle"),
+}
+# Single words that are motion cues only right after an object or colour word: without diacritics
+# "dung" is dừng / đứng (stopped) but also đúng (correct), "chay" is chạy (moving) but also cháy.
+AMBIGUOUS_MOTION: dict[str, str] = {"dung": "stopped", "chay": "moving"}
 COLOR_PHRASES: dict[str, list[str]] = {
     "xanh duong": ["blue"], "xanh nuoc bien": ["blue"], "xanh da troi": ["blue"], "xanh lam": ["blue"],
     "xanh la cay": ["green"], "xanh la": ["green"], "xanh luc": ["green"], "xanh reu": ["green"],
@@ -54,7 +96,7 @@ STOPWORDS = {
     "an", "find", "show", "me", "all", "of", "at", "in", "on", "with", "vehicle", "vehicles", "please",
     "that", "which", "is", "are", "was", "were", "nay", "do", "kia", "roi", "ve", "tu", "den", "giua",
     "near", "around", "from", "to", "bien", "so", "bks", "plate", "number", "duong", "nga", "gio", "sang",
-    "chieu", "hom", "ngay",
+    "chieu", "hom", "ngay", "dang", "lai",
 }
 PLATE_RE = re.compile(
     r"(?<![0-9a-z])(\d{2}[a-z]{1,2}\d?)[\s\-.]*(\d{3}[\s.]?\d{1,2}|\d{4,5})(?![0-9a-z])", re.IGNORECASE
@@ -138,7 +180,10 @@ class RuleBasedParser:
         plate = self._plate(toks)
         direction = self._direction(toks)
         time_range = self._time(toks, now, notes)
-        vehicles = self._vehicles(toks)
+        motion, activity, implied = self._motion(toks)
+        vehicles = list(dict.fromkeys(implied + self._vehicles(toks)))
+        if activity == "at_bus_stop":  # a person at the bus stop is waiting; a bus there is just stopped
+            activity = "waiting_bus" if "person" in vehicles and "bus" not in vehicles else None
         colors = self._colors(toks)
         semantic = self._residual(toks)
 
@@ -149,6 +194,8 @@ class RuleBasedParser:
             cameras=cameras,
             time_range=[time_range[0].isoformat(), time_range[1].isoformat()] if time_range else None,
             direction=direction,
+            motion=motion,
+            activity=activity,
         )
         return ParsedQuery(intent=intent, filters=filters, semantic_text=semantic, parser="rules", notes=notes)
 
@@ -268,6 +315,32 @@ class RuleBasedParser:
                 toks.consume(match.start(), match.end())
                 break
         return day, part
+
+    @staticmethod
+    def _motion(toks: _Tokens) -> tuple[str | None, str | None, list[str]]:
+        """Motion state, activity and implied object types. "Stopped" wins over "moving" when both
+        appear ("người đi bộ đứng chờ xe buýt" is about people standing)."""
+        motions: list[str] = []
+        activity: str | None = None
+        implied: list[str] = []
+        for phrase, (motion, act, obj) in sorted(MOTION_PHRASES.items(), key=lambda kv: -len(kv[0])):
+            for match in toks.phrase(phrase):
+                toks.consume(match.start(), match.end())
+                motions.append(motion)
+                activity = activity or act
+                if obj:
+                    implied.append(obj)
+        anchors = "|".join(
+            re.escape(p) for p in sorted([*VEHICLE_PHRASES, *COLOR_PHRASES, *AMBIGUOUS_COLORS, "xe"], key=len, reverse=True)
+        )
+        for word, motion in AMBIGUOUS_MOTION.items():
+            pattern = re.compile(rf"(?<![0-9a-z])(?:{anchors})\s+({word})(?![0-9a-z])")
+            for match in pattern.finditer(toks.joined):
+                if toks.free(match.start(1), match.end(1)):
+                    toks.consume(match.start(1), match.end(1))
+                    motions.append(motion)
+        motion = "stopped" if "stopped" in motions else ("moving" if motions else None)
+        return motion, activity, list(dict.fromkeys(implied))
 
     @staticmethod
     def _vehicles(toks: _Tokens) -> list[str]:

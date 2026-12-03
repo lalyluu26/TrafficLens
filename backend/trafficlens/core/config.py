@@ -72,6 +72,10 @@ class Settings(BaseSettings):
     # --- Tracks, linking and trace -----------------------------------------------------------
     track_timeout_seconds: float = 3.0
     track_min_frames: int = 2
+    # Motion state: below this speed (object sizes / second) the object stands still; standing still
+    # this long counts as a stop (bus at the stop, person waiting, car at a red light).
+    motion_still_speed: float = 0.25
+    motion_min_stop_seconds: float = 3.0
     link_threshold: float = 0.72
     trace_threshold: float = 0.62
     plate_confidence: float = 0.8

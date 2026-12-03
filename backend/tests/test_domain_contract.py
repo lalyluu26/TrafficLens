@@ -6,7 +6,14 @@ import pytest
 from helpers import add_source, advance, camera, cmd, state
 
 from trafficlens.core.errors import DomainError
-from trafficlens.domain.rules import RESET_INCOMPLETE, RESET_OFFLINE, RESET_SAVED
+from trafficlens.db.models import TrackRow
+from trafficlens.domain.rules import (
+    REPROCESS_SAVED,
+    REPROCESS_STREAMING,
+    RESET_INCOMPLETE,
+    RESET_OFFLINE,
+    RESET_SAVED,
+)
 
 
 def queue_ids(cam: dict) -> list[str]:
@@ -149,6 +156,64 @@ def test_reset_refused_for_waiting_or_offline(container):
         cmd(container, {"type": "stream.reset", "cameraId": "CAM-01", "runId": waiting["id"]})
     with pytest.raises(DomainError, match=RESET_OFFLINE):
         cmd(container, {"type": "stream.reset", "cameraId": "CAM-01", "runId": offline["id"]})
+
+
+def _completed_offline(container, camera_id: str = "CAM-02", duration: int = 6) -> tuple[str, str]:
+    sid = add_source(container, "off.mp4", duration)
+    cmd(container, {"type": "offline.process", "cameraId": camera_id, "sourceId": sid})
+    run_id = camera(container, camera_id)["playlist"][0]["id"]
+    advance(container, run_id, camera_id, duration, duration)
+    return sid, run_id
+
+
+def test_offline_reprocess_replaces_index_and_restarts_from_zero(container):
+    sid, run_id = _completed_offline(container)
+    cmd(container, {"type": "queue.add", "cameraId": "CAM-02", "sourceIds": [sid]})  # a later Streaming run
+    with container.ctx.db.session() as s:  # one indexed vehicle of the old run
+        s.add(TrackRow(id=f"r_{run_id}_1_1", run_id=run_id, camera_id="CAM-02", source_id=sid, track_no=1,
+                       vehicle_type="car", first_offset_ms=0, last_offset_ms=1000, best_offset_ms=1000,
+                       first_time=_t(), last_time=_t(), best_time=_t(), created_at=_t()))
+    container.ctx.bus.published.clear()
+    cmd(container, {"type": "offline.reprocess", "cameraId": "CAM-02", "runId": run_id})
+    cam = camera(container, "CAM-02")
+    fresh = cam["playlist"][0]  # same place in the history, before the Streaming run
+    assert fresh["mode"] == "offline" and fresh["status"] == "processing" and fresh["id"] != run_id
+    assert fresh["indexed"] == 0 and [p["mode"] for p in cam["playlist"]] == ["offline", "streaming"]
+    with container.ctx.db.session() as s:
+        assert s.get(TrackRow, f"r_{run_id}_1_1") is None  # old index removed
+        assert fresh["id"] not in container.search._searchable_runs(s)  # searchable again only once complete
+    control = [(p["action"], p["run_id"], p.get("from_second")) for t, _k, p in container.ctx.bus.published if t == "tl.control"]
+    assert control == [("stop", run_id, 0), ("start", fresh["id"], 0)]
+    advance(container, fresh["id"], "CAM-02", 6, 6)
+    assert camera(container, "CAM-02")["playlist"][0]["status"] == "played"
+
+
+def test_offline_reprocess_recovers_a_stuck_run(container):
+    sid = add_source(container, "stuck.mp4", 6)
+    cmd(container, {"type": "offline.process", "cameraId": "CAM-03", "sourceId": sid})
+    stuck = camera(container, "CAM-03")["playlist"][0]
+    assert stuck["status"] == "processing" and stuck["indexed"] == 0  # pipeline was down
+    cmd(container, {"type": "offline.reprocess", "cameraId": "CAM-03", "runId": stuck["id"]})
+    run = camera(container, "CAM-03")["playlist"][0]
+    assert run["status"] == "processing" and run["id"] != stuck["id"]
+
+
+def test_offline_reprocess_refused_for_streaming_or_saved_results(container):
+    _sid, stream_id = _completed_stream(container)
+    with pytest.raises(DomainError, match=REPROCESS_STREAMING):
+        cmd(container, {"type": "offline.reprocess", "cameraId": "CAM-01", "runId": stream_id})
+    _sid, run_id = _completed_offline(container)
+    cmd(container, {"type": "saved.add", "id": f"r_{run_id}_2_1"})
+    with pytest.raises(DomainError) as err:
+        cmd(container, {"type": "offline.reprocess", "cameraId": "CAM-02", "runId": run_id})
+    assert err.value.message == REPROCESS_SAVED
+    assert camera(container, "CAM-02")["playlist"][0]["id"] == run_id
+
+
+def _t():
+    from datetime import datetime, timezone
+
+    return datetime(2026, 11, 30, tzinfo=timezone.utc)
 
 
 def test_reorder_and_remove_queue_without_deleting_file(container):

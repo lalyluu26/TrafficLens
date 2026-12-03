@@ -36,7 +36,7 @@ class PlateReader(Protocol):
 
 
 class YoloDetector:
-    """Ultralytics YOLOv8 (anchor-free one-stage detector), restricted to COCO vehicle classes."""
+    """Ultralytics YOLOv8 (anchor-free one-stage detector), restricted to COCO vehicle classes and person."""
 
     def __init__(self, weights: str, confidence: float, device: str) -> None:
         from ultralytics import YOLO

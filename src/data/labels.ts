@@ -5,6 +5,7 @@ export const vehicleLabels: Record<string, string> = {
   bus: "Xe buýt",
   motorcycle: "Xe máy",
   bicycle: "Xe đạp",
+  person: "Người",
 };
 export const colorLabels: Record<string, string> = {
   white: "trắng",
@@ -23,6 +24,17 @@ export const directionLabels: Record<string, string> = {
   rtl: "Phải sang trái",
   up: "Đi lên",
   down: "Đi xuống",
+};
+export const motionLabels: Record<string, string> = {
+  moving: "Đang chuyển động",
+  stopped: "Đang dừng / đứng yên",
+  stop_go: "Dừng rồi đi tiếp",
+};
+export const activityLabels: Record<string, string> = {
+  bus_stop: "Xe buýt dừng đón/trả khách",
+  walking: "Người đi bộ",
+  standing: "Người đứng",
+  waiting_bus: "Người đứng chờ xe buýt",
 };
 export const intentLabels: Record<string, string> = {
   search: "Tra cứu",

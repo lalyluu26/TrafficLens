@@ -12,7 +12,12 @@ import { Button, Icon, PageHead, Tag } from "../components/ui/primitives";
 import { Scene } from "../components/Scene";
 import { ResultMedia } from "../components/search/ResultMedia";
 import { EvidenceVideo } from "../components/search/EvidenceVideo";
-import { colorLabels, vehicleLabels } from "../data/labels";
+import {
+  activityLabels,
+  colorLabels,
+  motionLabels,
+  vehicleLabels,
+} from "../data/labels";
 export default function ResultPage() {
   const { id } = useParams(),
     s = useTrafficLens(),
@@ -238,12 +243,23 @@ export default function ResultPage() {
                 ...(r.vehicleType
                   ? [
                       [
-                        "Loại phương tiện",
+                        "Loại đối tượng",
                         `${vehicleLabels[r.vehicleType] || r.vehicleType}${r.confidence !== undefined ? ` · tin cậy ${r.confidence.toFixed(2)}` : ""}`,
                       ],
                     ]
                   : []),
                 ...(r.color ? [["Màu", colorLabels[r.color] || r.color]] : []),
+                ...(r.motion
+                  ? [
+                      [
+                        "Chuyển động",
+                        `${motionLabels[r.motion] || r.motion}${r.stopSeconds ? ` · đứng yên ${Math.round(r.stopSeconds)} giây` : ""}`,
+                      ],
+                    ]
+                  : []),
+                ...(r.activity
+                  ? [["Hành vi", activityLabels[r.activity] || r.activity]]
+                  : []),
                 ...(r.plate ? [["Biển số (OCR)", r.plate]] : []),
                 ...(r.firstOffset !== undefined && r.lastOffset !== undefined
                   ? [
