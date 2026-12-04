@@ -1,7 +1,12 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { createSeed } from "../../data/seed";
 import { MockTrafficLensService } from "./service";
-import { databaseFrames, getResults, resetReason } from "../selectors";
+import {
+  databaseFrames,
+  getResults,
+  reprocessReason,
+  resetReason,
+} from "../selectors";
 function fixture() {
   const s = createSeed();
   s.cameras = s.cameras
@@ -191,6 +196,77 @@ describe("TrafficLens domain contract", () => {
     expect(resetReason(service.getSnapshot(), offline)).toContain(
       "Chỉ áp dụng",
     );
+  });
+  it("reprocesses an Offline run from zero in place, removing its old results", async () => {
+    vi.useFakeTimers();
+    const service = new MockTrafficLensService(fixture()),
+      stop = service.start();
+    await service.command({
+      type: "offline.process",
+      cameraId: "CAM-01",
+      sourceId: "s1",
+    });
+    vi.advanceTimersByTime(8000);
+    const done = service.getSnapshot().cameras[0].playlist[0];
+    expect(done.status).toBe("played");
+    expect(getResults(service.getSnapshot()).length).toBeGreaterThan(0);
+    await add(service, ["s2"]); // a later Streaming run keeps its place
+    await expect(
+      service.command({
+        type: "offline.process",
+        cameraId: "CAM-01",
+        sourceId: "s1",
+      }),
+    ).rejects.toThrow("Xử lý lại");
+    await service.command({
+      type: "offline.reprocess",
+      cameraId: "CAM-01",
+      runId: done.id,
+    });
+    let [offline, stream] = service.getSnapshot().cameras[0].playlist;
+    expect(offline.id).not.toBe(done.id);
+    expect([offline.mode, offline.status, offline.indexed]).toEqual([
+      "offline",
+      "processing",
+      0,
+    ]);
+    expect(stream.mode).toBe("streaming");
+    expect(getResults(service.getSnapshot())).toHaveLength(0); // searchable again once complete
+    vi.advanceTimersByTime(8000);
+    [offline] = service.getSnapshot().cameras[0].playlist;
+    expect(offline.status).toBe("played");
+    expect(
+      getResults(service.getSnapshot()).every((r) =>
+        r.id.startsWith(`r_${offline.id}_`),
+      ),
+    ).toBe(true);
+    stop();
+  });
+  it("refuses to reprocess Streaming runs or runs with saved results", async () => {
+    vi.useFakeTimers();
+    const service = new MockTrafficLensService(fixture()),
+      stop = service.start();
+    const stream = await add(service);
+    expect(reprocessReason(service.getSnapshot(), stream)).toContain(
+      "Chỉ áp dụng cho lượt Offline",
+    );
+    await service.command({
+      type: "offline.process",
+      cameraId: "CAM-02",
+      sourceId: "s2",
+    });
+    vi.advanceTimersByTime(6000);
+    const offline = service.getSnapshot().cameras[1].playlist[0];
+    await service.command({ type: "saved.add", id: `r_${offline.id}_1` });
+    await expect(
+      service.command({
+        type: "offline.reprocess",
+        cameraId: "CAM-02",
+        runId: offline.id,
+      }),
+    ).rejects.toThrow("Kho cá nhân");
+    expect(service.getSnapshot().cameras[1].playlist[0].id).toBe(offline.id);
+    stop();
   });
   it("reorders and removes queued references without deleting the file", async () => {
     const service = new MockTrafficLensService(fixture());

@@ -1,0 +1,36 @@
+# TrafficLens dataset manifest (read by the API, the Spark driver and the query parser).
+#
+# cameras  : seeded on first start when the database has no camera (TL_SEED_CAMERAS=true).
+#            "aliases" form the gazetteer: place names (with or without diacritics) → camera id.
+# edges    : directed camera-network topology. A vehicle leaving "from" can appear at "to" after
+#            min_seconds..max_seconds. Used by online cross-camera linking and by tracing.
+#            Without any edge, every camera pair is allowed with TL_DEFAULT_MIN/MAX_TRAVEL_SECONDS.
+# videos   : optional, matched by file name at upload. recorded_at is the ORIGINAL recording time of the
+#            clip; it becomes the event time of every frame (needed so that clips played at different
+#            moments of a demo still satisfy the travel-time windows). Without it, event time = the moment
+#            the virtual camera started playing.
+
+cameras:
+  - id: CAM-01
+    name: Giao lộ A
+    location: Giao lộ A · Vị trí mô phỏng
+    aliases: [giao lộ A, ngã tư A]
+  - id: CAM-02
+    name: Đại lộ B
+    location: Đại lộ B · Vị trí mô phỏng
+    aliases: [đại lộ B]
+  - id: CAM-03
+    name: Đường C
+    location: Đường C · Vị trí mô phỏng
+    aliases: [đường C]
+
+edges:
+  - {from: CAM-01, to: CAM-02, min_seconds: 5, max_seconds: 180, bidirectional: true}
+  - {from: CAM-02, to: CAM-03, min_seconds: 5, max_seconds: 180, bidirectional: true}
+
+videos:
+  # Example: three clips of the same street recorded one after another (e.g. from CityFlow / AI City).
+  # - {file: Giao-lo-A_buoi-sang_01.mp4, recorded_at: "2026-11-29T08:00:00+07:00"}
+  # - {file: Dai-lo-B_buoi-sang_01.mp4, recorded_at: "2026-11-29T08:00:40+07:00"}
+  # - {file: Duong-C_buoi-sang_01.mp4, recorded_at: "2026-11-29T08:01:30+07:00"}
+  []

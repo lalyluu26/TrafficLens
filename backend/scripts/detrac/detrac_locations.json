@@ -1,0 +1,72 @@
+{
+  "_doc": [
+    "UA-DETRAC has no GPS and no capture time (only the camera view, recorded in Beijing/Tianjin).",
+    "Each sequence is placed at a REAL Beijing intersection: WGS84 centroid of the 4 OpenStreetMap nodes shared",
+    "by the two crossing dual carriageways (OSM data © OpenStreetMap contributors, ODbL; read 2026-12-03).",
+    "The placement itself is SIMULATED: say 'vị trí giả lập' wherever it is shown.",
+    "recorded_at is SYNTHETIC too (one demo morning, Beijing time UTC+8). fps is 25 unless the XML declares one."
+  ],
+  "fps_default": 25,
+  "sequences": {
+    "MVI_20011": {
+      "camera_id": "DETRAC-20011",
+      "name": "UA-DETRAC MVI_20011",
+      "intersection": "东单路口 (Dongdan): 东长安街 × 东单北大街",
+      "lat": 39.906862,
+      "lng": 116.41178,
+      "osm_nodes": [
+        8835880545,
+        8835880546,
+        8835880547,
+        8835880548
+      ],
+      "recorded_at": "2026-11-30T08:00:00+08:00",
+      "aliases": [
+        "Dongdan",
+        "东单",
+        "东单路口",
+        "Đông Đơn"
+      ]
+    },
+    "MVI_20012": {
+      "camera_id": "DETRAC-20012",
+      "name": "UA-DETRAC MVI_20012",
+      "intersection": "西单路口 (Xidan): 西长安街 × 西单北大街",
+      "lat": 39.905773,
+      "lng": 116.367836,
+      "osm_nodes": [
+        9296390418,
+        9296390419,
+        9296390420,
+        9296390421
+      ],
+      "recorded_at": "2026-11-30T08:10:00+08:00",
+      "aliases": [
+        "Xidan",
+        "西单",
+        "西单路口",
+        "Tây Đơn"
+      ]
+    },
+    "MVI_20032": {
+      "camera_id": "DETRAC-20032",
+      "name": "UA-DETRAC MVI_20032",
+      "intersection": "东四路口 (Dongsi): 东四西大街 × 东四北大街",
+      "lat": 39.922936,
+      "lng": 116.41128,
+      "osm_nodes": [
+        9591211176,
+        9591211177,
+        9591211178,
+        9591211179
+      ],
+      "recorded_at": "2026-11-30T08:20:00+08:00",
+      "aliases": [
+        "Dongsi",
+        "东四",
+        "东四路口",
+        "Đông Tứ"
+      ]
+    }
+  }
+}

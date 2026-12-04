@@ -1,6 +1,11 @@
 import type { Camera } from "../../types";
 import { useTrafficLens } from "../../hooks/useTrafficLens";
-import { historyRuns, isComplete, resetReason } from "../../services/selectors";
+import {
+  historyRuns,
+  isComplete,
+  reprocessReason,
+  resetReason,
+} from "../../services/selectors";
 import { date, time } from "../../utils/format";
 import { Button, Empty, Icon, Progress, Tag } from "../ui/primitives";
 import { CollapsiblePanel } from "../ui/CollapsiblePanel";
@@ -43,7 +48,10 @@ export function HistoryTable({ camera: c }: { camera: Camera }) {
               list.map((p) => {
                 const v = s.sources.find((v) => v.id === p.sourceId),
                   done = isComplete(s, p),
-                  reason = resetReason(s, p),
+                  reason =
+                    p.mode === "offline"
+                      ? reprocessReason(s, p)
+                      : resetReason(s, p),
                   percent = v ? (p.indexed / v.duration) * 100 : 0;
                 return (
                   <tr key={p.id}>
@@ -86,6 +94,27 @@ export function HistoryTable({ camera: c }: { camera: Camera }) {
                           <Icon name="eye" />
                           Xem video
                         </Button>
+                        {p.mode === "offline" && (
+                          <>
+                            <Button
+                              variant="ghost danger-text"
+                              disabled={!!reason}
+                              title={
+                                reason ||
+                                "Xóa chỉ mục cũ và cho AI xử lý lại video từ đầu"
+                              }
+                              onClick={() => d.reprocess(c, p)}
+                            >
+                              <Icon name="refresh" />
+                              Xử lý lại
+                            </Button>
+                            {reason && (
+                              <span className="small muted reset-reason">
+                                {reason}
+                              </span>
+                            )}
+                          </>
+                        )}
                         {p.mode === "streaming" && (
                           <>
                             <Button

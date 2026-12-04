@@ -13,6 +13,7 @@ const nav: [string, string, IconName][] = [
   ["/overview", "Tổng quan", "dashboard"],
   ["/search", "Tra cứu thông minh", "search"],
   ["/manage/videos", "Quản lý camera", "camera"],
+  ["/trace", "Truy vết", "route"],
   ["/saved", "Kho cá nhân", "bookmark"],
   ["/monitor", "Giám sát hệ thống", "activity"],
 ];
@@ -31,6 +32,7 @@ export default function Layout() {
       saved: "Kho cá nhân",
       monitor: "Giám sát hệ thống",
       guide: "Hướng dẫn giao diện",
+      trace: "Truy vết",
     };
   useEffect(() => {
     setMobile(false);

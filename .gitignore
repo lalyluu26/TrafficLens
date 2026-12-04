@@ -4,3 +4,10 @@ dist/
 .env
 .env.*
 !.env.example
+
+# Backend
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+backend/data/
+backend/.venv/

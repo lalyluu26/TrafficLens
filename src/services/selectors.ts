@@ -33,7 +33,19 @@ export function resetReason(s: AppState, p: PlaybackRun): string {
     return "Chọn lại file nguồn trước khi Reset và phát lại.";
   return "";
 }
+/** Why an Offline run cannot be processed again ("" = allowed). A run still processing may be restarted. */
+export function reprocessReason(s: AppState, p: PlaybackRun): string {
+  if (p.mode !== "offline")
+    return "Chỉ áp dụng cho lượt Offline. Với Streaming, dùng Reset và phát lại.";
+  if (s.saved.some((mark) => mark.id.startsWith(`r_${p.id}_`)))
+    return "Đã có kết quả tham chiếu trong Kho cá nhân hoặc Bộ sưu tập. Không thể xử lý lại; kết quả đã lưu được giữ nguyên.";
+  if (!s.sources.find((v) => v.id === p.sourceId)?.available)
+    return "Chọn lại file nguồn trước khi xử lý lại.";
+  return "";
+}
 export function getResults(s: AppState): SearchResult[] {
+  // Backend mode: real AI results. Mock mode: illustrative results generated below.
+  if (s.results) return s.results;
   const out: SearchResult[] = [];
   for (const c of s.cameras)
     for (const p of c.playlist) {

@@ -1,0 +1,56 @@
+# UA-DETRAC overlay of the TrafficLens stack: a Compose override, docker-compose.yml itself is not modified.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.detrac.yml up -d --build
+#   (backend/scripts/run_detrac_pipeline.sh does this too, after preparing the data, then migrates and ingests)
+#
+# Differences with the base stack:
+#   • project "trafficlens-detrac": its own containers, volumes and images (built from the current backend code),
+#     so the data of the base stack is never touched. Both publish the same host ports (5432, 6333, 9092, 8000):
+#     stop one stack before starting the other;
+#   • postgres → PostGIS (postgis/postgis:16-3.5-alpine, same PostgreSQL major version as the base image);
+#   • api → the same image, started through the overlay package backend/scripts/detrac/detrac_overlay
+#     (the original FastAPI app, unchanged, plus GET /api/events as GeoJSON); config/dataset.detrac.yaml as
+#     TL_DATASET_CONFIG; backend/data mounted read-only at /data; TL_DETRAC_VIDEOS = the three UA-DETRAC MP4,
+#     read by scripts/detrac/ingest_detrac_events.py (mounted at /opt/detrac);
+#   • the AI pipeline (ai, simulator, spark-*) starts only with --profile ai-pipeline: DETRAC events come from the
+#     UA-DETRAC annotations, so the default DETRAC stack is postgres + qdrant + kafka + api.
+name: trafficlens-detrac
+
+x-detrac-env: &detrac-env
+  TL_DATASET_CONFIG: /app/config/dataset.detrac.yaml
+  TL_DETRAC_DATA_DIR: /data
+  TL_DETRAC_MANIFEST: /data/manifest.detrac.jsonl
+  TL_DETRAC_VIDEOS: /data/processed/videos/MVI_20011.mp4,/data/processed/videos/MVI_20012.mp4,/data/processed/videos/MVI_20032.mp4
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.5-alpine
+
+  api:
+    command: ["uvicorn", "detrac_overlay.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    environment:
+      <<: *detrac-env
+      PYTHONPATH: /opt/overlay  # only the overlay package; /app (cwd) still provides "trafficlens"
+    volumes:
+      - ./backend/scripts/detrac/detrac_overlay:/opt/overlay/detrac_overlay:ro
+      - ./backend/scripts/detrac:/opt/detrac:ro
+      - ./backend/config:/app/config:ro
+      - ./backend/data:/data:ro
+
+  # --- AI pipeline: opt-in (docker compose ... --profile ai-pipeline up -d --build)
+  ai:
+    profiles: [ai-pipeline]
+  simulator:
+    profiles: [ai-pipeline]
+  spark-master:
+    profiles: [ai-pipeline]
+    ports: !override ["18080:8080", "7077:7077"]  # host 8080 is often taken (Apache/XAMPP); UI → :18080
+  spark-worker:
+    profiles: [ai-pipeline]
+    ports: !override ["18081:8081"]  # host 8081 is often taken (phpMyAdmin); UI → :18081
+  spark-stream:
+    profiles: [ai-pipeline]
+    environment:
+      TL_DATASET_CONFIG: /app/config/dataset.detrac.yaml  # cross-camera linking reads the same topology
+    volumes:
+      - ./backend/config:/app/config:ro

@@ -21,11 +21,20 @@ export async function request<T>(
       ...options.headers,
     },
   });
-  if (!response.ok)
+  if (!response.ok) {
+    // FastAPI rule violations carry the Vietnamese message in {"detail": "..."}.
+    const detail = await response
+      .json()
+      .then((body: { detail?: unknown }) =>
+        typeof body?.detail === "string" ? body.detail : "",
+      )
+      .catch(() => "");
     throw new ApiError(
       response.status,
-      `FastAPI trả về lỗi ${response.status}. Kiểm tra cấu hình backend.`,
+      detail ||
+        `FastAPI trả về lỗi ${response.status}. Kiểm tra cấu hình backend.`,
     );
+  }
   return response.status === 204
     ? (undefined as T)
     : ((await response.json()) as T);

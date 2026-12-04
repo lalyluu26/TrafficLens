@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTrafficLens } from "../hooks/useTrafficLens";
 import { service } from "../services";
@@ -10,6 +10,14 @@ import { useBookmarkActions } from "../components/search/BookmarkActions";
 import { useVideoSeekKeys } from "../hooks/useVideoSeekKeys";
 import { Button, Icon, PageHead, Tag } from "../components/ui/primitives";
 import { Scene } from "../components/Scene";
+import { ResultMedia } from "../components/search/ResultMedia";
+import { EvidenceVideo } from "../components/search/EvidenceVideo";
+import {
+  activityLabels,
+  colorLabels,
+  motionLabels,
+  vehicleLabels,
+} from "../data/labels";
 export default function ResultPage() {
   const { id } = useParams(),
     s = useTrafficLens(),
@@ -36,8 +44,11 @@ export default function ResultPage() {
     setPosition(r?.offset || 0);
     setPlaying(false);
   }, [id, r?.offset]);
+  // Backend results come with real evidence: the original video drives the position.
+  const live = !!(r?.trackId && src?.objectUrl),
+    stop = useCallback(() => setPlaying(false), []);
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || live) return;
     const timer = setInterval(
       () =>
         setPosition((p) => {
@@ -50,7 +61,7 @@ export default function ResultPage() {
       1000,
     );
     return () => clearInterval(timer);
-  }, [playing, end]);
+  }, [playing, end, live]);
   if (!r || !src || !cam)
     return (
       <PageHead
@@ -76,7 +87,7 @@ export default function ResultPage() {
       </div>
       <PageHead
         title="Chi tiết cảnh đã tìm thấy"
-        subtitle={`${cam.id} · ${cam.name} · ${date(r.time, true)} · Thời gian mô phỏng`}
+        subtitle={`${cam.id} · ${cam.name} · ${date(r.time, true)} · ${live ? "Thời gian ghi hình" : "Thời gian mô phỏng"}`}
         eyebrow="KẾT QUẢ TRA CỨU"
         actions={
           <Button variant="primary" onClick={() => bookmarks.toggle(r.id)}>
@@ -89,7 +100,18 @@ export default function ResultPage() {
         <div>
           <section className="panel result-player">
             <div className="result-stage">
-              <Scene scene={src.scene} time={position} />
+              {live && src.objectUrl ? (
+                <EvidenceVideo
+                  url={src.objectUrl}
+                  position={position}
+                  playing={playing}
+                  end={end}
+                  onPosition={setPosition}
+                  onStop={stop}
+                />
+              ) : (
+                <Scene scene={src.scene} time={position} />
+              )}
               <div className="player-corner">
                 <Icon name="camera" />
                 {cam.id}
@@ -171,7 +193,17 @@ export default function ResultPage() {
                   className={`filmstrip-item ${position === f.offset ? "selected" : ""}`}
                   onClick={() => setPosition(f.offset)}
                 >
-                  <Scene scene={src.scene} time={f.offset} label="" />
+                  {live ? (
+                    f.delta === 0 ? (
+                      <ResultMedia result={r} label="" />
+                    ) : (
+                      <div className="media empty-media">
+                        <span>{time(f.offset)}</span>
+                      </div>
+                    )
+                  ) : (
+                    <Scene scene={src.scene} time={f.offset} label="" />
+                  )}
                   <span>
                     {f.delta === 0
                       ? "Kết quả tìm được"
@@ -183,13 +215,19 @@ export default function ResultPage() {
             </div>
           </section>
           <p className="section-note">
-            Các cảnh mẫu là hình minh họa có chuyển động mô phỏng. Thanh tua này
-            chỉ đổi phần đang xem; không điều khiển camera hoặc pipeline.
+            {live
+              ? "Đoạn video gốc quanh thời điểm phát hiện. Thanh tua này chỉ đổi phần đang xem; không điều khiển camera hoặc pipeline."
+              : "Các cảnh mẫu là hình minh họa có chuyển động mô phỏng. Thanh tua này chỉ đổi phần đang xem; không điều khiển camera hoặc pipeline."}
           </p>
         </div>
         <aside className="panel result-info">
           <div className="panel-body">
-            <Tag tone="blue">KẾT QUẢ MẪU</Tag>
+            <Tag tone="blue">{live ? "KẾT QUẢ AI" : "KẾT QUẢ MẪU"}</Tag>
+            {live && r.thumbnailUrl && (
+              <div className="section-gap">
+                <ResultMedia result={r} label="Ảnh minh chứng" />
+              </div>
+            )}
             <h2>{r.title}</h2>
             <dl className="meta-list">
               {[
@@ -198,10 +236,39 @@ export default function ResultPage() {
                 ["Thời điểm trong file", time(r.offset)],
                 ["Ngày mô phỏng", date(r.time, true)],
                 [
-                  "Điểm tương đồng mẫu",
+                  live ? "Điểm xếp hạng" : "Điểm tương đồng mẫu",
                   `${r.score.toFixed(2)} · Không phải xác suất`,
                 ],
                 ["Dữ liệu đã xử lý tới", time(r.indexedUntil)],
+                ...(r.vehicleType
+                  ? [
+                      [
+                        "Loại đối tượng",
+                        `${vehicleLabels[r.vehicleType] || r.vehicleType}${r.confidence !== undefined ? ` · tin cậy ${r.confidence.toFixed(2)}` : ""}`,
+                      ],
+                    ]
+                  : []),
+                ...(r.color ? [["Màu", colorLabels[r.color] || r.color]] : []),
+                ...(r.motion
+                  ? [
+                      [
+                        "Chuyển động",
+                        `${motionLabels[r.motion] || r.motion}${r.stopSeconds ? ` · đứng yên ${Math.round(r.stopSeconds)} giây` : ""}`,
+                      ],
+                    ]
+                  : []),
+                ...(r.activity
+                  ? [["Hành vi", activityLabels[r.activity] || r.activity]]
+                  : []),
+                ...(r.plate ? [["Biển số (OCR)", r.plate]] : []),
+                ...(r.firstOffset !== undefined && r.lastOffset !== undefined
+                  ? [
+                      [
+                        "Xuất hiện trong file",
+                        `${time(r.firstOffset)} → ${time(r.lastOffset)}`,
+                      ],
+                    ]
+                  : []),
               ].map(([label, value]) => (
                 <div key={label}>
                   <dt>{label}</dt>
@@ -236,13 +303,34 @@ export default function ResultPage() {
                 <Icon name="image" />
                 Tìm cảnh tương tự
               </Button>
+              {r.trackId && (
+                <Button
+                  variant="primary"
+                  onClick={() =>
+                    void ui.attempt(
+                      async () => {
+                        await service.command({
+                          type: "trace.start",
+                          resultId: r.id,
+                        });
+                        navigate("/trace");
+                      },
+                      undefined,
+                      false,
+                    )
+                  }
+                >
+                  <Icon name="route" />
+                  Truy vết phương tiện này
+                </Button>
+              )}
               <Button
                 onClick={() =>
                   void ui.attempt(() => downloadFrame(r), undefined, false)
                 }
               >
                 <Icon name="download" />
-                Tải ảnh minh họa
+                {r.thumbnailUrl ? "Tải ảnh minh chứng" : "Tải ảnh minh họa"}
               </Button>
               {m && (
                 <Button onClick={() => bookmarks.collections(r.id)}>

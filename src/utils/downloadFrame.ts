@@ -1,7 +1,19 @@
 import type { SearchResult } from "../types";
 import { sceneSvg } from "./sceneSvg";
 import { time } from "./format";
+async function downloadEvidence(result: SearchResult, url: string) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("Chưa tải được ảnh minh chứng.");
+  const output = URL.createObjectURL(await response.blob()),
+    a = document.createElement("a");
+  a.href = output;
+  a.download = `TrafficLens_${result.cameraId}_${result.offset}s.jpg`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(output), 1000);
+}
 export async function downloadFrame(result: SearchResult): Promise<void> {
+  // Backend results carry a real crop of the vehicle; the mock keeps the SVG illustration.
+  if (result.thumbnailUrl) return downloadEvidence(result, result.thumbnailUrl);
   const svg = sceneSvg(result.scene, result.offset),
     url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })),
     img = new Image();

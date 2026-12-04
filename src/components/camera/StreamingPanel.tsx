@@ -159,7 +159,9 @@ export function StreamingPanel({ camera: c }: { camera: Camera }) {
           <div className="row space-between">
             <strong>Pipeline Streaming mô phỏng</strong>
             <span className="small muted">
-              Cập nhật mỗi giây · Chưa kết nối dịch vụ thật
+              {s.monitor
+                ? "Cập nhật mỗi giây từ Kafka, Spark, AI và Vector DB"
+                : "Cập nhật mỗi giây · Chưa kết nối dịch vụ thật"}
             </span>
           </div>
           <Pipeline camera={c} />

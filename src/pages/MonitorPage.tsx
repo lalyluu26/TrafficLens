@@ -3,6 +3,7 @@ import { useTrafficLens } from "../hooks/useTrafficLens";
 import { useFeedback } from "../app/Feedback";
 import { pipelineNodes, demoLogs } from "../data/monitor";
 import { PipelineChart } from "../components/PipelineChart";
+import { LiveRateChart } from "../components/LiveRateChart";
 import {
   Button,
   Icon,
@@ -10,8 +11,14 @@ import {
   Panel,
   Tag,
 } from "../components/ui/primitives";
+const nodeTag = {
+  ok: ["green", "Đang hoạt động"],
+  idle: ["blue", "Sẵn sàng"],
+  down: ["red", "Mất kết nối"],
+} as const;
 export default function MonitorPage() {
   const s = useTrafficLens(),
+    live = s.monitor,
     ui = useFeedback(),
     [level, setLevel] = useState("all"),
     playing = s.cameras.filter((c) => c.state === "playing").length,
@@ -27,11 +34,21 @@ export default function MonitorPage() {
     <>
       <PageHead
         title="Theo dõi pipeline xử lý."
-        subtitle="Màn hình kỹ thuật dành cho phần đánh giá đồ án. Các chỉ số hiện tại là dữ liệu mô phỏng."
+        subtitle={
+          live
+            ? "Màn hình kỹ thuật dành cho phần đánh giá đồ án. Chỉ số đo trực tiếp từ pipeline."
+            : "Màn hình kỹ thuật dành cho phần đánh giá đồ án. Các chỉ số hiện tại là dữ liệu mô phỏng."
+        }
         eyebrow="GIÁM SÁT HỆ THỐNG"
         actions={
           <Button
-            onClick={() => ui.toast("Đã cập nhật chỉ số mô phỏng trong phiên.")}
+            onClick={() =>
+              ui.toast(
+                live
+                  ? "Chỉ số được cập nhật tự động mỗi giây từ backend."
+                  : "Đã cập nhật chỉ số mô phỏng trong phiên.",
+              )
+            }
           >
             <Icon name="refresh" />
             Làm mới chỉ số
@@ -41,16 +58,33 @@ export default function MonitorPage() {
       <div className="notice">
         <Icon name="info" />
         <span>
-          Bản mẫu chưa gọi các dịch vụ thật. Biểu đồ và độ trễ phía dưới là mẫu
-          giao diện; không phải kết quả đo thực nghiệm.
+          {live
+            ? `Đã lập chỉ mục ${live.tracksIndexed.toLocaleString("vi-VN")} phương tiện. Tốc độ tính theo khung hình/giây trong từng 10 giây.`
+            : "Bản mẫu chưa gọi các dịch vụ thật. Biểu đồ và độ trễ phía dưới là mẫu giao diện; không phải kết quả đo thực nghiệm."}
         </span>
       </div>
       <div className="stats-grid section-gap">
         {[
           ["Nguồn đang phát", playing, "Camera mô phỏng"],
           ["Khung hình chờ xử lý", lag, "Tiến độ mẫu trong phiên"],
-          ["Độ trễ lập chỉ mục", "3 giây", "Giá trị mô phỏng"],
-          ["Độ trễ tìm kiếm", "1,2 giây", "Giá trị minh họa"],
+          live
+            ? [
+                "Độ trễ lập chỉ mục",
+                live.indexLatencySeconds === null
+                  ? "—"
+                  : `${live.indexLatencySeconds.toLocaleString("vi-VN")} giây`,
+                "Trung bình đo được",
+              ]
+            : ["Độ trễ lập chỉ mục", "3 giây", "Giá trị mô phỏng"],
+          live
+            ? [
+                "Độ trễ tìm kiếm",
+                live.searchLatencyMs === null
+                  ? "—"
+                  : `${live.searchLatencyMs.toLocaleString("vi-VN")} ms`,
+                "Trung bình đo được",
+              ]
+            : ["Độ trễ tìm kiếm", "1,2 giây", "Giá trị minh họa"],
         ].map(([label, value, meta]) => (
           <div className="stat-card" key={label}>
             <span className="stat-label">{label}</span>
@@ -61,14 +95,25 @@ export default function MonitorPage() {
       </div>
       <Panel title="Các thành phần của pipeline">
         <div className="pipeline-grid">
-          {pipelineNodes.map(([name, description]) => (
-            <div className="pipeline-node" key={name}>
-              <Icon name="activity" />
-              <strong>{name}</strong>
-              <span>{description}</span>
-              <Tag>Chưa kết nối</Tag>
-            </div>
-          ))}
+          {live
+            ? live.nodes.map((node) => (
+                <div className="pipeline-node" key={node.name}>
+                  <Icon name="activity" />
+                  <strong>{node.name}</strong>
+                  <span>{node.description}</span>
+                  <Tag tone={nodeTag[node.status][0]}>
+                    {nodeTag[node.status][1]}
+                  </Tag>
+                </div>
+              ))
+            : pipelineNodes.map(([name, description]) => (
+                <div className="pipeline-node" key={name}>
+                  <Icon name="activity" />
+                  <strong>{name}</strong>
+                  <span>{description}</span>
+                  <Tag>Chưa kết nối</Tag>
+                </div>
+              ))}
         </div>
       </Panel>
       <div className="grid dashboard-grid section-gap">
@@ -82,9 +127,19 @@ export default function MonitorPage() {
               <i className="secondary" />
               Đã xử lý
             </span>
-            <small>Khung hình/giây · Minh họa</small>
+            <small>
+              Khung hình/giây · {live ? "Đo trực tiếp" : "Minh họa"}
+            </small>
           </div>
-          <PipelineChart />
+          {live ? (
+            <LiveRateChart
+              labels={live.rateLabels}
+              ingest={live.ingestRate}
+              processed={live.processRate}
+            />
+          ) : (
+            <PipelineChart />
+          )}
         </Panel>
         <Panel title="Hiểu các chỉ số">
           <dl className="metric-explanation">
@@ -122,7 +177,9 @@ export default function MonitorPage() {
               </select>
             </label>
             <span className="muted small">
-              Các dòng mẫu để thiết kế giao diện.
+              {live
+                ? "Nhật ký mới nhất từ các thành phần pipeline."
+                : "Các dòng mẫu để thiết kế giao diện."}
             </span>
           </div>
           <div className="table-wrap">
@@ -137,10 +194,10 @@ export default function MonitorPage() {
                 </tr>
               </thead>
               <tbody>
-                {demoLogs
+                {(live ? live.logs : demoLogs)
                   .filter((l) => level === "all" || l.level === level)
-                  .map((l) => (
-                    <tr key={l.time}>
+                  .map((l, i) => (
+                    <tr key={`${l.time}-${i}`}>
                       <td>{l.time}</td>
                       <td>{l.component}</td>
                       <td>

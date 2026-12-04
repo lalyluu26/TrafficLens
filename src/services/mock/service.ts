@@ -6,7 +6,7 @@ import type {
 } from "../../types";
 import type { TrafficLensService } from "../contracts";
 import { createSeed } from "../../data/seed";
-import { candidates, resetReason } from "../selectors";
+import { candidates, reprocessReason, resetReason } from "../selectors";
 import { norm, uid } from "../../utils/format";
 import { activeRun, queue } from "../selectors";
 import { advancePipeline, begin } from "./pipeline";
@@ -187,7 +187,9 @@ export class MockTrafficLensService implements TrafficLensService {
             (p) => p.sourceId === cmd.sourceId && p.mode === "offline",
           )
         )
-          throw new Error("Video đã có dữ liệu Offline.");
+          throw new Error(
+            "Video đã có dữ liệu Offline. Muốn AI chạy lại, dùng Xử lý lại trong Dữ liệu lịch sử của camera.",
+          );
         cam.playlist.push({
           ...add(cmd.sourceId),
           id: uid("offline"),
@@ -195,6 +197,29 @@ export class MockTrafficLensService implements TrafficLensService {
           status: "processing",
           startAt: new Date().toISOString(),
         });
+        break;
+      }
+      case "offline.reprocess": {
+        if (!cam || !run) throw new Error("Không tìm thấy lượt Offline.");
+        const reason = reprocessReason(s, run);
+        if (reason) throw new Error(reason);
+        const prefix = `r_${run.id}_`;
+        s.search.snapshotIds = s.search.snapshotIds.filter(
+          (id) => !id.startsWith(prefix),
+        );
+        if (s.search.referenceId?.startsWith(prefix)) {
+          s.search.referenceId = null;
+          s.search.imageName = "";
+          s.search.executed = false;
+        }
+        // New id (old results disappear), same place in the history, AI starts again from 0.
+        cam.playlist[cam.playlist.indexOf(run)] = {
+          ...add(run.sourceId),
+          id: uid("offline"),
+          mode: "offline",
+          status: "processing",
+          startAt: new Date().toISOString(),
+        };
         break;
       }
       case "stream.reset": {

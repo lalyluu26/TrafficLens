@@ -1,0 +1,11 @@
+# Shared by API, Virtual Camera simulator and Spark driver.
+pydantic>=2.11,<3
+pydantic-settings>=2.6,<3
+sqlalchemy>=2.0.36,<2.2
+psycopg[binary]>=3.2,<4
+qdrant-client>=1.15,<1.21
+boto3>=1.35,<2
+confluent-kafka>=2.6,<3
+httpx>=0.27,<1
+pyyaml>=6,<7
+numpy>=1.26,<3

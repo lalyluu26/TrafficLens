@@ -1,0 +1,4 @@
+-r api.txt
+pytest>=8
+supervision>=0.26
+trackers>=2.7,<3

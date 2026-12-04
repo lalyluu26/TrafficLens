@@ -2,6 +2,85 @@
 
 Bản source frontend độc lập để nhóm SE363 chạy local và tiếp tục phát triển. Website đang triển khai không bị thay đổi bởi bản xuất này.
 
+## Cách chạy đồ án
+
+Có ba cách chạy, chọn theo mục đích:
+
+| Cách                     | Dùng khi                                                                                       | Cần cài                                                                                    |
+| ------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| A. Chỉ giao diện (mock)  | Xem giao diện, thử các luồng thao tác; không có AI thật                                         | Node.js ≥ 20.19 (khuyến nghị 22 hoặc 24) và npm                                             |
+| B. Hệ thống đầy đủ       | Demo đồ án: tải video, camera ảo, Kafka → Spark → AI → PostgreSQL/Qdrant, tra cứu bằng AI thật | A + Docker Desktop (Compose v2), khoảng 10–12 GB RAM trống, Internet ở lần chạy đầu        |
+| C. Dữ liệu UA-DETRAC     | Chạy 3 video UA-DETRAC và API sự kiện GeoJSON (PostGIS)                                        | B + Python 3.11, ffmpeg/ffprobe, Git Bash (Windows)                                        |
+
+### A. Chỉ giao diện (mock)
+
+```bash
+npm install
+npm run dev            # mở http://localhost:5173
+```
+
+Dữ liệu mẫu nằm trong `src/data/seed.ts`. Nếu thư mục gốc có file `.env.local` chứa `VITE_SERVICE_MODE=api`, giao diện sẽ gọi backend thay vì mock: đổi tên hoặc xóa file đó rồi chạy lại `npm run dev`.
+
+### B. Hệ thống đầy đủ (backend + AI)
+
+1. Khởi động backend, từ thư mục gốc của repo:
+
+   ```bash
+   docker compose up -d --build     # lần đầu rất lâu: build PyTorch CPU, Spark; tải YOLOv8n, CLIP
+   docker compose ps                # chờ ai = healthy, api = healthy, spark-stream và simulator = running
+   ```
+
+2. Trỏ giao diện vào backend: tạo `.env.local` **ở thư mục gốc** (cạnh `package.json`, không phải trong `backend/`), rồi khởi động lại Vite nếu đang chạy:
+
+   ```dotenv
+   VITE_SERVICE_MODE=api
+   VITE_API_BASE_URL=http://localhost:8000/api
+   ```
+
+3. Chạy giao diện: `npm install` rồi `npm run dev`, mở `http://localhost:5173`.
+4. Demo: Kho nguồn → **Tải video lên** (MP4 H.264) → Camera → **Xử lý Offline** hoặc **Thêm Streaming** rồi Bắt đầu → chờ chặng "DB" chạy hết → Tra cứu (ví dụ ở mục [Kịch bản demo đồ án](#kịch-bản-demo-đồ-án) và [Tra cứu đối tượng đang chuyển động](#tra-cứu-đối-tượng-đang-chuyển-động)).
+5. Theo dõi: `docker compose logs -f api simulator spark-stream ai`, trang Giám sát trong giao diện, Spark UI `http://localhost:8080`, tài liệu API `http://localhost:8000/docs`.
+6. Dừng: `docker compose down` (giữ dữ liệu) hoặc `docker compose down -v` (xóa cả CSDL, video đã tải và chỉ mục).
+
+Lượt **Offline** chỉ hoàn tất khi đủ chuỗi `simulator` → Kafka `tl.frames` → `spark-stream` → `ai` → `tl.progress` → `api`. Thiếu `simulator`, `spark-stream` hoặc `ai` thì lượt đứng ở "Đang xử lý" với `indexed = 0` mãi, vì không có hạn chờ. Khi bật đủ các dịch vụ, lượt tự chạy lại từ đầu (simulator báo `simulator.ready`, API gửi lại lệnh `start`). Nếu vẫn đứng yên, bấm **Xử lý lại** ở dòng đó trong Camera → Dữ liệu lịch sử (Offline), hoặc chạy `docker compose restart simulator`.
+
+**Xử lý lại** cũng dùng để AI chạy lại một video đã xử lý Offline xong, chẳng hạn sau khi cập nhật mô hình hay thêm nhận dạng người và chuyển động. Lệnh xóa chỉ mục cũ của lượt (PostgreSQL, Qdrant, ảnh, liên kết vết) rồi tạo một lượt mới ở đúng vị trí trong lịch sử. AI xử lý lại từ giây 0, và kết quả chỉ tìm được khi lượt mới hoàn tất. Nút bị khóa khi Kho cá nhân hoặc Bộ sưu tập đang giữ kết quả của lượt đó, hoặc khi thiếu file nguồn. Lượt Streaming thì dùng Reset rồi phát lại.
+
+### C. Dữ liệu UA-DETRAC
+
+Chi tiết ở mục [Dùng UA-DETRAC thay video tự quay](#dùng-ua-detrac-thay-video-tự-quay). Tóm tắt: `backend/scripts/run_detrac_pipeline.sh` (chạy bằng Git Bash) chuẩn bị dữ liệu rồi chạy stack `trafficlens-detrac` gồm postgres + qdrant + kafka + api, **không có AI**: sự kiện lấy từ nhãn XML, nên lượt Offline tạo trong stack này sẽ không bao giờ xong. Muốn AI xử lý video thì bật thêm pipeline:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.detrac.yml --profile ai-pipeline up -d --build
+```
+
+Spark UI của stack này ở `http://localhost:18080`. Hai stack dùng chung cổng 5432, 6333, 9092, 8000: dừng stack đang chạy trước khi bật stack kia.
+
+### Kiểm thử
+
+```bash
+npm test                     # 21 kiểm thử nghiệp vụ frontend
+npm run build                # TypeScript strict + build production
+
+cd backend
+python -m venv .venv         # Windows: py -3.11 -m venv .venv
+. .venv/bin/activate         # Windows Git Bash: . .venv/Scripts/activate
+pip install -r requirements/dev.txt
+pytest -q                    # 68 kiểm thử; test job Spark bỏ qua nếu chưa cài pyspark==3.5.3
+```
+
+### Sự cố thường gặp
+
+| Hiện tượng                                                       | Cách xử lý                                                                                                                                  |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lượt Offline "Đang xử lý" mãi, `indexed: 0`                      | `simulator`, `spark-stream` hoặc `ai` chưa chạy: bật đủ (bước B.1, hoặc `--profile ai-pipeline` với stack DETRAC). Vẫn đứng yên thì bấm **Xử lý lại** |
+| Giao diện vẫn hiện dữ liệu mẫu                                   | `.env.local` phải ở thư mục gốc, không phải `backend/`; khởi động lại `npm run dev`                                                         |
+| `Bind for 0.0.0.0:5432 failed` hoặc cổng bận                     | Stack khác, PostgreSQL cài sẵn hoặc XAMPP đang giữ cổng 5432/6333/9092/8000/8080                                                            |
+| `ai` mãi chưa healthy                                            | Lần đầu phải tải mô hình (cần Internet): xem `docker compose logs ai`                                                                       |
+| Gõ tiếng Việt (Unikey/EVKey, Telex/VNI) mất dấu hoặc lặp chữ     | Đã sửa: ô tìm kiếm và ô lọc Kho cá nhân giữ bản nháp ngay trên trình duyệt, chỉ gửi lên server khi ngừng gõ. Tải lại trang để lấy bản mới |
+| Kết quả cũ không có trạng thái chuyển động                       | Track lập chỉ mục trước bản cập nhật chưa có dữ liệu này: lượt Offline bấm **Xử lý lại**, lượt Streaming thì Reset rồi phát lại           |
+| Tìm "người" ra toàn xe, hoặc câu hỏi bị hiểu thành "Mô tả ngữ nghĩa: người" | Container đang chạy code cũ (image build trước khi cập nhật). Build lại: `docker compose up -d --build`; với stack DETRAC thêm `-f docker-compose.detrac.yml --profile ai-pipeline`. Sau đó bấm **Xử lý lại** cho lượt Offline, hoặc Reset rồi phát lại lượt Streaming, để AI xử lý lại video |
+
 ## Stack đã kiểm tra và chuyển đổi
 
 Mã nguồn website gốc là HTML + CSS + JavaScript thuần, không có React/TypeScript/Vite. Bản xuất chuyển giao diện và các luồng tương tác sang React + TypeScript + Vite, React Router (HashRouter), Lucide React và Tailwind CSS 4. CSS gốc được giữ để bảo toàn màu sắc, font, khoảng cách, bố cục và responsive. Tailwind dùng theme/utilities, không bật Preflight để tránh ghi đè thiết kế hiện tại. Các nút/hộp thoại dùng components có sẵn trong `src/components/ui`; không cài thêm shadcn/ui vì không cần thay giao diện.
@@ -61,6 +140,7 @@ npm run format
 - Kho cá nhân: Tất cả đã lưu, tìm ghi chú, tạo/sửa/xóa bộ sưu tập, gán một kết quả vào nhiều nhóm, bỏ khỏi nhóm, ghi chú và xác nhận bỏ lưu.
 - Lịch sử tìm kiếm: dùng lại, xóa từng lượt hoặc xác nhận xóa lịch sử.
 - Reset: chỉ cho lượt Streaming đã hoàn tất, có hộp thoại giải thích. Khóa khi có dấu trang/bộ sưu tập tham chiếu; kiểm tra lại ngay lúc xác nhận. Giữ Offline/file nguồn/video khác, chỉ xóa chỉ mục lượt chọn và đưa về cuối hàng chờ; DB mô phỏng giảm và tăng lại theo tiến độ. Không có phát lại giữ dữ liệu cũ, xóa dữ liệu xử lý riêng hoặc Reset toàn bộ DB.
+- Xử lý lại (Offline): mỗi dòng Offline trong lịch sử camera có nút này, kèm hộp thoại giải thích. Dùng được cả với lượt đã xong lẫn lượt đang kẹt ở "Đang xử lý". Lệnh xóa chỉ mục cũ và thay bằng một lượt mới, mã mới, ở cùng vị trí rồi cho AI chạy lại từ đầu. Khóa khi có dấu trang hoặc bộ sưu tập tham chiếu, hoặc khi thiếu file nguồn; điều kiện này được kiểm tra lại ngay lúc xác nhận.
 - Giám sát: chỉ số camera/khung hình chờ dùng chung với service; biểu đồ, độ trễ và nhật ký còn là ví dụ giao diện, có lọc mức độ.
 - Hướng dẫn màn hình và quy tắc, menu responsive, Escape và focus trap cho hộp thoại.
 
@@ -108,3 +188,234 @@ Cấu hình CORS của FastAPI cho origin Vite (ví dụ `http://localhost:5173`
 - Kiểm tra giao diện local: Tổng quan, nguồn video/chọn camera Offline, tiến độ Offline, phóng to Streaming, tra cứu, lưu/xem kết quả, tạo bộ sưu tập và lọc nhật ký Giám sát.
 
 Các lệnh được xác minh với Node.js 24 / npm 11 trên môi trường Linux. Chưa kiểm thử mọi trình duyệt hoặc mọi phiên bản Windows. Bộ ZIP không chứa node_modules, bản build dist, thông tin triển khai, API key, token, dữ liệu trình duyệt hay MP4 cá nhân. Chỉ chứa mã nguồn, cấu hình công khai, package-lock và tài liệu.
+
+---
+
+# Backend TrafficLens (Giai đoạn 2)
+
+Phần này được **bổ sung** cho bản frontend ở trên; toàn bộ nội dung và chế độ mock cũ giữ nguyên. Khi chạy `npm run dev` không cấu hình gì, giao diện vẫn dùng `MockTrafficLensService` như trước. Khi đặt `VITE_SERVICE_MODE=api`, giao diện gọi backend thật trong thư mục `backend/`.
+
+## Kiến trúc
+
+```
+Tải MP4 ─► FastAPI ─► Kho đối tượng (video gốc) + PostgreSQL (metadata)
+              │ tl.control (start / pause / stop theo lượt phát)
+              ▼
+     Virtual Camera Simulator ── giải mã, phát 1× (Offline: nhanh hơn), lấy mẫu TL_SAMPLE_FPS ảnh/giây,
+              │                   gắn nhãn thời gian sự kiện tại nguồn
+              │ tl.frames (khóa = mã camera)
+              ▼
+     Spark Structured Streaming ── micro-batch, checkpoint offset Kafka (phát lại kiểu Kappa)
+              │  └─► AI Service: YOLOv8n + ByteTrack + CLIP (màu zero-shot, vector ngoại hình) [+ PaddleOCR]
+              ▼
+     Gộp quỹ đạo (bỏ phiếu loại xe/màu/biển số, ảnh đại diện, hướng) → PostgreSQL + Qdrant + kho đối tượng
+     Liên kết liên camera trực tuyến (topo + cửa sổ thời gian + Re-ID + biển số) → định danh toàn cục
+              │ tl.progress / tl.events
+              ▼
+     FastAPI dựng AppState → GET /api/state (frontend đọc mỗi giây)
+```
+
+| Thư mục/file                     | Vai trò                                                                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `backend/trafficlens/api/`       | FastAPI: `GET /api/state`, `POST /api/commands`, `POST /api/videos`, phát video có HTTP Range, ảnh minh chứng             |
+| `backend/trafficlens/services/`  | Nghiệp vụ: lệnh (port từ `mock/service.ts`), điều phối camera ảo, tìm kiếm lai, truy vết, giám sát                        |
+| `backend/trafficlens/nlq/`       | Hiểu câu hỏi tiếng Việt (có/không dấu) và tiếng Anh → biểu diễn trung gian JSON; LLM tùy chọn, luật là phương án dự phòng |
+| `backend/trafficlens/pipeline/`  | Hợp đồng thông điệp Kafka, gộp quỹ đạo, liên kết liên camera, xử lý micro-batch                                           |
+| `backend/trafficlens/simulator/` | Camera ảo phát video đã tải lên thành luồng khung hình                                                                    |
+| `backend/trafficlens/ai/`        | Dịch vụ suy luận (phát hiện, theo dõi, vector, màu, OCR)                                                                  |
+| `backend/spark/stream_job.py`    | Job Spark Structured Streaming                                                                                            |
+| `backend/config/dataset.yaml`    | Danh mục camera, từ điển địa danh, đồ thị topo camera, thời điểm ghi hình gốc của từng video                              |
+| `backend/tests/`                 | 68 kiểm thử pytest (quy tắc nghiệp vụ, API, parser, pipeline đầu–cuối, job Spark, độ bền khi AI chậm/lỗi, chuyển động, xử lý lại) |
+| `docker-compose.yml`             | Toàn bộ hạ tầng: Kafka (KRaft), Spark master/worker/driver, PostgreSQL, Qdrant, kho đối tượng, AI, API, simulator         |
+
+## Chạy bằng Docker
+
+Yêu cầu: Docker Desktop/Engine có Compose v2, khoảng 10–12 GB RAM trống, Internet ở lần chạy đầu (tải image, YOLOv8n từ GitHub, mô hình CLIP từ Hugging Face, gói Kafka cho Spark từ Maven).
+
+```bash
+docker compose up -d --build          # lần đầu build lâu (PyTorch CPU, Spark)
+docker compose ps                     # chờ ai = healthy, spark-stream = running
+docker compose logs -f api spark-stream simulator
+```
+
+Sau đó chạy frontend ở chế độ backend:
+
+```bash
+cp .env.example .env.local            # rồi sửa VITE_SERVICE_MODE=api
+npm install
+npm run dev
+```
+
+Giao diện quản trị phụ: Spark UI `http://localhost:8080`, MinIO console `http://localhost:9001` (chỉ khi bật profile `s3`; trafficlens / trafficlens-secret), Qdrant `http://localhost:6333/dashboard`, tài liệu API `http://localhost:8000/docs`.
+
+### Kho đối tượng: volume cục bộ hoặc MinIO
+
+MinIO đã gỡ image `minio/minio` khỏi Docker Hub nên `docker pull minio/minio` báo `pull access denied`. Vì vậy mặc định video gốc và ảnh minh chứng được lưu trong volume Docker dùng chung `object-store` (`TL_STORAGE_BACKEND=local`), không cần thêm image nào.
+
+Nếu muốn dùng kho tương thích S3 như mô tả ở mục 2.8.5, bật profile `s3` (dùng bản MinIO do Chainguard build):
+
+```bash
+TL_STORAGE_BACKEND=s3 docker compose --profile s3 up -d --build
+```
+
+Hai chế độ dùng chung toàn bộ code; chỉ khác lớp `LocalObjectStore` và `S3ObjectStore` trong `backend/trafficlens/infra/storage.py`. Đổi chế độ sau khi đã có dữ liệu thì cần tải lại video.
+
+Tùy chọn (đặt trong `.env` cạnh `docker-compose.yml`):
+
+| Biến                                                   | Mặc định                    | Ý nghĩa                                                                                                                                      |
+| ------------------------------------------------------ | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TL_SAMPLE_FPS`                                        | `2`                         | Số ảnh/giây camera ảo gửi vào pipeline                                                                                                       |
+| `TL_WITH_OCR`                                          | `false`                     | `true` để build kèm PaddleOCR và nhận dạng biển số                                                                                           |
+| `TL_DEVICE`                                            | `cpu`                       | `cuda` nếu build AI image với PyTorch CUDA (`TORCH_INDEX`)                                                                                   |
+| `TL_LLM_BASE_URL`, `TL_LLM_API_KEY`, `TL_LLM_MODEL`    | trống                       | Endpoint tương thích OpenAI để phân tích câu hỏi bằng LLM; trống thì dùng bộ phân tích theo luật                                             |
+| `TL_PUBLIC_API_URL`                                    | `http://localhost:8000/api` | Địa chỉ trình duyệt dùng để tải video/ảnh từ backend                                                                                         |
+| `TL_AI_BATCH_SIZE`, `TL_SPARK_MAX_OFFSETS_PER_TRIGGER` | `16`, `32`                  | Số khung hình mỗi lần gọi AI và mỗi micro-batch Spark; giảm nếu máy yếu                                                                      |
+| `TL_AI_TIMEOUT_SECONDS`, `TL_AI_RETRIES`               | `180`, `3`                  | Thời gian chờ và số lần thử lại khi AI chậm; quá số lần thử, đoạn khung hình được bỏ qua và ghi lỗi ở trang Giám sát, lượt phát vẫn hoàn tất |
+
+## Kịch bản demo đồ án
+
+1. Khai báo trong `backend/config/dataset.yaml` các camera, cạnh topo (camera nào đi tới camera nào, sau bao nhiêu giây) và `recorded_at` cho từng file video. **Truy vết liên camera chỉ có ý nghĩa khi các video thật sự quay cùng một dòng xe ở các điểm khác nhau** (ví dụ CityFlow/AI City Challenge) và có thời điểm ghi hình gốc; nếu không khai báo, thời điểm sự kiện là lúc bấm phát.
+2. Kho nguồn → Tải video lên (MP4 H.264). Video được lưu ở kho đối tượng và phát lại bằng URL của backend.
+3. Với mỗi camera: **Xử lý Offline** (nạp nhanh dữ liệu lịch sử) hoặc **Thêm Streaming** rồi bấm Bắt đầu để xem camera ảo phát 1× và 5 chặng Camera → Kafka → Spark → AI → DB tăng dần theo số đo thật.
+4. Tra cứu thông minh bằng câu hỏi tự nhiên, ví dụ:
+   - `xe tải màu trắng ở giao lộ A từ 7 giờ đến 8 giờ sáng nay`
+   - `có bao nhiêu xe máy qua đại lộ B chiều hôm qua` (ý định thống kê)
+   - `xe biển số 51C-123.45` / `biển số 51C*` (cần bật OCR)
+   - `ô tô màu đỏ có thùng phủ bạt` (phần mô tả mở được xếp hạng bằng vector CLIP)
+   - `xe tải màu xanh qua giao lộ A rồi đi đâu?` (ý định truy vết)
+   - `xe buýt dừng trạm`, `người đứng chờ xe buýt`, `xe máy đang chuyển động`, `người đi bộ` (trạng thái chuyển động, xem mục dưới)
+     Khung "Hệ thống hiểu câu hỏi của bạn là" hiển thị biểu diễn trung gian để người dùng kiểm tra.
+5. Ở chi tiết kết quả: xem đoạn video gốc quanh thời điểm phát hiện, ảnh minh chứng, bấm **Truy vết phương tiện này** để mở trang Truy vết (lộ trình qua các camera kèm điểm tin cậy).
+6. Giám sát hệ thống: trạng thái 5 thành phần, tốc độ tiếp nhận/xử lý, độ trễ lập chỉ mục và tìm kiếm đo thật, nhật ký pipeline.
+
+## Tra cứu đối tượng đang chuyển động
+
+Ngoài 5 loại xe, bộ phát hiện giữ thêm lớp `person` của COCO. Khi một quỹ đạo kết thúc, bộ gộp quỹ đạo gắn thêm:
+
+- **Trạng thái chuyển động** (`motion`): `moving` (đang chuyển động), `stopped` (đứng yên ít nhất 80% thời gian xuất hiện), `stop_go` (có dừng rồi đi tiếp). Tốc độ đo bằng số lần kích thước đối tượng mỗi giây: độ dịch tâm khung chia cho căn diện tích khung, cộng thay đổi kích thước khi đối tượng đi về phía camera. Nhờ vậy cùng một ngưỡng dùng được cho người ở gần và xe buýt ở xa. Dưới `TL_MOTION_STILL_SPEED` (mặc định 0,25) là đứng yên; đứng yên tổng cộng từ `TL_MOTION_MIN_STOP_SECONDS` (mặc định 3 giây) trở lên mới tính là có dừng.
+- **Hành vi** (`activity`): `bus_stop` (xe buýt có dừng), `walking` (người di chuyển với tốc độ đi bộ), `standing` (người đứng yên), `waiting_bus` (người đứng yên trong lúc có xe buýt dừng trong cùng video, lệch tối đa 2 giây).
+- Người ngồi trên xe máy/xe đạp (≥ 25% khung người nằm trong khung xe) hoặc ngồi trong ô tô/xe buýt (≥ 60%) bị loại trước khi theo dõi, để người lái xe máy không bị tính là người đi bộ.
+
+| Câu hỏi                                                    | Hệ thống hiểu là                                                                                       |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `xe buýt dừng trạm`, `xe buýt đón trả khách`               | Xe buýt + đang dừng (gồm cả `stopped` và `stop_go`)                                                    |
+| `ô tô đang chuyển động`, `xe máy đang chạy`                | Ô tô / xe máy + đang chuyển động (gồm cả `moving` và `stop_go`)                                        |
+| `xe đạp đang chuyển động`, `người đạp xe`                  | Xe đạp + đang chuyển động                                                                              |
+| `người đi bộ`                                              | Người + đang chuyển động                                                                               |
+| `người đứng chờ xe buýt`, `người đứng ở trạm xe buýt`      | Người + đứng yên + chờ xe buýt; nếu không có ai đứng đúng lúc xe buýt dừng thì hiện người đang đứng, kèm ghi chú |
+| `có bao nhiêu xe tải đang dừng`                            | Thống kê xe tải có dừng                                                                                |
+
+Khi viết không dấu, "dung" có thể là dừng, đứng hoặc đúng, nên chỉ được hiểu là dừng/đứng khi đi ngay sau một từ chỉ đối tượng (`xe buyt dung`, `nguoi dung cho`) hoặc nằm trong cụm có nghĩa rõ (`dung tram`, `dung lai`). Kết quả hiển thị trạng thái trong tiêu đề (ví dụ "Xe buýt màu vàng · dừng đón/trả khách") và ở trang chi tiết (thêm số giây đứng yên).
+
+Nâng cấp từ CSDL cũ không cần xóa volume: lúc khởi động, API và Spark tự thêm các cột `motion`, `stop_seconds`, `activity` vào bảng `tracks`. Các track lập chỉ mục trước đó không có trạng thái chuyển động cho tới khi video được xử lý lại. Muốn đổi ngưỡng khi chạy bằng Docker, thêm `TL_MOTION_STILL_SPEED` hoặc `TL_MOTION_MIN_STOP_SECONDS` vào `x-backend-env` trong `docker-compose.yml`.
+
+## Phát triển và kiểm thử backend không cần Docker
+
+```bash
+cd backend
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements/dev.txt
+pytest -q                     # thêm `pip install pyspark==3.5.3` để chạy cả test job Spark
+```
+
+Các test thay YOLO/CLIP bằng mô hình giả xác định (phát hiện khối sáng, vector theo màu) nhưng chạy thật ByteTrack, simulator, bộ xử lý micro-batch, PostgreSQL/SQLite, Qdrant (chế độ in-memory), lưu trữ đối tượng và API.
+
+## Thay đổi phía frontend (chỉ bổ sung)
+
+- `src/types/index.ts`: thêm trường tùy chọn (`results`, `trace`, `monitor`, `search.parsed`, `search.stats`, `thumbnailUrl`, `vehicleType`, `color`, `plate`, `globalId`…) và lệnh `trace.start`, `trace.clear`.
+- `getResults()` dùng `state.results` của backend khi có; chế độ mock vẫn sinh kết quả minh họa như cũ.
+- `http.ts` hiển thị thông báo lỗi tiếng Việt từ `{"detail": ...}` của FastAPI.
+- Thêm `QueryInsight`, `ResultMedia`, `EvidenceVideo`, `LiveRateChart`, trang `TracePage` (menu "Truy vết"); Tra cứu, Chi tiết kết quả và Giám sát hiển thị dữ liệu thật khi có backend, giữ nguyên hiển thị mô phỏng khi chạy mock.
+- `src/hooks/useDraft.ts`: ô tìm kiếm và ô lọc Kho cá nhân sửa trên bản nháp cục bộ, gửi lên server sau 350 ms ngừng gõ (không gửi giữa lúc bộ gõ đang ghép chữ). Trước đây giá trị ô nhập chờ vòng POST/GET của từng phím nên bộ gõ tiếng Việt mất dấu hoặc lặp chữ.
+- Hiển thị trạng thái chuyển động và hành vi (`motion`, `activity`, `stopSeconds`) trong khung phân tích câu hỏi và trang chi tiết kết quả; dữ liệu mẫu có thêm các cảnh xe buýt dừng trạm, người đi bộ, người đứng chờ xe buýt.
+
+## Giới hạn đã biết
+
+- Tìm bằng ảnh chọn từ máy chưa được gửi lên backend; ở chế độ backend dùng nút "Tìm cảnh tương tự" trên một kết quả (dùng vector của kết quả đó).
+- Vector ngoại hình dùng CLIP cho cả tìm kiếm ngữ nghĩa và tái nhận diện; có thể thay bằng mô hình Re-ID chuyên biệt (OSNet/FastReID) qua `ImageEmbedder` trong `backend/trafficlens/ai/models.py`.
+- Màu xe phân loại zero-shot bằng CLIP; OCR biển số chạy trên ảnh cắt của xe (chưa có bộ phát hiện biển số riêng) nên độ chính xác phụ thuộc góc quay.
+- Trạng thái giao diện (`ui`, `search`, lịch sử) là một người dùng, đúng như hợp đồng `AppState` của frontend. API chạy một worker để giữ thứ tự cập nhật tiến độ.
+- Trên CPU, nên giữ `TL_SAMPLE_FPS` = 1–2 và 2–3 camera Streaming cùng lúc. Phát hiện thêm người làm tăng số ảnh cắt phải chạy CLIP ở cảnh đông người.
+- Chưa có bản đồ vị trí trạm xe buýt: "xe buýt dừng trạm" là xe buýt đứng yên từ 3 giây ở bất kỳ đâu trong khung hình (dừng đèn đỏ cũng tính). "Chờ xe buýt" chỉ dựa vào thời gian (người đứng yên đúng lúc có xe buýt dừng trong cùng video), chưa xét khoảng cách giữa người và xe.
+- YOLOv8n hay bỏ sót người ở xa hoặc bị che; màu của người là màu quần áo phân loại zero-shot bằng CLIP. Với video UA-DETRAC (người cao khoảng 25–40 px, lấy mẫu 2 ảnh/giây), quỹ đạo của người trong đám đông ở trạm hay bị đứt: một người có thể thành vài track ngắn, và nhiều người đứng không được giữ lại. Tăng `TL_SAMPLE_FPS` hoặc dùng mô hình lớn hơn (`TL_DETECTOR_WEIGHTS=yolov8s.pt`) sẽ tốt hơn nhưng chậm hơn trên CPU.
+
+## Chuẩn bị dữ liệu thật (UA-DETRAC, OpenStreetMap)
+
+Các bộ công cụ `DETRAC-MOT-toolkit`, `DETRAC-Test-Det`, `DETRAC-Test-Tra` chỉ gồm script MATLAB và file chạy Windows để chấm điểm, **không có ảnh và nhãn**. Cần tải thêm từ trang dự án UA-DETRAC (https://sites.google.com/view/daweidu/projects/ua-detrac): `DETRAC-Images` (ảnh từng khung hình) và `DETRAC-Annos` (nhãn XML). Giải nén vào `backend/data/raw/ua-detrac/` (thư mục `data/` không được commit).
+
+```bash
+cd backend
+pip install -r requirements/dev.txt            # và cài ffmpeg trên máy
+
+# 1. Ảnh từng khung hình → MP4 H.264 để tải lên TrafficLens (25 fps, 960x540)
+python scripts/detrac_to_mp4.py --images data/raw/ua-detrac/Insight-MVT_Annotation_Test \
+  --out data/raw/ua-detrac/mp4 --sequences MVI_39031 MVI_39051 MVI_39211 --max-seconds 60
+
+# 2. Nhãn XML → ground truth MOTChallenge (để đo HOTA/MOTA/IDF1 bằng TrackEval)
+python scripts/detrac_xml_to_mot.py --xml data/raw/ua-detrac/DETRAC-Test-Annotations-XML \
+  --out data/ground_truth/mot --sequences MVI_39031 MVI_39051 MVI_39211
+
+# 3. Ghi nguồn gốc từng video (sha256, nguồn, giấy phép)
+python scripts/build_manifest.py --root data/raw/ua-detrac/mp4 --manifest data/raw/manifest.csv \
+  --source ua-detrac --license "UA-DETRAC, research use; cite Wen et al., CVIU 2020" \
+  --url "https://sites.google.com/view/daweidu/projects/ua-detrac"
+
+# 4. Tên đường thật quanh vị trí camera từ OpenStreetMap (Overpass API)
+#    data/cameras.csv:  camera_id,name,lat,lng   (lấy tọa độ trên openstreetmap.org)
+python scripts/osm_lookup.py --cameras data/cameras.csv --out data/osm
+#    → data/osm/dataset_cameras.yaml: dán vào phần cameras của config/dataset.yaml
+#    → data/osm/cameras.geojson: mở bằng https://geojson.io để kiểm tra vị trí
+```
+
+UA-DETRAC quay ở 27 địa điểm khác nhau tại Bắc Kinh và Thiên Tân, mỗi sequence là **một camera độc lập**. Bộ này dùng để đo phát hiện, theo dõi trong một camera và tra cứu; **không dùng để đo truy vết nhiều camera**. Nếu gắn các sequence này vào tọa độ ở Việt Nam để demo bản đồ, phải ghi rõ trong báo cáo đó là "vị trí giả lập". Dữ liệu đường: © OpenStreetMap contributors (ODbL).
+
+## Dùng UA-DETRAC thay video tự quay
+
+Lớp tích hợp (overlay) chạy 3 sequence UA-DETRAC `MVI_20011`, `MVI_20012`, `MVI_20032` từ đầu đến cuối: dữ liệu → MP4 → manifest → OpenStreetMap → PostGIS → REST API GeoJSON. **Không sửa file nào của mã gốc**: mọi thứ nằm trong `backend/scripts/detrac/`, `backend/scripts/run_detrac_pipeline.sh`, `docker-compose.detrac.yml` (Compose override) và `backend/config/dataset.detrac.yaml` (sinh tự động); các công cụ gốc `build_manifest.py`, `osm_lookup.py`, `detrac_to_mp4.py` được gọi lại nguyên vẹn.
+
+**Cần có:** Python ≥ 3.11, ffmpeg + ffprobe (Windows: `winget install Gyan.FFmpeg.Essentials`), Docker Desktop (Compose v2), curl. Trên Windows chạy bằng Git Bash.
+
+**Tải dữ liệu (chỉ 2 file, không giải nén cả bộ ~15 GB):** từ trang dự án UA-DETRAC (https://sites.google.com/view/daweidu/projects/ua-detrac) tải `DETRAC-Images.zip` (hoặc `DETRAC-train-data.zip`) và `DETRAC-Train-Annotations-XML.zip`, để chung một thư mục (mặc định `~/Downloads`, hoặc đặt `DETRAC_ZIP_DIR`). Bước 1 chỉ đọc đúng 3 sequence trong file zip (~150 MB). Thiếu file thì script dừng và in hướng dẫn tải, không tự tải bộ dữ liệu lớn.
+
+**Chạy một lệnh** (chạy lại nhiều lần không lỗi: bước nào đã xong và hợp lệ thì giữ nguyên):
+
+```bash
+backend/scripts/run_detrac_pipeline.sh            # bước 1 → 6
+backend/scripts/run_detrac_pipeline.sh 1 2 3 4    # chỉ chuẩn bị dữ liệu, không cần Docker
+DETRAC_ZIP_DIR=/d/datasets backend/scripts/run_detrac_pipeline.sh   # zip ở thư mục khác
+```
+
+Tùy chọn khác: chép `backend/scripts/detrac/detrac.env.example` thành `backend/.env.detrac` (đã bị git bỏ qua) rồi sửa.
+
+| Bước | Script | Kết quả |
+|---|---|---|
+| 1 | `scripts/detrac/fetch_detrac.py` | `backend/data/raw/detrac/<SEQ>/imgXXXXX.jpg`, `<SEQ>.xml` |
+| 2 | `scripts/detrac/detrac_to_mp4.py` (gọi `scripts/detrac_to_mp4.py`) | `backend/data/processed/videos/<SEQ>.mp4` (H.264, 25 fps, 960x540), kiểm tra bằng ffprobe |
+| 3 | `scripts/detrac/detrac_manifest_adapter.py` (gọi `scripts/build_manifest.py`) | `backend/data/manifest.detrac.csv` (sha256, nguồn, giấy phép), `manifest.detrac.jsonl` (fps, frame_count, resolution, đường dẫn) |
+| 4 | `scripts/detrac/run_detrac_osm.py` (gọi `scripts/osm_lookup.py`) | `backend/data/osm/<SEQ>.geojson`, `backend/config/dataset.detrac.yaml` |
+| 5 | `scripts/detrac/alembic` (migration `0001_detrac_events`) | bảng PostGIS `events`: GiST(`geom`), B-tree(`type, start_time`), B-tree(`status, start_time`) |
+| 6 | `docker-compose.detrac.yml` + `scripts/detrac/ingest_detrac_events.py` | 3 video vào kho nguồn qua `POST /api/videos`; sự kiện vào `events`; `GET /api/events` |
+
+**Chạy tay bước 5–6** (từ thư mục gốc của repo):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.detrac.yml up -d --build --wait
+(cd backend && .venv/Scripts/python -m alembic -c scripts/detrac/alembic.ini upgrade head)   # Linux/macOS: .venv/bin/python
+MSYS_NO_PATHCONV=1 docker compose -f docker-compose.yml -f docker-compose.detrac.yml exec -T api \
+  python -I /opt/detrac/ingest_detrac_events.py            # MSYS_NO_PATHCONV: Git Bash không đổi đường dẫn /opt/...
+
+curl "http://localhost:8000/api/events?bbox=116.30,39.85,116.50,39.95&time_range=2026-11-30T00:00:00Z/2026-11-30T23:59:59Z"
+#   → 200, application/geo+json, FeatureCollection: 25 sự kiện của 3 sequence
+#   bbox = minLng,minLat,maxLng,maxLat (WGS84); time_range = <đầu>/<cuối> ISO 8601 ('..' = không giới hạn);
+#   lọc thêm: type, status, source, limit (≤ 5000). Giờ UTC viết "Z" (dấu "+" phải mã hóa thành %2B).
+```
+
+Dừng: `docker compose -f docker-compose.yml -f docker-compose.detrac.yml down` (thêm `-v` để xóa dữ liệu của stack DETRAC).
+
+**Cần biết:**
+
+- Stack DETRAC là project Compose riêng (`trafficlens-detrac`): container, volume và image riêng, dữ liệu của stack gốc không bị đụng tới. Hai stack dùng chung cổng 5432/6333/9092/8000 nên chỉ chạy một stack mỗi lúc.
+- Mặc định chỉ chạy postgres (PostGIS) + qdrant + kafka + api, vì sự kiện lấy từ nhãn UA-DETRAC. Muốn cả pipeline AI (YOLO, Spark) xử lý 3 video: thêm `--profile ai-pipeline` vào lệnh `up` (build image AI/Spark lần đầu rất lâu).
+- Sự kiện suy ra từ nhãn XML theo luật cố định (`ingest_detrac_events.py`): `traffic_density` (cửa sổ 5 giây, số xe trung bình mỗi khung: < 6 thấp, < 11 trung bình, còn lại cao), `stopped_vehicle` (thuộc tính speed < 0,5 px/khung trong ≥ 2 giây), `heavy_vehicle` (xe buýt, xe loại "others").
+- **Vị trí và thời gian là giả lập.** UA-DETRAC không có GPS và thời điểm quay: mỗi sequence được đặt tại một giao lộ có thật ở Bắc Kinh (Đông Đơn, Tây Đơn, Đông Tứ; tọa độ WGS84 lấy từ các nút OSM chung của hai trục đường, xem `scripts/detrac/detrac_locations.json`) và một giờ quay giả định sáng 30/11/2026. `MVI_20011` và `MVI_20012` thật ra là cùng một camera; cả 3 sequence đều quay ban ngày, trời nắng (`sence_weather="sunny"`), chỉ khác mật độ xe (trung bình 11,5 / 9,2 / 3,8 xe mỗi khung).
+- `scripts/osm_lookup.py` gốc gửi User-Agent có email mẫu `your-email@example.com`, bị overpass-api.de từ chối (HTTP 406). Bước 4 truyền vào script gốc một HTTP client riêng (User-Agent khác, cache trong `backend/data/osm/cache/`, thử lại tối đa 3 lần khi máy chủ báo 502/504). Đặt `DETRAC_OVERPASS_USER_AGENT` để thêm thông tin liên hệ thật.

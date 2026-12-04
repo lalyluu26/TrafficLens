@@ -1,0 +1,48 @@
+"""HTTP client for the AI inference service (``trafficlens.ai.main``)."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any, Protocol
+
+import httpx
+
+from ..core.errors import ServiceUnavailableError
+
+logger = logging.getLogger(__name__)
+
+
+class AiBackend(Protocol):
+    def detect(self, frames: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
+    def embed_text(self, texts: list[str]) -> list[list[float]]: ...
+    def release_run(self, run_id: str) -> None: ...
+    def health(self) -> bool: ...
+
+
+class HttpAiClient:
+    def __init__(self, base_url: str, timeout: float) -> None:
+        self._client = httpx.Client(base_url=base_url.rstrip("/"), timeout=timeout)
+
+    def _post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
+        try:
+            response = self._client.post(path, json=body)
+            response.raise_for_status()
+            return response.json()
+        except httpx.HTTPError as exc:
+            raise ServiceUnavailableError(f"AI service không phản hồi ({path}): {exc}") from exc
+
+    def detect(self, frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Frames of ONE run in offset order → per-frame detections with tracker ids."""
+        return self._post("/v1/detect", {"frames": frames})["frames"]
+
+    def embed_text(self, texts: list[str]) -> list[list[float]]:
+        return self._post("/v1/embed/text", {"texts": texts})["vectors"]
+
+    def release_run(self, run_id: str) -> None:
+        self._post("/v1/runs/release", {"runId": run_id})
+
+    def health(self) -> bool:
+        try:
+            return self._client.get("/health", timeout=3).status_code == 200
+        except httpx.HTTPError:
+            return False

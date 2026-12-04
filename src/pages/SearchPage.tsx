@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTrafficLens } from "../hooks/useTrafficLens";
+import { useDraft } from "../hooks/useDraft";
 import { service } from "../services";
 import { candidates, getResults } from "../services/selectors";
 import { getImageQuery, setImageQuery } from "../services/imageQuery";
@@ -8,7 +9,8 @@ import type { SearchState } from "../types";
 import { useFeedback } from "../app/Feedback";
 import { useSearchHistory } from "../components/search/HistoryDrawer";
 import { ResultCard } from "../components/search/ResultCard";
-import { Scene } from "../components/Scene";
+import { QueryInsight } from "../components/search/QueryInsight";
+import { ResultMedia } from "../components/search/ResultMedia";
 import { Button, Field, Icon, PageHead } from "../components/ui/primitives";
 export default function SearchPage() {
   const s = useTrafficLens(),
@@ -25,9 +27,16 @@ export default function SearchPage() {
       undefined,
       false,
     );
+  // Local buffer: Vietnamese input methods (Telex/VNI) break on a field that waits for the server.
+  const query = useDraft(q.query, (value) =>
+    service.command({ type: "search.update", patch: { query: value } }),
+  );
   const run = (addHistory = true) =>
     void ui.attempt(
-      () => service.command({ type: "search.execute", history: addHistory }),
+      async () => {
+        await query.flush();
+        await service.command({ type: "search.execute", history: addHistory });
+      },
       undefined,
       false,
     );
@@ -89,16 +98,15 @@ export default function SearchPage() {
                   id="query"
                   className="query-input"
                   rows={2}
-                  placeholder="Ví dụ: Xe tải màu trắng ở giao lộ"
-                  value={q.query}
-                  onChange={(e) => update({ query: e.target.value })}
+                  placeholder="Ví dụ: Xe buýt dừng trạm, người đứng chờ xe buýt"
+                  {...query.bind}
                 />
               </>
             ) : (
               <div className="image-query">
                 {img ? (
                   <div className="image-query-thumb">
-                    <Scene scene={img.scene} label="" />
+                    <ResultMedia result={img} scene={img.scene} label="" />
                   </div>
                 ) : getImageQuery() ? (
                   <img
@@ -168,32 +176,36 @@ export default function SearchPage() {
           {q.mode === "text" ? (
             <div className="suggestions">
               <span>Thử tìm:</span>
-              {["Xe tải màu trắng", "Xe buýt màu vàng", "Ô tô màu xanh"].map(
-                (query) => (
-                  <Button
-                    variant="suggestion-chip"
-                    key={query}
-                    onClick={() =>
-                      void ui.attempt(
-                        async () => {
-                          await service.command({
-                            type: "search.update",
-                            patch: { query, mode: "text" },
-                          });
-                          await service.command({
-                            type: "search.execute",
-                            history: true,
-                          });
-                        },
-                        undefined,
-                        false,
-                      )
-                    }
-                  >
-                    {query}
-                  </Button>
-                ),
-              )}
+              {[
+                "Xe tải màu trắng",
+                "Xe buýt dừng trạm",
+                "Người đứng chờ xe buýt",
+                "Xe máy đang chuyển động",
+                "Người đi bộ",
+              ].map((query) => (
+                <Button
+                  variant="suggestion-chip"
+                  key={query}
+                  onClick={() =>
+                    void ui.attempt(
+                      async () => {
+                        await service.command({
+                          type: "search.update",
+                          patch: { query, mode: "text" },
+                        });
+                        await service.command({
+                          type: "search.execute",
+                          history: true,
+                        });
+                      },
+                      undefined,
+                      false,
+                    )
+                  }
+                >
+                  {query}
+                </Button>
+              ))}
             </div>
           ) : (
             <p className="section-note">
@@ -257,11 +269,16 @@ export default function SearchPage() {
       </section>
       {q.executed ? (
         <>
+          <QueryInsight state={s} />
           <div className="results-toolbar">
             <div>
-              <h2>{list.length} kết quả mẫu</h2>
+              <h2>
+                {list.length} {s.results ? "kết quả" : "kết quả mẫu"}
+              </h2>
               <span className="muted small">
-                Điểm xếp hạng là số minh họa, không phải phần trăm chính xác.
+                {s.results
+                  ? "Điểm xếp hạng là độ tương đồng/độ tin cậy, không phải xác suất đúng."
+                  : "Điểm xếp hạng là số minh họa, không phải phần trăm chính xác."}
               </span>
             </div>
             <div className="actions">
@@ -284,7 +301,8 @@ export default function SearchPage() {
             </div>
           </div>
           <div className="new-results-hint">
-            {candidates(s).some((r) => !q.snapshotIds.includes(r.id))
+            {(q.hasNewResults ??
+            candidates(s).some((r) => !q.snapshotIds.includes(r.id)))
               ? "Có dữ liệu mới. Bấm Cập nhật kết quả để tìm lại."
               : ""}
           </div>
