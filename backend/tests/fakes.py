@@ -97,6 +97,9 @@ class EngineAi:
     def embed_text(self, texts: list[str]) -> list[list[float]]:
         return self.engine.embed_text(texts)
 
+    def embed_image(self, image_b64: str) -> list[float]:
+        return self.engine.embed_image(image_b64)
+
     def release_run(self, run_id: str) -> None:
         self.engine.release(run_id)
 

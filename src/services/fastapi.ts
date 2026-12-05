@@ -2,6 +2,7 @@ import type { TrafficLensService } from "./contracts";
 import type { AppState, DomainCommand } from "../types";
 import { createSeed } from "../data/seed";
 import { request } from "./http";
+import { imageQueryBase64 } from "./imageQuery";
 /** Integration contract, not a bundled backend. Implement the documented endpoints in FastAPI. */
 export class FastApiTrafficLensService implements TrafficLensService {
   private state: AppState = createSeed();
@@ -24,9 +25,16 @@ export class FastApiTrafficLensService implements TrafficLensService {
       throw new Error(
         "FastAPI dùng URL video từ server; không cần chọn lại file.",
       );
+    const search = this.state.search;
+    const payload =
+      command.type === "search.execute" &&
+      search.mode === "image" &&
+      !search.referenceId
+        ? { ...command, imageB64: await imageQueryBase64(search.imageName) }
+        : command;
     await request(this.base, "/commands", {
       method: "POST",
-      body: JSON.stringify(command),
+      body: JSON.stringify(payload),
     });
     await this.refresh();
   };

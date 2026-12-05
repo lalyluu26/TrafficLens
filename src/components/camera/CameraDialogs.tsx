@@ -11,7 +11,7 @@ import { service } from "../../services";
 import { reprocessReason, resetReason } from "../../services/selectors";
 import { useFeedback } from "../../app/Feedback";
 import { Button, Empty, Field, Icon } from "../ui/primitives";
-import { Scene } from "../Scene";
+import { SourceThumbnail } from "./SourceThumbnail";
 import { ReviewPlayer } from "./VideoPlayer";
 import { bytes, time } from "../../utils/format";
 const Cancel = () => {
@@ -210,7 +210,7 @@ function AssignForm({
     >
       <div className="source-cell modal-source-summary">
         <div className="source-thumb">
-          <Scene scene={video.scene} />
+          <SourceThumbnail source={video} />
         </div>
         <div>
           <strong>{video.name}</strong>
@@ -440,7 +440,7 @@ function VideoPickerForm({
                   }}
                 />
                 <div className="source-thumb">
-                  <Scene scene={v.scene} />
+                  <SourceThumbnail source={v} />
                 </div>
                 <div>
                   <strong>{v.name}</strong>

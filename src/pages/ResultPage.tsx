@@ -12,6 +12,7 @@ import { Button, Icon, PageHead, Tag } from "../components/ui/primitives";
 import { Scene } from "../components/Scene";
 import { ResultMedia } from "../components/search/ResultMedia";
 import { EvidenceVideo } from "../components/search/EvidenceVideo";
+import { EvidenceFrame } from "../components/search/EvidenceFrame";
 import {
   activityLabels,
   colorLabels,
@@ -27,6 +28,7 @@ export default function ResultPage() {
     ui = useFeedback(),
     bookmarks = useBookmarkActions();
   const [position, setPosition] = useState(r?.offset || 0),
+    [seekRequest, setSeekRequest] = useState(0),
     [playing, setPlaying] = useState(false);
   const src = s.sources.find((v) => v.id === r?.sourceId),
     cam = s.cameras.find((c) => c.id === r?.cameraId),
@@ -104,6 +106,7 @@ export default function ResultPage() {
                 <EvidenceVideo
                   url={src.objectUrl}
                   position={position}
+                  seekRequest={seekRequest}
                   playing={playing}
                   end={end}
                   onPosition={setPosition}
@@ -191,16 +194,17 @@ export default function ResultPage() {
                 <button
                   key={f.offset}
                   className={`filmstrip-item ${position === f.offset ? "selected" : ""}`}
-                  onClick={() => setPosition(f.offset)}
+                  onClick={() => {
+                    setPosition(f.offset);
+                    setSeekRequest((request) => request + 1);
+                  }}
                 >
-                  {live ? (
-                    f.delta === 0 ? (
-                      <ResultMedia result={r} label="" />
-                    ) : (
-                      <div className="media empty-media">
-                        <span>{time(f.offset)}</span>
-                      </div>
-                    )
+                  {live && src.objectUrl ? (
+                    <EvidenceFrame
+                      key={`${src.objectUrl}:${f.offset}`}
+                      url={src.objectUrl}
+                      offset={f.offset}
+                    />
                   ) : (
                     <Scene scene={src.scene} time={f.offset} label="" />
                   )}

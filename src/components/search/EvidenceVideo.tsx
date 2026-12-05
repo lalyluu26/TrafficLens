@@ -7,6 +7,7 @@ export function EvidenceVideo({
   end,
   onPosition,
   onStop,
+  seekRequest = 0,
 }: {
   url: string;
   position: number;
@@ -14,12 +15,17 @@ export function EvidenceVideo({
   end: number;
   onPosition: (seconds: number) => void;
   onStop: () => void;
+  seekRequest?: number;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const lastSeekRequest = useRef(seekRequest);
   useEffect(() => {
     const v = ref.current;
-    if (v && Math.abs(v.currentTime - position) > 0.6) v.currentTime = position;
-  }, [position]);
+    const force = lastSeekRequest.current !== seekRequest;
+    lastSeekRequest.current = seekRequest;
+    if (v && (force || Math.abs(v.currentTime - position) > 0.6))
+      v.currentTime = position;
+  }, [position, seekRequest]);
   useEffect(() => {
     const v = ref.current;
     if (!v) return;

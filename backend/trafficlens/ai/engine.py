@@ -160,6 +160,14 @@ class InferenceEngine:
     def embed_text(self, texts: list[str]) -> list[list[float]]:
         return self.text_embedder.embed_texts(texts).astype(float).tolist()
 
+    def embed_image(self, image_b64: str) -> list[float]:
+        try:
+            image = decode(image_b64)
+        except cv2.error as exc:
+            raise ValueError("Ảnh tải lên không đọc được") from exc
+        with self._lock:
+            return self.image_embedder.embed_images([image])[0].astype(float).tolist()
+
     def release(self, run_id: str) -> None:
         with self._lock:
             self._runs.pop(run_id, None)
@@ -215,7 +223,9 @@ class InferenceEngine:
 
 
 def decode(jpeg_b64: str) -> np.ndarray:
-    data = np.frombuffer(base64.b64decode(jpeg_b64), dtype=np.uint8)
+    data = np.frombuffer(base64.b64decode(jpeg_b64, validate=True), dtype=np.uint8)
+    if not data.size:
+        raise ValueError("Ảnh trống")
     image = cv2.imdecode(data, cv2.IMREAD_COLOR)
     if image is None:
         raise ValueError("Khung hình JPEG không hợp lệ")

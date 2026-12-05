@@ -42,8 +42,8 @@ class CommandService:
     def execute(self, command: Any) -> None:
         outbox: list[ControlMessage] = []
         cleanup: list[str] = []  # run ids whose vectors/thumbnails must go once the transaction commits
-        # Slow calls (LLM, text embedding by the AI service) happen BEFORE taking the global lock.
-        prepared = self.search.prepare() if command.type == "search.execute" else None
+        # Slow calls (LLM, text/image embedding by the AI service) happen BEFORE taking the global lock.
+        prepared = self.search.prepare(command.image_b64) if command.type == "search.execute" else None
         with self.ctx.lock:
             with self.ctx.db.session() as session:
                 if prepared is not None:

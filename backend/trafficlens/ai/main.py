@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
+import cv2
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
@@ -36,6 +37,10 @@ class DetectRequest(_Model):
 
 class TextRequest(_Model):
     texts: list[str]
+
+
+class ImageRequest(_Model):
+    image_b64: str = Field(max_length=14_000_000)
 
 
 class ReleaseRequest(_Model):
@@ -82,6 +87,14 @@ def detect(body: DetectRequest, request: Request) -> dict:
 @app.post("/v1/embed/text")
 def embed_text(body: TextRequest, request: Request) -> dict:
     return {"vectors": _engine(request).embed_text(body.texts)}
+
+
+@app.post("/v1/embed/image")
+def embed_image(body: ImageRequest, request: Request) -> dict:
+    try:
+        return {"vector": _engine(request).embed_image(body.image_b64)}
+    except (ValueError, cv2.error) as exc:
+        raise HTTPException(status_code=400, detail="Ảnh tải lên không hợp lệ hoặc không đọc được.") from exc
 
 
 @app.post("/v1/runs/release")

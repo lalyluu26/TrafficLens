@@ -1,0 +1,52 @@
+# Local settings for this 8 GB development machine. Compose loads this file automatically.
+services:
+  postgres:
+    ports: !override ["15432:5432"]
+  kafka:
+    environment:
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx256m
+  kafka-init:
+    environment:
+      KAFKA_HEAP_OPTS: -Xms64m -Xmx128m
+  ai:
+    environment:
+      TL_SAMPLE_FPS: "1"
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+  api:
+    environment:
+      TL_SAMPLE_FPS: "1"
+  simulator:
+    environment:
+      TL_SAMPLE_FPS: "1"
+      OMP_NUM_THREADS: "1"
+  spark-master:
+    environment:
+      SPARK_DAEMON_MEMORY: 128m
+  spark-worker:
+    environment:
+      SPARK_DAEMON_MEMORY: 128m
+      SPARK_WORKER_CORES: "1"
+      SPARK_WORKER_MEMORY: 768m
+  spark-stream:
+    environment:
+      TL_SAMPLE_FPS: "1"
+      TL_SPARK_MAX_OFFSETS_PER_TRIGGER: "8"
+      OMP_NUM_THREADS: "1"
+    command:
+      - /opt/spark/bin/spark-submit
+      - --master
+      - spark://spark-master:7077
+      - --driver-memory
+      - 512m
+      - --executor-memory
+      - 512m
+      - --total-executor-cores
+      - "1"
+      - --conf
+      - spark.driver.host=spark-stream
+      - --conf
+      - spark.jars.ivy=/tmp/ivy
+      - --packages
+      - org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3
+      - /app/spark/stream_job.py

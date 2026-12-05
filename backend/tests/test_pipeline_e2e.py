@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+import base64
+
+import cv2
+import numpy as np
 
 from fakes import write_video
 from helpers import PipelineHarness, camera, cmd, state
@@ -82,6 +86,25 @@ def test_offline_upload_to_search_and_cross_camera_trace(client, container, bus,
     cmd(container, {"type": "search.execute", "history": False})
     similar = state(container)["search"]["snapshotIds"]
     assert result["id"] not in similar and len(similar) == 2
+
+    # Uploaded pixels use the same image embedder and Qdrant index as pipeline crops.
+    ok, encoded = cv2.imencode(".png", np.full((80, 150, 3), 255, dtype=np.uint8))
+    assert ok
+    image_b64 = base64.b64encode(encoded.tobytes()).decode()
+    cmd(container, {"type": "search.update", "patch": {
+        "mode": "image", "referenceId": None, "imageName": "white.png", "camera": "CAM-02",
+    }})
+    response = client.post("/api/commands", json={"type": "search.execute", "history": True, "imageB64": image_b64})
+    assert response.status_code == 204, response.text
+    uploaded = state(container)
+    matches = [r for r in uploaded["results"] if r["id"] in uploaded["search"]["snapshotIds"]]
+    assert len(matches) == 1 and matches[0]["cameraId"] == "CAM-02"
+    assert matches[0]["score"] > 0.99
+    assert uploaded["history"][0]["imageName"] == "white.png"
+    assert "imageB64" not in str(uploaded)
+    cmd(container, {"type": "search.update", "patch": {"date": "2020-01-01"}})
+    assert client.post("/api/commands", json={"type": "search.execute", "imageB64": image_b64}).status_code == 204
+    assert state(container)["search"]["snapshotIds"] == []
 
 
 def test_trace_by_expansion_without_global_ids(client, container, bus, tmp_path):
