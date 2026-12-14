@@ -419,3 +419,68 @@ Dừng: `docker compose -f docker-compose.yml -f docker-compose.detrac.yml down`
 - Sự kiện suy ra từ nhãn XML theo luật cố định (`ingest_detrac_events.py`): `traffic_density` (cửa sổ 5 giây, số xe trung bình mỗi khung: < 6 thấp, < 11 trung bình, còn lại cao), `stopped_vehicle` (thuộc tính speed < 0,5 px/khung trong ≥ 2 giây), `heavy_vehicle` (xe buýt, xe loại "others").
 - **Vị trí và thời gian là giả lập.** UA-DETRAC không có GPS và thời điểm quay: mỗi sequence được đặt tại một giao lộ có thật ở Bắc Kinh (Đông Đơn, Tây Đơn, Đông Tứ; tọa độ WGS84 lấy từ các nút OSM chung của hai trục đường, xem `scripts/detrac/detrac_locations.json`) và một giờ quay giả định sáng 30/11/2026. `MVI_20011` và `MVI_20012` thật ra là cùng một camera; cả 3 sequence đều quay ban ngày, trời nắng (`sence_weather="sunny"`), chỉ khác mật độ xe (trung bình 11,5 / 9,2 / 3,8 xe mỗi khung).
 - `scripts/osm_lookup.py` gốc gửi User-Agent có email mẫu `your-email@example.com`, bị overpass-api.de từ chối (HTTP 406). Bước 4 truyền vào script gốc một HTTP client riêng (User-Agent khác, cache trong `backend/data/osm/cache/`, thử lại tối đa 3 lần khi máy chủ báo 502/504). Đặt `DETRAC_OVERPASS_USER_AGENT` để thêm thông tin liên hệ thật.
+
+## Dùng Milvus làm cơ sở dữ liệu vector
+
+Overlay `backend/scripts/milvus/` + `docker-compose.milvus.yml` đặt chỉ mục vector của **sự kiện giao thông** trong Milvus thay cho Qdrant. Không file gốc nào bị sửa (`trafficlens/`, `spark/`, `docker-compose.yml`, các Dockerfile, `config/`): overlay đưa một `MilvusVectorIndex` (cùng các phương thức với `VectorIndex` của Qdrant) vào đúng hai chỗ mà code gốc đã cho phép tiêm phụ thuộc, là `Container.build(vectors=...)` của API và chỉ mục mà `spark/stream_job.py` kết nối.
+
+**Milvus làm gì trong hệ thống tra cứu.** Mỗi entity là một sự kiện: một track, tức một phương tiện (hoặc người) xuất hiện trước một camera trong một lượt chạy, gồm embedding CLIP và các thuộc tính của sự kiện. Mọi lượt tra cứu là truy vấn lai, gồm tìm láng giềng gần (ANN) trên embedding và biểu thức lọc trên các trường vô hướng:
+
+| Tra cứu | Code gốc gọi | Truy vấn Milvus |
+| --- | --- | --- |
+| Mô tả bằng lời, ví dụ "xe tải màu trắng ở ngã tư Hàng Xanh" | `SearchService`: lọc thuộc tính trong PostgreSQL, rồi xếp hạng ngữ nghĩa | vector CLIP của câu truy vấn + `track_id in [...]` (các sự kiện đã qua bộ lọc) |
+| Tìm theo ảnh, "tìm xe giống khung hình này" | `SearchService._similar_candidates` | vector của track tham chiếu + `run_id in [...] and camera_id in [...] and track_id not in [...]` |
+| Liên kết liên camera (Spark, trực tuyến) và truy vết "... rồi đi đâu?" | `CrossCameraLinker` | Re-ID + `camera_id in [camera trước/sau] and last_ts / first_ts` nằm trong cửa sổ thời gian di chuyển của đồ thị camera |
+| Reset, Xóa, Xử lý lại một lượt | `delete_run` | `delete run_id == ...` |
+
+Điểm trả về là độ tương đồng cosine, giống Qdrant, nên các ngưỡng `TL_SEMANTIC_MIN_SCORE`, `TL_LINK_THRESHOLD`, `TL_TRACE_THRESHOLD` giữ nguyên.
+
+**Collection `traffic_events`** (tạo ở lần khởi động đầu, schema kiểm tra lại ở mỗi lần kết nối):
+
+| Trường | Kiểu | Chỉ mục / vai trò |
+| --- | --- | --- |
+| `track_id` | VARCHAR, khóa chính | id của `TrackRow` (`r_{run}_{giây}_{số}`) |
+| `embedding` | FLOAT_VECTOR(`TL_VECTOR_DIM` = 512) | HNSW (M = 16, efConstruction = 128), COSINE |
+| `camera_id` | VARCHAR | partition key: lọc theo camera chỉ quét phân vùng của camera đó |
+| `run_id`, `vehicle_type`, `color`, `global_id` | VARCHAR (3 trường sau cho phép null) | INVERTED |
+| `first_ts`, `last_ts` | DOUBLE (giây epoch) | STL_SORT, dùng cho cửa sổ thời gian |
+| `motion`, `activity`, `plate`, `plate_conf`, `best_ts`... | trường động (JSON) | giữ nguyên payload của pipeline |
+
+Mức nhất quán mặc định là `Strong`: sự kiện Spark vừa ghi thấy được ngay ở lần đọc kế tiếp, như `upsert(wait=True)` của Qdrant. Điều này cần cho liên kết trực tuyến và cho Reset.
+
+**Chạy** (từ thư mục gốc của repo; dừng stack gốc trước vì hai stack dùng chung cổng):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.milvus.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.milvus.yml ps   # chờ milvus = healthy, api = healthy
+curl http://localhost:8000/api/health   # "vector_db": "ok" là Milvus đã trả lời
+```
+
+Giao diện chạy như cách B (`VITE_SERVICE_MODE=api npm run dev`). Trên trang Giám sát, trạng thái nút "Vector Database" lúc này là kết quả ping Milvus. Dừng stack: `docker compose -f docker-compose.yml -f docker-compose.milvus.yml down` (thêm `-v` để xóa dữ liệu của stack Milvus).
+
+| Biến môi trường | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `TL_MILVUS_URI` | `http://milvus:19530` (trong compose) | địa chỉ Milvus; có thể trỏ sang Zilliz Cloud |
+| `TL_MILVUS_TOKEN` | rỗng | `user:password` khi bật xác thực, hoặc API key của Zilliz Cloud |
+| `TL_MILVUS_COLLECTION` | `traffic_events` | tên collection |
+| `TL_MILVUS_DB_NAME` | rỗng (`default`) | database, được tạo nếu chưa có |
+| `TL_MILVUS_CONSISTENCY_LEVEL` | `Strong` | `Bounded` nhanh hơn, nhưng liên kết liên camera có thể bỏ sót track vừa ghi |
+| `TL_MILVUS_SEARCH_EF` | `128` | ef của HNSW; tự nâng lên bằng `limit` khi `limit` lớn hơn (Milvus yêu cầu ef ≥ limit) |
+
+**Kiểm thử** (từ `backend/`, cài `requirements/dev.txt` và `scripts/milvus/requirements-milvus.txt`):
+
+```bash
+docker compose -f ../docker-compose.yml -f ../docker-compose.milvus.yml up -d milvus
+TL_MILVUS_TEST_URI=http://localhost:19530 pytest scripts/milvus/tests
+```
+
+- `test_milvus_parity.py`: cùng một tập sự kiện ghi vào cả Qdrant (bản gốc, `:memory:`) và Milvus. Mỗi kiểu lọc mà hệ thống dùng (camera, loại xe, màu, lượt, cửa sổ thời gian khi liên kết, tìm ảnh, ký tự đặc biệt, thử chèn biểu thức) phải trả về cùng sự kiện, cùng thứ tự, cùng điểm và cùng payload.
+- `test_original_suite_on_milvus.py`: chạy lại nguyên văn các test gốc `tests/test_api.py`, `tests/test_pipeline_e2e.py` và `tests/test_resilience.py`, với `container` dùng Milvus: tải video → camera ảo → Spark → AI → index → tra cứu bằng lời → truy vết qua 3 camera → Reset xóa index.
+- Không đặt `TL_MILVUS_TEST_URI` thì chỉ chạy phần không cần máy chủ (dịch bộ lọc, nối dây), các test còn lại được bỏ qua. Milvus Lite không chạy trên Windows, nên test cần một máy chủ Milvus thật.
+
+**Cần biết:**
+
+- Stack Milvus là project Compose riêng (`trafficlens-milvus`), với PostgreSQL, volume và image riêng. Video đã xử lý ở stack gốc (vector nằm trong Qdrant) không có ở đây: tải lên và xử lý lại.
+- `scripts/milvus/Dockerfile.api` và `Dockerfile.spark` lặp lại các bước của `backend/Dockerfile` và `backend/Dockerfile.spark`, rồi thêm pymilvus và overlay. Khi sửa Dockerfile gốc thì sửa theo ở đây.
+- `spark_milvus_job.py` chạy nguyên `spark/stream_job.py`: nó chỉ gán lại tên `VectorIndex` trong module đó (tên mà `main()` gọi `connect()`) trước khi gọi `main()`. Test `test_wiring.py` kiểm tra lời gọi gốc vẫn còn đúng như vậy.
+- Khác biệt có chủ đích duy nhất với Qdrant: `set_payload` trên một sự kiện không còn trong chỉ mục (ví dụ lượt vừa bị xóa) chỉ ghi cảnh báo, không làm hỏng micro-batch Spark.
