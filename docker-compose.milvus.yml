@@ -25,6 +25,19 @@ x-milvus-env: &milvus-env
   TL_MILVUS_COLLECTION: ${TL_MILVUS_COLLECTION:-traffic_events}
 
 services:
+  ai:
+    build:
+      context: ./backend
+      dockerfile: scripts/milvus/Dockerfile.ai
+      args:
+        WITH_OCR: ${TL_WITH_OCR:-false}
+    environment:
+      <<: *milvus-env
+    depends_on: !override
+      postgres: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+      milvus: {condition: service_healthy}
+
   qdrant:
     profiles: [qdrant]  # not used by this stack
 

@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from importlib.metadata import version
 from sqlalchemy import select, func, text
 
+from ..core.performance import enabled, identity, timed, wall_latency
 from ..core.util import utcnow
 from ..db.locking import pipeline_lock
 from ..db.models import PipelineStateRow, RunRow, KeyValueRow, TrackRow
@@ -65,6 +66,7 @@ class RunWorker:
         self.signature = (settings.sample_fps, settings.detector_weights, settings.image_embed_model,
                           settings.enable_ocr, version("trackers"), version("supervision"), version("numpy"))
 
+    @timed("pipeline", "worker_request", identify_arg=1)
     def process(self, raw):
         with self.lock:
             self.active_run = raw[0].get("run_id") if raw else None
@@ -72,6 +74,18 @@ class RunWorker:
             self.failure_stage = "ai"
             try:
                 result = self._process(raw)
+                if enabled() and result.get("accepted", 0) > 0:
+                    acknowledged = time.time()
+                    for frame in raw:
+                        if frame.get("final"):
+                            continue
+                        wall_latency(frame.get("produced_at"), acknowledged, operation="produced_to_worker_ack",
+                                     **identity(frame), input_count=1, unit="frames",
+                                     boundary="post-JPEG to durable worker ACK; open tracks may remain")
+                        if frame.get("performance_created_at") is not None:
+                            wall_latency(frame["performance_created_at"], acknowledged, operation="created_to_worker_ack",
+                                         **identity(frame), input_count=1, unit="frames",
+                                         boundary="sampled retrieve start to durable worker ACK; not search visibility")
                 self.last_error, self.last_success = None, time.time()
                 return result
             except Exception as exc:

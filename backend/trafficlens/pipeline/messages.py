@@ -37,6 +37,8 @@ class FrameMessage(BaseModel):
     offset_ms: int = Field(ge=0)
     event_time: str
     produced_at: float = Field(gt=0, allow_inf_nan=False)
+    performance_created_at: float | None = None  # telemetry only
+    batch_id: str | None = None
     width: int = 0
     height: int = 0
     jpeg_b64: str = ""

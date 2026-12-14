@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "id": "test_18",
+  "title": "Tra cứu bằng ảnh MPV xanh ngọc",
+  "split": "extended",
+  "group": "image_upload",
+  "status": "NOT_RUN",
+  "input": {
+    "mode": "image",
+    "image": "evidence/query.jpg",
+    "query_observation": {
+      "object_id": "e3_cyan_mpv",
+      "vehicle_type": "car",
+      "color": "blue",
+      "description": "MPV xanh ngọc/turquoise có chữ sáng bên hông, từ trái lên đường bên phải; màu xanh ngọc không đồng nhất chắc chắn với nhãn blue của AI.",
+      "camera_id": "CAM-03",
+      "video": "camera3_offline_2.mp4",
+      "appearance_seconds": [
+        3,
+        13
+      ],
+      "boundary_precision": "observed_seconds_not_frame_exact",
+      "evidence": [
+        {
+          "image": "evidence/e3_cyan_mpv_at_05s.jpg",
+          "offset_seconds": 5,
+          "bbox_xyxy": [
+            343,
+            528,
+            588,
+            659
+          ],
+          "bbox_note": "Hộp quan sát thủ công trên ảnh 1280x720; không lấy từ AI."
+        }
+      ]
+    },
+    "crop_xyxy": [
+      343,
+      528,
+      588,
+      659
+    ]
+  },
+  "filters": {
+    "camera": "CAM-03",
+    "date": "",
+    "start": "",
+    "end": ""
+  },
+  "scope": {
+    "videos": [
+      {
+        "name": "camera3_offline_2.mp4",
+        "path": "../data/camera3_offline_2.mp4",
+        "camera_id": "CAM-03"
+      }
+    ],
+    "offset_seconds": [
+      0,
+      20
+    ],
+    "end_exclusive": true,
+    "restriction": "Một video/run tra cứu được trên camera; runner chặn nếu camera còn run khác. Không lọc hậu kỳ."
+  },
+  "relevance_definition": "MPV xanh ngọc thân cao/dài giống ảnh, chấp nhận chính xe truy vấn; loại sedan, xe máy và ô tô khác màu. Không coi mọi xe nhãn blue là phù hợp.",
+  "pass_criteria": {
+    "min_precision": 0.8,
+    "min_recall": 0.8,
+    "empty_result_required": false,
+    "gates": [
+      "Ground Truth VERIFIED và exhaustive",
+      "Đúng video/camera/run, media SHA-256 khớp",
+      "Mọi kết quả được đối chiếu ảnh/thời gian/đặc điểm; không dùng duy nhất AI ID"
+    ],
+    "not_fail_when": [
+      "MISSING_DATA",
+      "NEEDS_MANUAL_VERIFICATION",
+      "NOT_RUN",
+      "ERROR"
+    ]
+  }
+}

@@ -21,6 +21,13 @@ x-backend-env: &backend-env
   TL_AI_WORKER_URLS: ${TL_AI_WORKER_URLS:-["http://ai:8100"]}
   TL_AIRFLOW_ENABLED: "true"
   TL_DATASET_CONFIG: /app/config/dataset.yaml
+  TL_PERF_ENABLED: ${TL_PERF_ENABLED:-false}
+  TL_EXPERIMENT_ID: ${TL_EXPERIMENT_ID:-}
+  TL_PERF_DIR: /performance_logs
+  TL_AI_BATCH_SIZE: ${TL_AI_BATCH_SIZE:-16}
+  TL_DETECTOR_WEIGHTS: ${TL_DETECTOR_WEIGHTS:-yolov8n.pt}
+  TL_IMAGE_EMBED_MODEL: ${TL_IMAGE_EMBED_MODEL:-clip-ViT-B-32}
+  TL_TEXT_EMBED_MODEL: ${TL_TEXT_EMBED_MODEL:-sentence-transformers/clip-ViT-B-32-multilingual-v1}
   TL_SAMPLE_FPS: ${TL_SAMPLE_FPS:-2}
   TL_SPARK_RUN_PARTITIONS: ${TL_SPARK_RUN_PARTITIONS:-4}
   TL_TIMEZONE: Asia/Ho_Chi_Minh
@@ -182,10 +189,11 @@ services:
         WITH_OCR: ${TL_WITH_OCR:-false}
     environment:
       <<: *backend-env
+      TL_PERF_SERVICE: ai
       TL_ENABLE_OCR: ${TL_WITH_OCR:-false}
       TL_DEVICE: ${TL_DEVICE:-cpu}
       TL_DETECTOR_WEIGHTS: ${TL_DETECTOR_WEIGHTS:-/models/yolov8n.pt}
-    volumes: [model-cache:/models, object-store:/objects]
+    volumes: [model-cache:/models, object-store:/objects, ./performance_logs:/performance_logs]
     ports: ["8100"]
     cpus: ${TL_AI_CPUS:-2}
     mem_limit: ${TL_AI_MEMORY:-3g}
@@ -205,6 +213,7 @@ services:
     restart: unless-stopped
     environment:
       <<: *backend-env
+      TL_PERF_SERVICE: api
       TL_PUBLIC_API_URL: ${TL_PUBLIC_API_URL:-http://localhost:8000/api}
       TL_CORS_ORIGINS: '["http://localhost:5173","http://127.0.0.1:5173"]'
       TL_LLM_BASE_URL: ${TL_LLM_BASE_URL:-}
@@ -218,6 +227,7 @@ services:
       - object-store:/objects
       - ${TL_DATASET_DIR:-./backend/dataset}:/dataset:ro
       - ./backend/config:/app/config:ro
+      - ./performance_logs:/performance_logs
     ports: ["8000:8000"]
     healthcheck:  # /api/health checks PostgreSQL and Qdrant for real
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
@@ -231,8 +241,9 @@ services:
     command: ["python", "-m", "trafficlens.simulator.main"]
     environment:
       <<: *backend-env
+      TL_PERF_SERVICE: simulator
       TL_CACHE_DIR: /cache
-    volumes: [video-cache:/cache, object-store:/objects]
+    volumes: [video-cache:/cache, object-store:/objects, ./performance_logs:/performance_logs]
     depends_on:
       api: {condition: service_started}
       kafka-init: {condition: service_completed_successfully}
@@ -276,8 +287,9 @@ services:
       - /app/spark/stream_job.py
     environment:
       <<: *backend-env
+      TL_PERF_SERVICE: spark-stream
       TL_SPARK_CHECKPOINT_DIR: /checkpoints/frames
-    volumes: [spark-checkpoints:/checkpoints, ivy-cache:/tmp/ivy, object-store:/objects]
+    volumes: [spark-checkpoints:/checkpoints, ivy-cache:/tmp/ivy, object-store:/objects, ./performance_logs:/performance_logs]
     depends_on:
       spark-worker: {condition: service_started}
       kafka-init: {condition: service_completed_successfully}

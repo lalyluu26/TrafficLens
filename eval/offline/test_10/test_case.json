@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "id": "test_10",
+  "title": "Tìm xe tương tự từ đối tượng tham chiếu",
+  "split": "baseline",
+  "group": "similarity",
+  "status": "NOT_RUN",
+  "input": {
+    "mode": "image",
+    "reference_object_id": "b2_red_sedan",
+    "reference_observation": {
+      "object_id": "b2_red_sedan",
+      "vehicle_type": "car",
+      "color": "red",
+      "description": "Sedan đỏ phía trên chiếc hatchback đỏ, đi từ trái sang phải.",
+      "camera_id": "CAM-02",
+      "video": "camera2_offline_1.mp4",
+      "appearance_seconds": [
+        9,
+        14
+      ],
+      "boundary_precision": "observed_seconds_not_frame_exact",
+      "evidence": [
+        {
+          "image": "evidence/b2_red_sedan_at_10s.jpg",
+          "offset_seconds": 10,
+          "bbox_xyxy": [
+            287,
+            343,
+            461,
+            422
+          ],
+          "bbox_note": "Hộp quan sát thủ công trên ảnh 1280x720; không lấy từ AI."
+        }
+      ]
+    },
+    "binding": "bindings.json: references[reference_object_id]; phải duyệt ảnh, thời gian và nguồn trước khi gắn result_id"
+  },
+  "filters": {
+    "camera": "CAM-02",
+    "date": "",
+    "start": "",
+    "end": ""
+  },
+  "scope": {
+    "videos": [
+      {
+        "name": "camera2_offline_1.mp4",
+        "path": "../data/camera2_offline_1.mp4",
+        "camera_id": "CAM-02"
+      }
+    ],
+    "offset_seconds": [
+      0,
+      20
+    ],
+    "end_exclusive": true,
+    "restriction": "Một video/run tra cứu được trên camera; runner chặn nếu camera còn run khác. Không lọc hậu kỳ."
+  },
+  "relevance_definition": "Xe con đỏ đang di chuyển qua giao lộ, chấp nhận sedan/hatchback; loại chính sedan tham chiếu, xe đỗ bên đường, xe máy và xe khác màu. Tập ứng viên dự kiến: hatchback đỏ b2_red_hatch.",
+  "pass_criteria": {
+    "min_precision": 0.8,
+    "min_recall": 0.8,
+    "empty_result_required": false,
+    "gates": [
+      "Ground Truth VERIFIED và exhaustive",
+      "Đúng video/camera/run, media SHA-256 khớp",
+      "Mọi kết quả được đối chiếu ảnh/thời gian/đặc điểm; không dùng duy nhất AI ID"
+    ],
+    "not_fail_when": [
+      "MISSING_DATA",
+      "NEEDS_MANUAL_VERIFICATION",
+      "NOT_RUN",
+      "ERROR"
+    ]
+  }
+}

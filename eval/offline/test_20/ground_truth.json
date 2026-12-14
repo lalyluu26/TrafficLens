@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "test_id": "test_20",
+  "status": "NEEDS_MANUAL_VERIFICATION",
+  "exhaustive": false,
+  "absence_verified": false,
+  "provenance": "Quan sát trực tiếp ảnh trích từ 6 video gốc, không đọc kết quả AI hoặc dữ liệu track hiện tại.",
+  "review_method": "Contact sheet từng giây 0–19 và ảnh gốc có đánh dấu mốc thời gian; mọi video được giải mã đủ frame.",
+  "verification_notes": "NEEDS_MANUAL_VERIFICATION: không thấy xe tải hồng trên ảnh mỗi giây 0–19s, nhưng chưa duyệt toàn bộ 600 khung hình để khẳng định vắng mặt. Danh sách rỗng hiện tại KHÔNG phải Ground Truth âm đã xác minh.",
+  "reviewer": null,
+  "objects": [],
+  "relevance_definition": "Mọi đối tượng thực tế phù hợp truy vấn trong đúng video/camera; không dựa vào nhãn AI. Danh sách hiện tại có thể mới là các đối tượng đã nhìn rõ.",
+  "pass_criteria": {
+    "min_precision": 0.8,
+    "min_recall": 0.8,
+    "empty_result_required": true,
+    "gates": [
+      "Ground Truth VERIFIED và exhaustive",
+      "Đúng video/camera/run, media SHA-256 khớp",
+      "Mọi kết quả được đối chiếu ảnh/thời gian/đặc điểm; không dùng duy nhất AI ID"
+    ],
+    "not_fail_when": [
+      "MISSING_DATA",
+      "NEEDS_MANUAL_VERIFICATION",
+      "NOT_RUN",
+      "ERROR"
+    ]
+  },
+  "evidence_index": "../data/evidence/camera3_offline_2/contact_sheet.jpg",
+  "manual_checklist": [
+    "Duyệt video chậm/toàn bộ frame, thêm mọi đối tượng còn thiếu và tách các xe trong nhóm.",
+    "Ghi khoảng xuất hiện và bbox/ảnh cho từng đối tượng, chốt loại và màu xe.",
+    "Với ảnh/tương tự: rà tập phù hợp và loại đối tượng tham chiếu nếu cần.",
+    "Với test_20: xác minh vắng mặt trên toàn bộ phạm vi trước absence_verified=true.",
+    "Ghi người duyệt, đổi status=VERIFIED và exhaustive=true chỉ sau khi hoàn tất."
+  ]
+}

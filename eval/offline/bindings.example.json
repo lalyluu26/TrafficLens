@@ -1,0 +1,50 @@
+{
+  "videos": {
+    "camera1_offline_1.mp4": {
+      "source_id": null,
+      "run_id": null,
+      "camera_id": "CAM-01"
+    },
+    "camera1_offline_2.mp4": {
+      "source_id": null,
+      "run_id": null,
+      "camera_id": "CAM-01"
+    },
+    "camera2_offline_1.mp4": {
+      "source_id": null,
+      "run_id": null,
+      "camera_id": "CAM-02"
+    },
+    "camera2_offline_2.mp4": {
+      "source_id": null,
+      "run_id": null,
+      "camera_id": "CAM-02"
+    },
+    "camera3_offline_1.mp4": {
+      "source_id": null,
+      "run_id": null,
+      "camera_id": "CAM-03"
+    },
+    "camera3_offline_2.mp4": {
+      "source_id": null,
+      "run_id": null,
+      "camera_id": "CAM-03"
+    }
+  },
+  "references": {
+    "b2_red_sedan": {
+      "verified": false,
+      "reviewer": "",
+      "result_id": null,
+      "thumbnail_sha256": null,
+      "evidence": ""
+    },
+    "e3_black_suv": {
+      "verified": false,
+      "reviewer": "",
+      "result_id": null,
+      "thumbnail_sha256": null,
+      "evidence": ""
+    }
+  }
+}

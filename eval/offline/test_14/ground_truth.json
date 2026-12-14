@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "test_id": "test_14",
+  "status": "VERIFIED",
+  "exhaustive": true,
+  "absence_verified": false,
+  "provenance": "Quan sát trực tiếp ảnh trích từ 6 video gốc, không đọc kết quả AI hoặc dữ liệu track hiện tại.",
+  "review_method": "Contact sheet từng giây 0–19 và ảnh gốc có đánh dấu mốc thời gian; mọi video được giải mã đủ frame.",
+  "verification_notes": "Đã quan sát contact sheet 0–19s và ảnh gốc tại 1s, 7s, 10s, 12s: một xe buýt xanh đi từ tiền cảnh vào hàng xe xa, không thấy xe buýt khác trong clip. Đối chiếu kết quả vẫn cần ảnh vì DTO không có bbox.",
+  "reviewer": "Codex visual inspection",
+  "objects": [
+    {
+      "object_id": "e2_bus",
+      "vehicle_type": "bus",
+      "color": "blue",
+      "description": "Xe buýt xanh dương/cyan thân lớn, mảng quảng cáo xanh đậm, hình trắng ở đuôi; đi từ trái lên đường trên phải và còn trong hàng xe xa.",
+      "camera_id": "CAM-02",
+      "video": "camera2_offline_2.mp4",
+      "appearance_seconds": [
+        0,
+        19.967
+      ],
+      "boundary_precision": "observed_seconds_not_frame_exact",
+      "evidence": [
+        {
+          "image": "evidence/e2_bus_at_01s.jpg",
+          "offset_seconds": 1,
+          "bbox_xyxy": [
+            407,
+            165,
+            691,
+            366
+          ],
+          "bbox_note": "Hộp quan sát thủ công trên ảnh 1280x720; không lấy từ AI."
+        }
+      ]
+    }
+  ],
+  "relevance_definition": "Mọi đối tượng thực tế phù hợp truy vấn trong đúng video/camera; không dựa vào nhãn AI. Danh sách hiện tại có thể mới là các đối tượng đã nhìn rõ.",
+  "pass_criteria": {
+    "min_precision": 0.8,
+    "min_recall": 0.8,
+    "empty_result_required": false,
+    "gates": [
+      "Ground Truth VERIFIED và exhaustive",
+      "Đúng video/camera/run, media SHA-256 khớp",
+      "Mọi kết quả được đối chiếu ảnh/thời gian/đặc điểm; không dùng duy nhất AI ID"
+    ],
+    "not_fail_when": [
+      "MISSING_DATA",
+      "NEEDS_MANUAL_VERIFICATION",
+      "NOT_RUN",
+      "ERROR"
+    ]
+  },
+  "evidence_index": "../data/evidence/camera2_offline_2/contact_sheet.jpg",
+  "manual_checklist": []
+}

@@ -8,6 +8,7 @@ from typing import Any, Protocol
 import httpx
 
 from ..core.errors import DomainError, ServiceUnavailableError
+from ..core.performance import current_context, enabled
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +27,11 @@ class HttpAiClient:
 
     def _post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
         try:
-            response = self._client.post(path, json=body)
+            request_id = current_context().get("request_id") if enabled() else None
+            if isinstance(request_id, str) and request_id:
+                response = self._client.post(path, json=body, headers={"X-TL-Performance-Request": request_id[:128]})
+            else:
+                response = self._client.post(path, json=body)
             response.raise_for_status()
             return response.json()
         except httpx.HTTPError as exc:

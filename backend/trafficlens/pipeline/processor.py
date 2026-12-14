@@ -20,6 +20,7 @@ from typing import Any
 from sqlalchemy import select, update
 
 from ..core.config import Settings
+from ..core.performance import context, current_context, enabled, identity, measure, timed, wall_latency
 from ..core.util import parse_iso, uid, utcnow
 from ..db.models import CameraRow, RunRow, TrackRow
 from ..db.session import Database
@@ -53,6 +54,7 @@ class TrackSink:
             written += 1
         return written
 
+    @timed("storage", "persist_track", identify_arg=1)
     def _write_one(self, t: FinalTrack) -> None:
         track_id = t.track_id
         thumb_key = None
@@ -77,7 +79,7 @@ class TrackSink:
         }
         signature = TrackSignature(track_id, t.camera_id, t.vehicle_type, t.plate, t.plate_conf,
                                    payload["first_ts"], payload["last_ts"])
-        with self.db.session() as session:
+        with measure("database", "read_cameras", implementation=self.db.engine.dialect.name), self.db.session() as session:
             cameras = list(session.scalars(select(CameraRow.id)))
         link = self.linker.best_previous(signature, t.embedding, cameras, self.settings.link_threshold, exclude=[track_id])
         global_id, link_score = "g_" + uuid.uuid5(uuid.NAMESPACE_URL, track_id).hex, None
@@ -88,7 +90,7 @@ class TrackSink:
                 self._set_global(previous.track_id, global_id)
         payload["global_id"] = global_id
         self.vectors.upsert(track_id, t.embedding, payload)
-        with self.db.session() as session:
+        with measure("database", "write_track", implementation=self.db.engine.dialect.name, input_count=1, unit="tracks"), self.db.session() as session:
             session.merge(
                 TrackRow(
                     id=track_id,
@@ -233,12 +235,27 @@ class BatchProcessor:
         if final is not None:
             self._finish_run(run_id, head, final)
 
+    @timed("pipeline", "process_run_images", count_arg=3, identify_arg=2)
     def _process_images(self, run_id: str, head: FrameMessage, images: list[FrameMessage]) -> None:
         self._progress(images[-1], "spark", images[-1].offset_ms // 1000, len(images))
         size = max(1, self.settings.ai_batch_size)
         for start in range(0, len(images), size):
             chunk = images[start : start + size]
-            detected = self._detect_with_retry(run_id, chunk)
+            with context(**{**identity(head), "frame_no": None}):
+                with measure("pipeline", "frame_chunk", input_count=len(chunk), unit="frames",
+                             frame_nos=[f.frame_no for f in chunk]) as outcome:
+                    detected = self._detect_with_retry(run_id, chunk)
+                    if enabled():
+                        try:
+                            if detected is None:
+                                outcome.update(status="error", failed_frames=len(chunk))
+                            elif sorted(int(r["frameNo"]) for r in detected) == sorted(f.frame_no for f in chunk):
+                                # Response coverage, not persistence or unique lifetime frames.
+                                outcome.update(success_frames=len(chunk))
+                            else:
+                                outcome.update(status="incomplete", unresolved_frames=len(chunk))
+                        except Exception:
+                            outcome.update(status="incomplete", unresolved_frames=len(chunk))
             if detected is None:
                 raise RuntimeError(f"AI exhausted retries for {run_id}; batch remains uncommitted")
             else:
@@ -254,6 +271,16 @@ class BatchProcessor:
             written = self.sink.write(self.aggregator.expire(run_id, last.offset_ms))
             indexed_until = max(0, int((last.offset_ms - self.aggregator.timeout_ms) // 1000))
             self._progress(last, "indexed", indexed_until, len(chunk))
+            if detected is not None:
+                acknowledged = time.time()
+                for frame in chunk:
+                    wall_latency(frame.produced_at, acknowledged, operation="produced_to_chunk_progress",
+                                 **identity(frame), input_count=1, unit="frames",
+                                 boundary="post-JPEG produced_at to chunk progress; track visibility not guaranteed")
+                    if frame.performance_created_at is not None:
+                        wall_latency(frame.performance_created_at, acknowledged, operation="created_to_chunk_progress",
+                                     **identity(frame), input_count=1, unit="frames",
+                                     boundary="sampled retrieve start to chunk progress; not searchable-track latency")
             if written:
                 self._event("Vector Database", f"Đã lập chỉ mục {written} phương tiện từ {head.camera_id}.")
     def _detect_with_retry(self, run_id: str, chunk: list[FrameMessage]) -> list[dict[str, Any]] | None:
@@ -265,19 +292,24 @@ class BatchProcessor:
                 "jpegB64": f.jpeg_b64,
                 "width": f.width,
                 "height": f.height,
+                **({"cameraId": f.camera_id, "sourceId": f.source_id, "mode": f.mode,
+                    "batchId": str(current_context().get("batch_id", "")) or None} if enabled() else {}),
             }
             for f in chunk
         ]
         attempts = max(1, self.settings.ai_retries)
         for attempt in range(1, attempts + 1):
             try:
-                return self.ai.detect(payload)
+                with measure("ai_client", "detect_attempt", attempt=attempt, input_count=len(chunk), unit="frames"):
+                    return self.ai.detect(payload)
             except Exception as exc:
                 logger.warning("AI detect failed for %s (attempt %s/%s): %s", run_id, attempt, attempts, exc)
                 if attempt < attempts:
-                    time.sleep(self.settings.ai_retry_backoff_seconds * attempt)
+                    with measure("ai_client", "retry_backoff", attempt=attempt):
+                        time.sleep(self.settings.ai_retry_backoff_seconds * attempt)
         return None
 
+    @timed("pipeline", "finish_run", identify_arg=3)
     def _finish_run(self, run_id: str, head: FrameMessage, final: FrameMessage) -> None:
         written = self.sink.write(self.aggregator.flush(run_id))
         try:
@@ -316,6 +348,7 @@ class BatchProcessor:
             )
 
     # ------------------------------------------------------------------ helpers
+    @timed("database", "read_live_runs")
     def _live_runs(self, run_ids: set[str]) -> set[str]:
         ids = run_ids | set(self.aggregator.open_runs())
         with self.db.session() as session:

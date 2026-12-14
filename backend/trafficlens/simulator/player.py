@@ -19,6 +19,7 @@ from pathlib import Path
 import cv2
 
 from ..core.config import Settings
+from ..core.performance import context, enabled, emit, identity, measure
 from ..core.util import iso, parse_iso, utcnow
 from ..infra.bus import EventBus
 from ..infra.storage import ObjectStore
@@ -78,8 +79,14 @@ class VirtualCameraPlayer(threading.Thread):
         self.bus.publish(self.settings.topic_progress, c.camera_id, msg.model_dump())
 
     def _frame(self, msg: FrameMessage) -> None:
+        started = time.perf_counter() if enabled() else None
+        fields = identity(msg)
         delivery_id = self.checkpoint.prepare(msg) if self.checkpoint else None
         def delivered(ok: bool) -> None:
+            if started is not None and not msg.final:
+                emit(component="simulator", operation="kafka_delivery_ack", **fields,
+                     duration_ms=(time.perf_counter() - started) * 1000, clock="perf_counter",
+                     input_count=1, unit="frames", status="ok" if ok else "error")
             with self._delivery_lock:
                 if not ok:
                     self.error = f"Kafka delivery failed: frame {msg.frame_no}"
@@ -101,7 +108,8 @@ class VirtualCameraPlayer(threading.Thread):
                                    count, total_frames=last.frame_no if last.final else last.frame_no + 1,
                                    finished=last.final)
 
-        self.bus.publish(self.settings.topic_frames, msg.run_id, msg.model_dump(), on_delivery=delivered)
+        with measure("simulator", "kafka_enqueue", **fields, input_count=0 if msg.final else 1, unit="frames"):
+            self.bus.publish(self.settings.topic_frames, msg.run_id, msg.model_dump(), on_delivery=delivered)
 
     # ------------------------------------------------------------------ main loop
     def run(self) -> None:
@@ -153,13 +161,22 @@ class VirtualCameraPlayer(threading.Thread):
                     due = wall_start + (position - c.from_second) / speed
                     if self.stop_event.wait(max(0.0, due - time.monotonic())):
                         break
+                creation_start = time.perf_counter() if enabled() else None
+                creation_wall = time.time() if creation_start is not None else None
                 ok, image = capture.retrieve()
                 if not ok:
                     raise RuntimeError("Video decoder failed to retrieve a sampled frame")
                 second = int(position)
-                encoded = self._encode(image, frame_no, position, base)
-                self._progress("camera", second, 1, total_frames=frame_no + 1)
-                self._frame(encoded)
+                with context(run_id=c.run_id, camera_id=c.camera_id, source_id=c.source_id,
+                             mode=c.mode, frame_no=frame_no, sample_fps=c.fps):
+                    encoded = self._encode(image, frame_no, position, base)
+                    encoded.performance_created_at = creation_wall
+                    if creation_start is not None:
+                        emit(component="simulator", operation="frame_create", status="ok", input_count=1,
+                             unit="frames", duration_ms=(time.perf_counter() - creation_start) * 1000,
+                             clock="perf_counter", boundary="retrieve through JPEG; excludes grab/sampling/pacing")
+                    self._progress("camera", second, 1, total_frames=frame_no + 1)
+                    self._frame(encoded)
                 frame_no += 1
                 next_sample += step
             if not self.stop_event.is_set():

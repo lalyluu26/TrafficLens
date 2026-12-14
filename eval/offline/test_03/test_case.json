@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "test_03",
+  "title": "Tìm xe màu trắng",
+  "split": "baseline",
+  "group": "color",
+  "status": "NOT_RUN",
+  "input": {
+    "mode": "text",
+    "query": "Tìm xe màu trắng"
+  },
+  "filters": {
+    "camera": "CAM-01",
+    "date": "",
+    "start": "",
+    "end": ""
+  },
+  "scope": {
+    "videos": [
+      {
+        "name": "camera1_offline_1.mp4",
+        "path": "../data/camera1_offline_1.mp4",
+        "camera_id": "CAM-01"
+      }
+    ],
+    "offset_seconds": [
+      0,
+      20
+    ],
+    "end_exclusive": true,
+    "restriction": "Một video/run tra cứu được trên camera; runner chặn nếu camera còn run khác. Không lọc hậu kỳ."
+  },
+  "relevance_definition": "Mọi đối tượng thực tế phù hợp truy vấn trong đúng video/camera; không dựa vào nhãn AI. Danh sách hiện tại có thể mới là các đối tượng đã nhìn rõ.",
+  "pass_criteria": {
+    "min_precision": 0.8,
+    "min_recall": 0.8,
+    "empty_result_required": false,
+    "gates": [
+      "Ground Truth VERIFIED và exhaustive",
+      "Đúng video/camera/run, media SHA-256 khớp",
+      "Mọi kết quả được đối chiếu ảnh/thời gian/đặc điểm; không dùng duy nhất AI ID"
+    ],
+    "not_fail_when": [
+      "MISSING_DATA",
+      "NEEDS_MANUAL_VERIFICATION",
+      "NOT_RUN",
+      "ERROR"
+    ]
+  }
+}

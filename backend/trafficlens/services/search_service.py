@@ -12,6 +12,8 @@ Query plan for one ``search.execute``:
 
 from __future__ import annotations
 
+from ..core.performance import emit, timed
+
 import logging
 import time
 from dataclasses import dataclass, field
@@ -63,6 +65,7 @@ class SearchService:
         self.tz = ZoneInfo(ctx.settings.timezone)
 
     # ------------------------------------------------------------------ public API
+    @timed("search", "prepare")
     def prepare(self, image_b64: str | None = None) -> PreparedQuery:
         """Run outside the lock: validate and embed the text description or uploaded image."""
         started = time.perf_counter()
@@ -92,6 +95,7 @@ class SearchService:
                 logger.warning("%s", exc.message)
         return prepared
 
+    @timed("search", "execute")
     def execute(self, session: Session, add_history: bool, prepared: PreparedQuery | None = None) -> ParsedQuery | None:
         started = time.perf_counter()
         docs = DocumentRepository(session)
@@ -124,6 +128,9 @@ class SearchService:
         ranked = ranked[: (parsed.limit if parsed and parsed.intent == "search" else self.ctx.settings.search_limit)]
 
         elapsed_ms = int((time.perf_counter() - started) * 1000)
+        emit(component="search", operation="query_total", duration_ms=elapsed_ms, clock="perf_counter",
+             input_count=1, unit="requests", status="ok",
+             boundary="prepare/execute start through ranking; excludes state commit/HTTP response")
         self.ctx.metrics.record_search(elapsed_ms)
         now = utcnow()
         q.snapshot_ids = [t.id for t in ranked]

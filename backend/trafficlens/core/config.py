@@ -16,6 +16,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="TL_", env_file=".env", extra="ignore")
 
+    # Optional host-persisted performance events. No business operation depends on this writer.
+    perf_enabled: bool = False
+    experiment_id: str = ""
+    perf_dir: Path = Path("performance_logs")
+    perf_service: str = "local"
+
     # --- API -------------------------------------------------------------------------------
     api_prefix: str = "/api"
     public_api_url: str = "http://localhost:8000/api"

@@ -11,3 +11,7 @@ __pycache__/
 .ruff_cache/
 backend/data/
 backend/.venv/
+
+# Experiment artifacts stay on the host, outside Git.
+performance_logs/*
+!performance_logs/.gitkeep

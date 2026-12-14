@@ -12,6 +12,7 @@ from pydantic.alias_generators import to_camel
 
 from ..core.config import get_settings
 from ..core.logging import configure_logging
+from ..core.performance import context
 from .engine import InferenceEngine, TrackerFactory
 from .models import ClipImageEmbedder, MultilingualTextEmbedder, PaddlePlateReader, YoloDetector
 
@@ -29,6 +30,10 @@ class FrameIn(_Model):
     jpeg_b64: str
     width: int = 0
     height: int = 0
+    camera_id: str | None = None
+    source_id: str | None = None
+    mode: str | None = None
+    batch_id: str | None = None
 
 
 class DetectRequest(_Model):
@@ -60,6 +65,11 @@ def build_engine() -> InferenceEngine:
     )
 
 
+def build_worker_vectors(settings):
+    from ..infra.vectors import VectorIndex
+    return VectorIndex.connect(settings.qdrant_url, settings.qdrant_collection, settings.vector_dim)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     configure_logging()
@@ -74,7 +84,7 @@ async def lifespan(app: FastAPI):
     db.create_schema()
     bus = build_bus(s.bus_backend, s.kafka_bootstrap, "trafficlens-ai-worker")
     app.state.worker = RunWorker(s, db, app.state.engine, build_store(s),
-        VectorIndex.connect(s.qdrant_url, s.qdrant_collection, s.vector_dim), bus)
+        build_worker_vectors(s), bus)
     import os
     import threading
     import time
@@ -122,7 +132,9 @@ def detect(body: DetectRequest, request: Request) -> dict:
 
 @app.post("/v1/embed/text")
 def embed_text(body: TextRequest, request: Request) -> dict:
-    return {"vectors": _engine(request).embed_text(body.texts)}
+    request_id = request.headers.get("X-TL-Performance-Request", "")[:128] or None
+    with context(request_id=request_id):
+        return {"vectors": _engine(request).embed_text(body.texts)}
 
 
 @app.post("/v1/embed/image")

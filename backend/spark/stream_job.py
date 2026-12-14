@@ -15,12 +15,14 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 from pyspark.sql import types as T
 
 from trafficlens.core.config import get_settings
+from trafficlens.core.performance import context, identity, measure, wall_latency
 from trafficlens.core.logging import configure_logging
 from trafficlens.db.session import Database
 from trafficlens.infra.bus import build_bus
@@ -38,6 +40,7 @@ FRAME_SCHEMA = T.StructType(
         T.StructField("offset_ms", T.LongType()),
         T.StructField("event_time", T.StringType()),
         T.StructField("produced_at", T.DoubleType()),
+        T.StructField("performance_created_at", T.DoubleType()),
         T.StructField("width", T.IntegerType()),
         T.StructField("height", T.IntegerType()),
         T.StructField("jpeg_b64", T.StringType()),
@@ -126,21 +129,32 @@ def main() -> None:
     )
 
     def handle(batch: DataFrame, batch_id: int) -> None:
-        batch.persist()
-        try:
-            received = receive(db, bus, settings, (
-                row.asDict() for row in batch.select('partition', 'offset', 'run_id', 'frame_no',
-                                                    'final', 'duration', 'offset_ms').toLocalIterator()))
-            ordered = (
-                batch.rdd.map(lambda row: ((row.run_id, row.frame_no, bool(row.final)), row))
-                .repartitionAndSortWithinPartitions(numPartitions=settings.spark_run_partitions,
-                                                    partitionFunc=run_partition_hash)
-                .values()
-            )
-            ordered.foreachPartition(send_partition)
-            stage_commit(db, batch_id, received)
-        finally:
-            batch.unpersist()
+        with context(batch_id=str(batch_id)):
+            with measure("spark", "micro_batch", input_count=0, unit="frames") as sample:
+                batch.persist()
+                try:
+                    def records():
+                        for row in batch.select('partition', 'offset', 'run_id', 'camera_id', 'source_id',
+                                                'mode', 'frame_no', 'final', 'duration', 'offset_ms',
+                                                'produced_at').toLocalIterator():
+                            record = row.asDict()
+                            if not record['final']:
+                                sample['input_count'] += 1
+                                wall_latency(record['produced_at'], time.time(), operation='produced_to_spark_dispatch',
+                                             **identity(record), input_count=1, unit='frames',
+                                             boundary='post-JPEG to driver metadata receipt; Kafka/Spark wait combined')
+                            yield record
+                    received = receive(db, bus, settings, records())
+                    ordered = (
+                        batch.withColumn("batch_id", F.lit(str(batch_id))).rdd.map(lambda row: ((row.run_id, row.frame_no, bool(row.final)), row))
+                        .repartitionAndSortWithinPartitions(numPartitions=settings.spark_run_partitions,
+                                                            partitionFunc=run_partition_hash)
+                        .values()
+                    )
+                    ordered.foreachPartition(send_partition)
+                    stage_commit(db, batch_id, received)
+                finally:
+                    batch.unpersist()
 
     query = (
         frames.writeStream.foreachBatch(handle)

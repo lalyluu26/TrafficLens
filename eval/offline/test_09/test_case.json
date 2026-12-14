@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "id": "test_09",
+  "title": "Tra cứu bằng ảnh sedan trắng",
+  "split": "baseline",
+  "group": "image_upload",
+  "status": "NOT_RUN",
+  "input": {
+    "mode": "image",
+    "image": "evidence/query.jpg",
+    "query_observation": {
+      "object_id": "b1_white_sedan",
+      "vehicle_type": "car",
+      "color": "white",
+      "description": "Sedan trắng ở tiền cảnh, đi chéo từ phải sang trái; kính tối, đuôi ngắn.",
+      "camera_id": "CAM-01",
+      "video": "camera1_offline_1.mp4",
+      "appearance_seconds": [
+        0,
+        3
+      ],
+      "boundary_precision": "observed_seconds_not_frame_exact",
+      "evidence": [
+        {
+          "image": "evidence/b1_white_sedan_at_01s.jpg",
+          "offset_seconds": 1,
+          "bbox_xyxy": [
+            548,
+            530,
+            708,
+            624
+          ],
+          "bbox_note": "Hộp quan sát thủ công trên ảnh 1280x720; không lấy từ AI."
+        }
+      ]
+    },
+    "crop_xyxy": [
+      548,
+      530,
+      708,
+      624
+    ]
+  },
+  "filters": {
+    "camera": "CAM-01",
+    "date": "",
+    "start": "",
+    "end": ""
+  },
+  "scope": {
+    "videos": [
+      {
+        "name": "camera1_offline_1.mp4",
+        "path": "../data/camera1_offline_1.mp4",
+        "camera_id": "CAM-01"
+      }
+    ],
+    "offset_seconds": [
+      0,
+      20
+    ],
+    "end_exclusive": true,
+    "restriction": "Một video/run tra cứu được trên camera; runner chặn nếu camera còn run khác. Không lọc hậu kỳ."
+  },
+  "relevance_definition": "Sedan trắng có hình dáng thân xe tương tự ảnh; chấp nhận chính xe truy vấn. Loại SUV/van, xe bạc, xe máy; không dùng biển số không đọc rõ.",
+  "pass_criteria": {
+    "min_precision": 0.8,
+    "min_recall": 0.8,
+    "empty_result_required": false,
+    "gates": [
+      "Ground Truth VERIFIED và exhaustive",
+      "Đúng video/camera/run, media SHA-256 khớp",
+      "Mọi kết quả được đối chiếu ảnh/thời gian/đặc điểm; không dùng duy nhất AI ID"
+    ],
+    "not_fail_when": [
+      "MISSING_DATA",
+      "NEEDS_MANUAL_VERIFICATION",
+      "NOT_RUN",
+      "ERROR"
+    ]
+  }
+}
