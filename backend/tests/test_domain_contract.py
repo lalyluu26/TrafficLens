@@ -7,6 +7,8 @@ from helpers import add_source, advance, camera, cmd, state
 
 from trafficlens.core.errors import DomainError
 from trafficlens.db.models import TrackRow
+from trafficlens.pipeline.messages import ProgressMessage
+from trafficlens.simulator.checkpoint import ProducerCheckpoint
 from trafficlens.domain.rules import (
     REPROCESS_SAVED,
     REPROCESS_STREAMING,
@@ -18,6 +20,13 @@ from trafficlens.domain.rules import (
 
 def queue_ids(cam: dict) -> list[str]:
     return [p["id"] for p in cam["playlist"] if p["status"] == "waiting"]
+
+
+def acknowledge_pause(container, run_id):
+    run = next(p for p in camera(container, "CAM-01")["playlist"] if p["id"] == run_id)
+    assert run["status"] == "pausing"
+    container.controller.apply_progress(ProgressMessage(run_id=run_id, camera_id="CAM-01", stage="camera",
+        value=run["elapsed"], control_at=run["progress"]["camera"]["pauseRequestedAt"], paused=True))
 
 
 def test_enqueue_references_without_autoplay_or_indexing(container):
@@ -40,6 +49,8 @@ def test_control_publishes_start_and_pause(container, bus):
     cmd(container, {"type": "camera.control", "id": "CAM-01"})
     actions = [p["action"] for t, _k, p in bus.published if t == "tl.control"]
     assert actions == ["start", "pause"]
+    assert camera(container, "CAM-01")["state"] == "pausing"
+    acknowledge_pause(container, cam["playlist"][0]["id"])
     assert camera(container, "CAM-01")["state"] == "paused"
 
 
@@ -60,7 +71,7 @@ def test_offline_finishes_without_streaming_and_gates_search(container):
     assert run["status"] == "played" and run["elapsed"] == 6
     with container.ctx.db.session() as s:
         assert run["id"] in container.search._searchable_runs(s)
-    with pytest.raises(DomainError, match="Video đã có dữ liệu Offline."):
+    with pytest.raises(DomainError, match="Video đã được gán"):
         cmd(container, {"type": "offline.process", "cameraId": "CAM-02", "sourceId": sid})
 
 
@@ -98,12 +109,16 @@ def test_pause_drains_and_resumes_at_same_position(container, bus):
     run_id = camera(container, "CAM-01")["playlist"][0]["id"]
     advance(container, run_id, "CAM-01", 8, 6)
     cmd(container, {"type": "camera.control", "id": "CAM-01"})
+    # This counter-only contract test explicitly supplies the simulator ack and
+    # seeds the durable producer cursor from its broker acknowledgement snapshot.
+    acknowledge_pause(container, run_id)
     advance(container, run_id, "CAM-01", 8, 8)  # received frames keep draining while paused
     run = camera(container, "CAM-01")["playlist"][0]
     assert run["status"] == "paused" and run["elapsed"] == 8 and run["indexed"] == 8
+    assert ProducerCheckpoint(container.ctx.db, run_id).position()[0] == 16
     cmd(container, {"type": "camera.control", "id": "CAM-01"})
     start = [p for t, _k, p in bus.published if t == "tl.control" and p["action"] == "start"][-1]
-    assert start["from_second"] == 8
+    assert start["from_second"] == 8  # broker cursor, independent of any AI checkpoint
 
 
 def test_cameras_run_independently(container):
@@ -129,7 +144,8 @@ def _completed_stream(container, camera_id="CAM-01", duration=4):
 
 def test_reset_only_completed_stream_preserves_offline_and_appends(container):
     sid, run_id = _completed_stream(container)
-    cmd(container, {"type": "offline.process", "cameraId": "CAM-01", "sourceId": sid})
+    other = add_source(container, "other.mp4", 6)
+    cmd(container, {"type": "offline.process", "cameraId": "CAM-01", "sourceId": other})
     cmd(container, {"type": "stream.reset", "cameraId": "CAM-01", "runId": run_id})
     cam = camera(container, "CAM-01")
     assert [p["mode"] for p in cam["playlist"]] == ["offline", "streaming"]
@@ -150,7 +166,8 @@ def test_reset_refused_when_saved_reference_exists(container):
 def test_reset_refused_for_waiting_or_offline(container):
     a = add_source(container, "a.mp4", 5)
     cmd(container, {"type": "queue.add", "cameraId": "CAM-01", "sourceIds": [a]})
-    cmd(container, {"type": "offline.process", "cameraId": "CAM-01", "sourceId": a})
+    b = add_source(container, "b.mp4", 5)
+    cmd(container, {"type": "offline.process", "cameraId": "CAM-01", "sourceId": b})
     waiting, offline = camera(container, "CAM-01")["playlist"]
     with pytest.raises(DomainError, match=RESET_INCOMPLETE):
         cmd(container, {"type": "stream.reset", "cameraId": "CAM-01", "runId": waiting["id"]})
@@ -168,7 +185,8 @@ def _completed_offline(container, camera_id: str = "CAM-02", duration: int = 6) 
 
 def test_offline_reprocess_replaces_index_and_restarts_from_zero(container):
     sid, run_id = _completed_offline(container)
-    cmd(container, {"type": "queue.add", "cameraId": "CAM-02", "sourceIds": [sid]})  # a later Streaming run
+    other = add_source(container, "stream.mp4", 5)
+    cmd(container, {"type": "queue.add", "cameraId": "CAM-02", "sourceIds": [other]})  # an independent source
     with container.ctx.db.session() as s:  # one indexed vehicle of the old run
         s.add(TrackRow(id=f"r_{run_id}_1_1", run_id=run_id, camera_id="CAM-02", source_id=sid, track_no=1,
                        vehicle_type="car", first_offset_ms=0, last_offset_ms=1000, best_offset_ms=1000,
@@ -260,7 +278,7 @@ def test_block_source_deletion_while_referenced_and_duplicate_streams(container)
     sid, _run = _completed_stream(container)
     with pytest.raises(DomainError, match="Video còn được tham chiếu."):
         cmd(container, {"type": "video.delete", "id": sid})
-    with pytest.raises(DomainError, match="Video đã có lượt Streaming"):
+    with pytest.raises(DomainError, match="Video đã được gán"):
         cmd(container, {"type": "queue.add", "cameraId": "CAM-01", "sourceIds": [sid]})
 
 

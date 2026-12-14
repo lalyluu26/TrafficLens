@@ -34,8 +34,9 @@ export const date = (value: string, full = false) =>
     second: "2-digit",
   }).format(new Date(value));
 export const cameraStatus: Record<CameraStatus, string> = {
+  pausing: "Đang tạm dừng",
   ready: "Chưa phát",
   playing: "Đang phát mô phỏng",
-  paused: "Tạm dừng",
+  paused: "Đã tạm dừng",
   finished: "Đã phát hết",
 };

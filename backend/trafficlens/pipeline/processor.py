@@ -1,4 +1,4 @@
-"""Micro-batch processing executed by the Spark Structured Streaming driver (``spark/stream_job.py``).
+"""Micro-batch processing executed by durable AI workers (``spark/stream_job.py``).
 
 For each micro-batch of ``tl.frames``: drop frames of runs that were reset/removed, send frames to the AI
 service in event order per run, aggregate detections into tracks, persist finalised tracks (PostgreSQL +
@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import logging
 import time
+import uuid
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import datetime, timedelta
@@ -30,6 +31,7 @@ from ..infra.vectors import VectorIndex
 from .aggregation import FinalTrack, Observation, TrackAggregator
 from .linking import CrossCameraLinker, LinkWeights, TrackSignature
 from .messages import EventMessage, FrameMessage, ProgressMessage
+from .latency import image_ack_latency
 
 logger = logging.getLogger(__name__)
 
@@ -47,11 +49,8 @@ class TrackSink:
     def write(self, tracks: Iterable[FinalTrack]) -> int:
         written = 0
         for track in tracks:
-            try:
-                self._write_one(track)
-                written += 1
-            except Exception:
-                logger.exception("Could not persist track %s", track.track_id)
+            self._write_one(track)
+            written += 1
         return written
 
     def _write_one(self, t: FinalTrack) -> None:
@@ -81,10 +80,10 @@ class TrackSink:
         with self.db.session() as session:
             cameras = list(session.scalars(select(CameraRow.id)))
         link = self.linker.best_previous(signature, t.embedding, cameras, self.settings.link_threshold, exclude=[track_id])
-        global_id, link_score = uid("g"), None
+        global_id, link_score = "g_" + uuid.uuid5(uuid.NAMESPACE_URL, track_id).hex, None
         if link is not None:
             previous, link_score = link
-            global_id = previous.global_id or uid("g")
+            global_id = previous.global_id or "g_" + uuid.uuid5(uuid.NAMESPACE_URL, previous.track_id).hex
             if previous.global_id is None:
                 self._set_global(previous.track_id, global_id)
         payload["global_id"] = global_id
@@ -119,6 +118,7 @@ class TrackSink:
                     global_id=global_id,
                     link_score=link_score,
                     path=t.path,
+                    indexed_at=utcnow(),
                     created_at=utcnow(),
                 )
             )
@@ -219,15 +219,8 @@ class BatchProcessor:
             images = [f for f in run_frames if not f.final]
             final = next((f for f in run_frames if f.final), None)
             if images:
-                try:
-                    self._process_images(run_id, head, images)
-                except Exception as exc:  # unexpected (database, bus...): report it, never block the run
-                    logger.exception("Batch failed for run %s", run_id)
-                    last = images[-1]
-                    self._progress(last, "spark", last.offset_ms // 1000, 0, error=f"Lỗi xử lý {run_id}: {exc}")
+                self._process_images(run_id, head, images)
             if final is not None:
-                # The end-of-run marker is always handled, even if some frames failed above:
-                # otherwise the run would never become "played" and the camera would stay stuck.
                 self._finish_run(run_id, head, final)
 
     def _process_run(self, run_id: str, frames: list[FrameMessage]) -> None:
@@ -241,36 +234,28 @@ class BatchProcessor:
             self._finish_run(run_id, head, final)
 
     def _process_images(self, run_id: str, head: FrameMessage, images: list[FrameMessage]) -> None:
-        self._progress(head, "spark", images[-1].offset_ms // 1000, len(images))
+        self._progress(images[-1], "spark", images[-1].offset_ms // 1000, len(images))
         size = max(1, self.settings.ai_batch_size)
-        skipped = 0
         for start in range(0, len(images), size):
             chunk = images[start : start + size]
             detected = self._detect_with_retry(run_id, chunk)
             if detected is None:
-                skipped += len(chunk)
+                raise RuntimeError(f"AI exhausted retries for {run_id}; batch remains uncommitted")
             else:
+                if sorted(int(r["frameNo"]) for r in detected) != sorted(f.frame_no for f in chunk):
+                    raise RuntimeError(f"Incomplete AI response for {run_id}")
                 by_no = {f.frame_no: f for f in chunk}
                 for result in detected:
                     frame = by_no.get(int(result["frameNo"]))
                     if frame is not None:
                         self._observe(frame, result.get("detections", []))
             last = chunk[-1]
-            # Progress advances even over a skipped chunk: those seconds are reported, not silently lost.
-            self._progress(head, "ai", last.offset_ms // 1000, len(chunk))
+            self._progress(last, "ai", last.offset_ms // 1000, len(chunk))
             written = self.sink.write(self.aggregator.expire(run_id, last.offset_ms))
             indexed_until = max(0, int((last.offset_ms - self.aggregator.timeout_ms) // 1000))
-            latency = max(0.0, time.time() - last.produced_at) if last.mode == "streaming" else None
-            self._progress(head, "indexed", indexed_until, len(chunk), latency=latency)
+            self._progress(last, "indexed", indexed_until, len(chunk))
             if written:
                 self._event("Vector Database", f"Đã lập chỉ mục {written} phương tiện từ {head.camera_id}.")
-        if skipped:
-            self._event(
-                "AI Service",
-                f"Bỏ qua {skipped}/{len(images)} khung hình của {head.camera_id} ({run_id}) vì AI không phản hồi.",
-                level="error",
-            )
-
     def _detect_with_retry(self, run_id: str, chunk: list[FrameMessage]) -> list[dict[str, Any]] | None:
         payload = [
             {
@@ -294,11 +279,7 @@ class BatchProcessor:
         return None
 
     def _finish_run(self, run_id: str, head: FrameMessage, final: FrameMessage) -> None:
-        written = 0
-        try:
-            written = self.sink.write(self.aggregator.flush(run_id))
-        except Exception:
-            logger.exception("Could not flush the last tracks of run %s", run_id)
+        written = self.sink.write(self.aggregator.flush(run_id))
         try:
             self.ai.release_run(run_id)
         except Exception:
@@ -340,10 +321,15 @@ class BatchProcessor:
         with self.db.session() as session:
             return set(session.scalars(select(RunRow.id).where(RunRow.id.in_(ids))))
 
-    def _progress(self, frame: FrameMessage, stage: str, value: int, frames: int, *, latency: float | None = None,
+    def _progress(self, frame: FrameMessage, stage: str, value: int, frames: int, *,
                   finished: bool = False, error: str | None = None) -> None:
         msg = ProgressMessage(run_id=frame.run_id, camera_id=frame.camera_id, stage=stage, value=value,  # type: ignore[arg-type]
-                              frames=frames, latency_seconds=latency, finished=finished, error=error)
+                              frames=frames, finished=finished, error=error)
+        if stage == "indexed" and frames > 0 and not frame.final:
+            msg.latency_kind = "batch_frame_ack"
+            msg.latency_produced_at = frame.produced_at
+            msg.latency_seconds = image_ack_latency(frame.produced_at, msg.at)
+        msg.total_frames = frame.frame_no if frame.final else frame.frame_no + 1
         self.bus.publish(self.settings.topic_progress, frame.camera_id, msg.model_dump())
 
     def _event(self, component: str, message: str, level: str = "info") -> None:

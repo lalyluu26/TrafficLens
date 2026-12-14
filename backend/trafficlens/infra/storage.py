@@ -45,7 +45,20 @@ class LocalObjectStore:
     def put_bytes(self, key: str, data: bytes, content_type: str) -> None:
         target = self._path(key)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
+        import os
+        import tempfile
+        # Evidence is either fully written or absent after a worker crash.
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as out:
+                temporary = Path(out.name)
+                out.write(data)
+                out.flush()
+                os.fsync(out.fileno())
+            temporary.replace(target)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
     def size(self, key: str) -> int:
         return self._path(key).stat().st_size
@@ -75,7 +88,7 @@ class LocalObjectStore:
     def delete_prefix(self, prefix: str) -> None:
         base = self._path(prefix.rstrip("/"))
         if base.is_dir():
-            shutil.rmtree(base, ignore_errors=True)
+            shutil.rmtree(base)
 
     def ping(self) -> bool:
         return self.root.exists()
@@ -151,7 +164,9 @@ class S3ObjectStore:
         for page in paginator.paginate(Bucket=self.bucket, Prefix=prefix):
             keys = [{"Key": obj["Key"]} for obj in page.get("Contents", [])]
             if keys:
-                self.client.delete_objects(Bucket=self.bucket, Delete={"Objects": keys})
+                result = self.client.delete_objects(Bucket=self.bucket, Delete={"Objects": keys})
+                if result.get("Errors"):
+                    raise RuntimeError(f"Object deletion failed: {result['Errors']}")
 
     def ping(self) -> bool:
         try:

@@ -1,4 +1,4 @@
-"""The Spark job's parsing/collect logic on a local SparkSession (Kafka replaced by a static DataFrame)."""
+"""Spark executor-side parsing contract (Kafka replaced by static records)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ pyspark = pytest.importorskip("pyspark")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "spark"))
 
 from fakes import write_video  # noqa: E402
-from helpers import PipelineHarness, camera, cmd  # noqa: E402
+from helpers import PipelineHarness, camera, cmd, progress  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -42,12 +42,16 @@ def test_frames_from_kafka_records_reach_the_processor(spark, client, container,
     bus.drain([s.topic_frames], "spark", lambda _t, p: records.append(json.dumps(p)))
     assert records
 
-    raw = spark.createDataFrame([(r.encode(),) for r in reversed(records)], "value binary")
-    rows = stream_job.batch_rows(stream_job.parse_frames(raw))
+    raw = spark.createDataFrame([(0, i, r.encode()) for i, r in enumerate(reversed(records))],
+                                "partition int, offset long, value binary")
+    rows = [row.asDict() for row in stream_job.parse_frames(raw).orderBy("run_id", "final", "frame_no").toLocalIterator()]
     assert [r["frame_no"] for r in rows if not r["final"]] == sorted(r["frame_no"] for r in rows if not r["final"])
     assert rows[-1]["final"] is True
 
     harness.processor.process(rows)
+    # This static parsing test substitutes the streaming query, so acknowledge
+    # its successful commit explicitly. Real commit timing has its own smoke test.
+    progress(container, rows[-1]['run_id'], rows[-1]['camera_id'], 'committed', 4)
     bus.drain([s.topic_progress, s.topic_events], "trafficlens-api", container.handle_message)
     run = camera(container, "CAM-01")["playlist"][0]
     assert run["status"] == "played" and run["indexed"] == 4

@@ -1,12 +1,14 @@
 import { useTrafficLens } from "../../hooks/useTrafficLens";
 import type { Camera } from "../../types";
-import { activeRun, databaseFrames, queue } from "../../services/selectors";
+import { activeRun, databaseFrames, queue, stageFrames } from "../../services/selectors";
 import { date, time } from "../../utils/format";
 import { Button, Icon, Tag, Progress } from "../ui/primitives";
 import { CameraBadge, CameraControl } from "./CameraControls";
 import { CameraVideo } from "./VideoPlayer";
 import { Pipeline } from "./Pipeline";
 import { useFeedback } from "../../app/Feedback";
+import { service } from "../../services";
+import { useCameraDialogs } from "./CameraDialogs";
 function Expanded({ cameraId }: { cameraId: string }) {
   const s = useTrafficLens(),
     c = s.cameras.find((c) => c.id === cameraId);
@@ -38,6 +40,7 @@ function Expanded({ cameraId }: { cameraId: string }) {
   );
 }
 export function StreamingPanel({ camera: c }: { camera: Camera }) {
+  const dialogs = useCameraDialogs();
   const s = useTrafficLens(),
     ui = useFeedback(),
     p = activeRun(c),
@@ -82,6 +85,12 @@ export function StreamingPanel({ camera: c }: { camera: Camera }) {
             </div>
             <div className="actions camera-playback-controls">
               <CameraControl camera={c} />
+              {p && <Button variant="ghost danger-text" onClick={() => dialogs.confirm(
+                "Gỡ video khỏi camera",
+                <p>Dừng tác vụ và xóa toàn bộ kết quả phân tích. Giữ video nguồn để dùng lại.</p>,
+                () => service.command({ type: "queue.remove", cameraId: c.id, runId: p.id }),
+                "Gỡ video",
+              )}>Gỡ video</Button>}
               <Button
                 disabled={!p}
                 onClick={() =>
@@ -111,7 +120,7 @@ export function StreamingPanel({ camera: c }: { camera: Camera }) {
             <div className="camera-progress-grid">
               {[
                 ["Tiến độ phát video", p?.elapsed || 0],
-                ["Tiến độ xử lý AI mô phỏng", p?.indexed || 0],
+                ["Tiến độ xử lý AI", p?.ai ?? p?.indexed ?? 0],
               ].map(([label, value]) => (
                 <div key={label}>
                   <div className="small muted">{label}</div>
@@ -129,9 +138,7 @@ export function StreamingPanel({ camera: c }: { camera: Camera }) {
               <div>
                 <dt>Khung hình đã xử lý</dt>
                 <dd>
-                  {Math.floor((p?.indexed || 0) * c.fps).toLocaleString(
-                    "vi-VN",
-                  )}
+                  {stageFrames(p, "ai", c.fps)?.toLocaleString("vi-VN") ?? "—"}
                 </dd>
               </div>
               <div>
@@ -139,7 +146,7 @@ export function StreamingPanel({ camera: c }: { camera: Camera }) {
                 <dd>{p?.startAt ? date(p.startAt, true) : "Chưa bắt đầu"}</dd>
               </div>
               <div>
-                <dt>Khung hình trong DB mô phỏng</dt>
+                <dt>Khung hình đã xác nhận xử lý</dt>
                 <dd>{databaseFrames(s).toLocaleString("vi-VN")}</dd>
               </div>
               <div>

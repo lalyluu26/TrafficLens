@@ -60,7 +60,7 @@ export default function OverviewPage() {
       "Khung hình đã xử lý",
       databaseFrames(s).toLocaleString("vi-VN"),
       "grid",
-      "Tiến độ xử lý mẫu trong phiên",
+      s.monitor ? "Khung hình đã xác nhận xử lý" : "Tiến độ xử lý mẫu trong phiên",
     ],
     ["Kết quả đã lưu", s.saved.length, "bookmark", "Các đoạn bạn muốn xem lại"],
   ];

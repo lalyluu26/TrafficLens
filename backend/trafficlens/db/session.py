@@ -34,14 +34,44 @@ class Database:
         """Create tables, waiting for PostgreSQL to accept connections when started by compose."""
         for attempt in range(1, retries + 1):
             try:
-                Base.metadata.create_all(self.engine)
-                self._add_missing_columns()
+                with self.engine.connect() as guard:
+                    postgres = self.engine.dialect.name == "postgresql"
+                    if postgres:
+                        guard.execute(text("SELECT pg_advisory_lock(74819202)"))
+                    try:
+                        Base.metadata.create_all(self.engine)
+                        self._add_missing_columns()
+                        self._ensure_run_fences()
+                        # Legacy duplicates require an explicit operator decision; preserve all data.
+                        for index in Base.metadata.tables["runs"].indexes:
+                            if index.name == "uq_runs_source_assignment":
+                                index.create(self.engine, checkfirst=True)
+                    finally:
+                        if postgres:
+                            guard.execute(text("SELECT pg_advisory_unlock(74819202)"))
                 return
             except OperationalError as exc:
                 if attempt == retries:
                     raise
                 logger.warning("Database not ready (%s/%s): %s", attempt, retries, exc.orig)
                 time.sleep(delay)
+
+    def _ensure_run_fences(self) -> None:
+        if self.engine.dialect.name != "postgresql":
+            return
+        # NOT VALID preserves legacy data while enforcing every new write and cascading deletions.
+        with self.engine.begin() as conn:
+            for table in ("tracks", "pipeline_states"):
+                constraint = f"{table}_run_fence"
+                conn.execute(text(f"""
+                    DO $fence$ BEGIN
+                        IF NOT EXISTS (SELECT 1 FROM pg_constraint
+                                       WHERE conname = '{constraint}' AND conrelid = '{table}'::regclass) THEN
+                            ALTER TABLE {table} ADD CONSTRAINT {constraint}
+                                FOREIGN KEY (run_id) REFERENCES runs(id) ON DELETE CASCADE NOT VALID;
+                        END IF;
+                    END $fence$;
+                """))
 
     def _add_missing_columns(self) -> None:
         """Additive upgrade of databases created by an older release (API, Spark and tests all call it;
@@ -63,13 +93,15 @@ class Database:
                         conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {guard}{name} {ddl_type}"))
                     logger.info("Schema upgrade: added %s.%s", table_name, name)
                 except DBAPIError as exc:
-                    logger.warning("Schema upgrade of %s.%s skipped: %s", table_name, name, exc.orig)
+                    logger.error("Schema upgrade of %s.%s failed: %s", table_name, name, exc.orig)
+                    raise
             for index in table.indexes:
                 if any(col.name in columns for col in index.columns):
                     try:
                         index.create(self.engine, checkfirst=True)
                     except DBAPIError as exc:
-                        logger.warning("Index %s not created: %s", index.name, exc.orig)
+                        logger.error("Index %s not created: %s", index.name, exc.orig)
+                        raise
 
     @contextmanager
     def session(self) -> Iterator[Session]:

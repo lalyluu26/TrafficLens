@@ -1,0 +1,157 @@
+# Real-service acceptance stack, sharing ONLY the existing infrastructure network and model cache.
+# Create the two validation databases first; see README. No production topic/collection/object volume is used.
+name: trafficlens-validation
+x-env: &env
+  TL_DATABASE_URL: postgresql+psycopg://trafficlens:trafficlens@postgres:5432/trafficlens_validation_20261206
+  TL_KAFKA_BOOTSTRAP: kafka:19092
+  TL_CONSUMER_GROUP_PREFIX: validation
+  TL_TOPIC_CONTROL: validation.control
+  TL_TOPIC_FRAMES: validation.frames
+  TL_TOPIC_PROGRESS: validation.progress
+  TL_TOPIC_EVENTS: validation.events
+  TL_QDRANT_URL: http://qdrant:6333
+  TL_QDRANT_COLLECTION: validation_20261206
+  TL_STORAGE_BACKEND: local
+  TL_LOCAL_STORAGE_DIR: /objects
+  TL_AI_SERVICE_URL: http://trafficlens-validation-ai:8100
+  TL_AI_WORKER_URLS: ${TL_VALIDATION_AI_WORKER_URLS:-["http://trafficlens-validation-ai:8100"]}
+  TL_AIRFLOW_ENABLED: "true"
+  TL_DATASET_CONFIG: /app/config/dataset.yaml
+  TL_SAMPLE_FPS: ${TL_SAMPLE_FPS:-2}
+
+services:
+  validation-ai2:
+    image: trafficlens-ai:latest
+    container_name: trafficlens-validation-ai2
+    profiles: [multiworker]
+    environment:
+      <<: *env
+      TL_DETECTOR_WEIGHTS: /models/yolov8n.pt
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    volumes:
+      - ./backend/trafficlens:/app/trafficlens:ro
+      - ./backend/config:/app/config:ro
+      - validation-objects:/objects
+      - model-cache:/models
+    restart: "no"
+
+  validation-ai:
+    image: trafficlens-ai:latest
+    container_name: trafficlens-validation-ai
+    environment:
+      <<: *env
+      TL_DETECTOR_WEIGHTS: /models/yolov8n.pt
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    volumes:
+      - ./backend/trafficlens:/app/trafficlens:ro
+      - ./backend/config:/app/config:ro
+      - validation-objects:/objects
+      - model-cache:/models
+    ports: ["18100:8100"]
+    restart: on-failure
+
+  validation-api:
+    image: trafficlens-api:latest
+    container_name: trafficlens-validation-api
+    environment:
+      <<: *env
+      TL_PUBLIC_API_URL: http://localhost:18000/api
+    volumes:
+      - ./backend/trafficlens:/app/trafficlens:ro
+      - ./backend/config:/app/config:ro
+      - validation-objects:/objects
+    ports: ["18000:8000"]
+
+  validation-simulator:
+    image: trafficlens-api:latest
+    container_name: trafficlens-validation-simulator
+    command: ["python", "-m", "trafficlens.simulator.main"]
+    environment:
+      <<: *env
+      TL_CACHE_DIR: /cache
+    volumes:
+      - ./backend/trafficlens:/app/trafficlens:ro
+      - validation-objects:/objects
+      - validation-cache:/cache
+
+  validation-spark:
+    image: trafficlens-spark-stream:latest
+    container_name: trafficlens-validation-spark
+    user: root
+    command: ["/opt/spark/bin/spark-submit", "--master", "local[2]", "--driver-memory", "512m",
+      "--conf", "spark.jars.ivy=/tmp/ivy", "--packages", "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3", "/app/spark/stream_job.py"]
+    environment:
+      <<: *env
+      TL_SPARK_CHECKPOINT_DIR: /checkpoints/frames
+      TL_AI_BATCH_SIZE: "2"
+      TL_SPARK_MAX_OFFSETS_PER_TRIGGER: "8"
+      OMP_NUM_THREADS: "1"
+    volumes:
+      - ./backend/trafficlens:/app/trafficlens:ro
+      - ./backend/spark:/app/spark:ro
+      - validation-checkpoints:/checkpoints
+      - ivy-cache:/tmp/ivy
+    restart: "no"
+
+  validation-airflow-init:
+    image: apache/airflow:2.10.5-python3.11
+    profiles: [airflow]
+    command: ["python", "/opt/airflow/init.py"]
+    environment: &airflow-env
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://trafficlens:trafficlens@postgres:5432/airflow_validation_20261206
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__PARALLELISM: "1"
+      AIRFLOW__WEBSERVER__WORKERS: "1"
+      AIRFLOW__WEBSERVER__SECRET_KEY: trafficlens-validation
+      AIRFLOW_ADMIN_PASSWORD: trafficlens-validation
+      TL_API_URL: http://validation-api:8000/api
+    volumes:
+      - ./backend/airflow/init.py:/opt/airflow/init.py:ro
+      - ./backend/airflow/dags:/opt/airflow/dags:ro
+      - validation-airflow-logs:/opt/airflow/logs
+
+  validation-airflow:
+    image: apache/airflow:2.10.5-python3.11
+    profiles: [airflow]
+    command: scheduler
+    environment: *airflow-env
+    depends_on:
+      validation-airflow-init: {condition: service_completed_successfully}
+    volumes:
+      - ./backend/airflow/dags:/opt/airflow/dags:ro
+      - validation-airflow-logs:/opt/airflow/logs
+
+  validation-airflow-webserver:
+    image: apache/airflow:2.10.5-python3.11
+    profiles: [airflow]
+    command: webserver
+    environment: *airflow-env
+    ports: ["18082:8080"]
+    depends_on:
+      validation-airflow-init: {condition: service_completed_successfully}
+    volumes:
+      - ./backend/airflow/dags:/opt/airflow/dags:ro
+      - validation-airflow-logs:/opt/airflow/logs
+
+networks:
+  default:
+    external: true
+    name: trafficlens_default
+volumes:
+  validation-objects:
+    external: true
+    name: trafficlens-validation-objects
+  model-cache:
+    external: true
+    name: trafficlens_model-cache
+  ivy-cache:
+    external: true
+    name: trafficlens_ivy-cache
+  validation-cache:
+  validation-checkpoints:
+  validation-airflow-logs:

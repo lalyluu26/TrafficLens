@@ -12,8 +12,8 @@ from pydantic import Field
 
 from .base import ApiModel, optional
 
-CameraStatus = Literal["ready", "playing", "paused", "finished"]
-RunStatus = Literal["waiting", "playing", "paused", "processing", "played"]
+CameraStatus = Literal["ready", "playing", "pausing", "paused", "finished"]
+RunStatus = Literal["waiting", "playing", "pausing", "paused", "processing", "played"]
 ProcessingMode = Literal["offline", "streaming"]
 SearchMode = Literal["text", "image"]
 SortMode = Literal["relevance", "newest", "oldest"]
@@ -48,6 +48,9 @@ class PlaybackRun(ApiModel):
     kafka: int | None = optional()
     spark: int | None = optional()
     ai: int | None = optional()
+    progress: dict = Field(default_factory=dict)
+    database: dict | None = optional()
+    frame_statistics: dict | None = optional()
 
 
 class Camera(ApiModel):
@@ -211,12 +214,15 @@ class MonitorLog(ApiModel):
 
 
 class MonitorState(ApiModel):
+    kafka_lag: list[dict] = Field(default_factory=list)
+    workers: list[dict] = Field(default_factory=list)
     nodes: list[MonitorNode] = Field(default_factory=list)
     logs: list[MonitorLog] = Field(default_factory=list)
     rate_labels: list[str] = Field(default_factory=list)
     ingest_rate: list[float] = Field(default_factory=list)
     process_rate: list[float] = Field(default_factory=list)
-    index_latency_seconds: float | None = None
+    batch_frame_ack_latency_seconds: float | None = None
+    batch_frame_ack_latency_samples: int = 0
     search_latency_ms: int | None = None
     tracks_indexed: int = 0
 

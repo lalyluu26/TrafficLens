@@ -147,10 +147,10 @@ export class MockTrafficLensService implements TrafficLensService {
           if (!s.sources.find((v) => v.id === id)?.available)
             throw new Error("Nguồn video chưa sẵn sàng.");
           if (
-            cam.playlist.some((p) => p.sourceId === id && p.mode !== "offline")
+            s.cameras.some((c) => c.playlist.some((p) => p.sourceId === id))
           )
             throw new Error(
-              "Video đã có lượt Streaming. Với lượt hoàn tất, dùng Reset và phát lại.",
+              "Video đã được gán cho camera và chế độ. Gỡ video trước khi dùng lại.",
             );
           cam.playlist.push(add(id));
         }
@@ -174,18 +174,21 @@ export class MockTrafficLensService implements TrafficLensService {
         break;
       }
       case "queue.remove": {
-        if (!cam || run?.status !== "waiting")
+        if (!cam || !run)
           throw new Error("Chỉ bỏ video chờ phát.");
+        const prefix = `r_${run.id}_`;
+        s.saved = s.saved.filter((r) => !r.id.startsWith(prefix));
+        s.search.snapshotIds = s.search.snapshotIds.filter((id) => !id.startsWith(prefix));
+        if (s.search.referenceId?.startsWith(prefix)) s.search.referenceId = null;
         cam.playlist = cam.playlist.filter((p) => p.id !== run.id);
+        if (["playing", "paused"].includes(run.status)) cam.state = "ready";
         break;
       }
       case "offline.process": {
         if (!cam || !s.sources.find((v) => v.id === cmd.sourceId)?.available)
           throw new Error("Nguồn video hoặc camera không hợp lệ.");
         if (
-          cam.playlist.some(
-            (p) => p.sourceId === cmd.sourceId && p.mode === "offline",
-          )
+          s.cameras.some((c) => c.playlist.some((p) => p.sourceId === cmd.sourceId))
         )
           throw new Error(
             "Video đã có dữ liệu Offline. Muốn AI chạy lại, dùng Xử lý lại trong Dữ liệu lịch sử của camera.",
@@ -194,7 +197,7 @@ export class MockTrafficLensService implements TrafficLensService {
           ...add(cmd.sourceId),
           id: uid("offline"),
           mode: "offline",
-          status: "processing",
+          status: s.cameras.some((c) => !!activeRun(c)) ? "waiting" : "processing",
           startAt: new Date().toISOString(),
         });
         break;
@@ -217,7 +220,7 @@ export class MockTrafficLensService implements TrafficLensService {
           ...add(run.sourceId),
           id: uid("offline"),
           mode: "offline",
-          status: "processing",
+          status: s.cameras.some((c) => !!activeRun(c)) ? "waiting" : "processing",
           startAt: new Date().toISOString(),
         };
         break;

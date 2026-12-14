@@ -34,3 +34,8 @@ videos:
   # - {file: Dai-lo-B_buoi-sang_01.mp4, recorded_at: "2026-11-29T08:00:40+07:00"}
   # - {file: Duong-C_buoi-sang_01.mp4, recorded_at: "2026-11-29T08:01:30+07:00"}
   []
+
+offline:
+  - {file: camera1_offline_1.mp4, camera_id: CAM-01}
+  - {file: camera2_offline_1.mp4, camera_id: CAM-02}
+  - {file: camera3_offline_1.mp4, camera_id: CAM-03}

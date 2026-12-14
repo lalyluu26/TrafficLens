@@ -35,13 +35,19 @@ def add_source(container: Container, name: str, duration: int) -> str:
 
 
 def progress(container: Container, run_id: str, camera_id: str, stage: str, value: int) -> None:
-    container.controller.apply_progress(ProgressMessage(run_id=run_id, camera_id=camera_id, stage=stage, value=value))  # type: ignore[arg-type]
+    with container.ctx.db.session() as s:
+        from trafficlens.db.models import RunRow
+        run = s.get(RunRow, run_id)
+        source = s.get(SourceRow, run.source_id) if run else None
+    container.controller.apply_progress(ProgressMessage(run_id=run_id, camera_id=camera_id, stage=stage, value=value,
+                                                       total_frames=value * next(c.fps for c in container.state.build().cameras if c.id == camera_id),
+                                                       finished=bool(source and value >= source.duration)))  # type: ignore[arg-type]
 
 
 def advance(container: Container, run_id: str, camera_id: str, played: int, indexed: int) -> None:
     """Simulate the pipeline: playback reached ``played`` seconds, indexing reached ``indexed``."""
     progress(container, run_id, camera_id, "camera", played)
-    for stage in ("kafka", "spark", "ai", "indexed"):
+    for stage in ("kafka", "spark", "ai", "indexed", "committed"):
         progress(container, run_id, camera_id, stage, indexed)
 
 
@@ -65,7 +71,16 @@ class PipelineHarness:
             frames: list[dict[str, Any]] = []
             self.bus.drain([s.topic_frames], "spark", lambda _t, p, sink=frames: sink.append(p))
             for i in range(0, len(frames), 8):
-                self.processor.process(frames[i : i + 8])
+                chunk = frames[i : i + 8]
+                self.processor.process(chunk)
+                # The harness replaces Spark with an in-process batch; emulate
+                # its successful checkpoint acknowledgement after processing.
+                for frame in chunk:
+                    self.bus.publish(s.topic_progress, frame['camera_id'], ProgressMessage(
+                        run_id=frame['run_id'], camera_id=frame['camera_id'], stage='committed',
+                        value=frame['duration'] if frame['final'] else frame['offset_ms']//1000,
+                        total_frames=frame['frame_no'] if frame['final'] else frame['frame_no']+1,
+                        finished=frame['final']).model_dump())
             handled = self.bus.drain([s.topic_progress, s.topic_events], "trafficlens-api", self.container.handle_message)
             busy = any(p.is_alive() for p in self.simulator.players.values())
             if not frames and not handled and not busy:

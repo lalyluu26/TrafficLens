@@ -77,13 +77,13 @@ def ordered(runs: Iterable[RunLike]) -> list[RunLike]:
 
 def active_run(camera: CameraLike) -> RunLike | None:
     for run in ordered(camera.runs):
-        if run.mode != "offline" and run.status in ("playing", "paused"):
+        if run.mode != "offline" and run.status in ("playing", "pausing", "paused"):
             return run
     return None
 
 
 def queue(camera: CameraLike) -> list[RunLike]:
-    return [r for r in ordered(camera.runs) if r.status == "waiting"]
+    return [r for r in ordered(camera.runs) if r.status == "waiting" and r.mode != "offline"]
 
 
 def is_complete(run: RunLike, duration: int | None) -> bool:

@@ -64,11 +64,47 @@ def build_engine() -> InferenceEngine:
 async def lifespan(app: FastAPI):
     configure_logging()
     app.state.engine = build_engine()
+    from ..db.session import Database
+    from ..infra.storage import build_store
+    from ..infra.vectors import VectorIndex
+    from ..infra.bus import build_bus
+    from ..pipeline.worker import RunWorker
+    s = get_settings()
+    db = Database(s.database_url)
+    db.create_schema()
+    bus = build_bus(s.bus_backend, s.kafka_bootstrap, "trafficlens-ai-worker")
+    app.state.worker = RunWorker(s, db, app.state.engine, build_store(s),
+        VectorIndex.connect(s.qdrant_url, s.qdrant_collection, s.vector_dim), bus)
+    import os
+    import threading
+    import time
+    stopping = threading.Event()
+    def watchdog():
+        while not stopping.wait(5):
+            since = app.state.worker.active_since
+            if since is not None and time.monotonic() - since > s.ai_timeout_seconds + 30:
+                logger.critical("Worker processing deadline exceeded; restart from durable checkpoint")
+                os._exit(1)  # Docker restarts the process; uncommitted work is replayed safely.
+    threading.Thread(target=watchdog, name="worker-watchdog", daemon=True).start()
     logger.info("AI service ready")
     yield
+    stopping.set()
+    bus.close()
 
 
 app = FastAPI(title="TrafficLens AI Service", version="1.0.0", lifespan=lifespan)
+
+
+class PipelineRequest(BaseModel):
+    frames: list[dict] = Field(min_length=1, max_length=256)
+
+
+@app.post("/v1/pipeline")
+def pipeline(body: PipelineRequest, request: Request) -> dict:
+    try:
+        return request.app.state.worker.process(body.frames)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 def _engine(request: Request) -> InferenceEngine:
@@ -107,4 +143,7 @@ def release(body: ReleaseRequest, request: Request) -> dict:
 def health(request: Request) -> dict:
     if getattr(request.app.state, "engine", None) is None:
         raise HTTPException(status_code=503, detail="loading")
-    return {"status": "ok"}
+    import socket
+    worker = request.app.state.worker
+    return {"status": "ok", "worker_id": socket.gethostname(), "active_run": worker.active_run,
+            "last_error": worker.last_error, "last_success": worker.last_success}

@@ -7,8 +7,8 @@ Submitted by docker-compose::
 
 Spark provides the Kafka source with checkpointed offsets (replay after failure, Kappa architecture),
 micro-batching with a bounded batch size (back-pressure towards the AI service) and JSON parsing on the
-executors. Each micro-batch is handed to ``BatchProcessor`` on the driver, which keeps the per-run
-trajectory state between batches.
+executors. Ordered run chunks are routed from executors to durable AI workers.
+The driver only commits partition offset metadata after all workers acknowledge success.
 """
 
 from __future__ import annotations
@@ -23,12 +23,8 @@ from pyspark.sql import types as T
 from trafficlens.core.config import get_settings
 from trafficlens.core.logging import configure_logging
 from trafficlens.db.session import Database
-from trafficlens.infra.ai_client import HttpAiClient
 from trafficlens.infra.bus import build_bus
-from trafficlens.infra.storage import build_store
-from trafficlens.infra.vectors import VectorIndex
 from trafficlens.pipeline.messages import EventMessage
-from trafficlens.pipeline.processor import BatchProcessor
 
 logger = logging.getLogger("trafficlens.spark")
 
@@ -54,22 +50,42 @@ FRAME_SCHEMA = T.StructType(
 def parse_frames(raw: DataFrame) -> DataFrame:
     """Kafka records → typed frame columns (runs on the executors, JVM only: no Python UDF)."""
     return (
-        raw.select(F.from_json(F.col("value").cast("string"), FRAME_SCHEMA).alias("f"))
-        .select("f.*")
-        .where(F.col("run_id").isNotNull())
+        raw.select("partition", "offset", F.from_json(F.col("value").cast("string"), FRAME_SCHEMA, {"mode": "FAILFAST"}).alias("f"))
+        .select("partition", "offset", "f.*")
     )
 
 
-def batch_rows(batch: DataFrame) -> list[dict]:
-    """Collect one micro-batch on the driver, ordered by run then frame (end-of-run marker last)."""
-    rows = [row.asDict() for row in batch.orderBy("run_id", "final", "frame_no").collect()]
-    for row in rows:
-        row["final"] = bool(row.get("final"))
-        row["jpeg_b64"] = row.get("jpeg_b64") or ""
-        row["width"] = row.get("width") or 0
-        row["height"] = row.get("height") or 0
-        row["duration"] = row.get("duration") or 0
-    return rows
+def send_partition(rows):
+    """Executor-side bounded requests; shuffle affinity is by run, model affinity by stable hash."""
+    import hashlib
+    import httpx
+    from itertools import groupby
+    settings = get_settings()
+    urls = settings.ai_worker_urls or [settings.ai_service_url]
+    with httpx.Client(timeout=settings.ai_timeout_seconds) as client:
+        for run_id, group in groupby(rows, key=lambda row: row.run_id):
+            if not run_id:
+                raise ValueError("Malformed Kafka frame: missing run_id")
+            url = urls[int.from_bytes(hashlib.sha256(run_id.encode()).digest()[:8], "big") % len(urls)]
+            chunk = []
+            for row in group:
+                data = row.asDict()
+                data.pop("partition", None)
+                data.pop("offset", None)
+                chunk.append(data)
+                if len(chunk) >= settings.ai_batch_size:
+                    client.post(url.rstrip("/") + "/v1/pipeline", json={"frames": chunk}).raise_for_status()
+                    chunk = []
+            if chunk:
+                client.post(url.rstrip("/") + "/v1/pipeline", json={"frames": chunk}).raise_for_status()
+
+
+def run_partition_hash(key):
+    """Use the same stable hash as worker routing; never coalesce independent worker buckets."""
+    import hashlib
+    if not key[0]:
+        raise ValueError("Malformed Kafka frame: missing run_id")
+    return int.from_bytes(hashlib.sha256(key[0].encode()).digest()[:8], "big")
 
 
 def main() -> None:
@@ -77,16 +93,10 @@ def main() -> None:
     settings = get_settings()
     db = Database(settings.database_url)
     db.create_schema()
+    from trafficlens.pipeline.checkpoint_offsets import restore_committed_offsets
+    from trafficlens.pipeline.spark_progress import receive, stage_commit, acknowledge_commits
+    restore_committed_offsets(settings, db)
     bus = build_bus(settings.bus_backend, settings.kafka_bootstrap, "trafficlens-spark")
-    processor = BatchProcessor.from_settings(
-        settings,
-        db,
-        HttpAiClient(settings.ai_service_url, settings.ai_timeout_seconds),
-        build_store(settings),
-        VectorIndex.connect(settings.qdrant_url, settings.qdrant_collection, settings.vector_dim),
-        bus,
-    )
-
     stop = threading.Event()
 
     def heartbeat() -> None:
@@ -94,10 +104,10 @@ def main() -> None:
             bus.publish(settings.topic_events, "Spark",
                         EventMessage(component="Spark", message="heartbeat:spark.heartbeat").model_dump())
 
-    threading.Thread(target=heartbeat, name="spark-heartbeat", daemon=True).start()
 
     spark = (
         SparkSession.builder.appName("TrafficLens-FramePipeline")
+        .config("spark.sql.adaptive.enabled", "false")
         .config("spark.sql.shuffle.partitions", "4")
         .getOrCreate()
     )
@@ -108,7 +118,7 @@ def main() -> None:
         .option("kafka.bootstrap.servers", settings.kafka_bootstrap)
         .option("subscribe", settings.topic_frames)
         .option("startingOffsets", "earliest")  # first start: replay what the cameras already sent
-        .option("failOnDataLoss", "false")
+        .option("failOnDataLoss", "true")
         .option("maxOffsetsPerTrigger", settings.spark_max_offsets_per_trigger)
         .option("kafka.fetch.max.bytes", str(64 * 1024 * 1024))
         .option("kafka.max.partition.fetch.bytes", str(16 * 1024 * 1024))
@@ -116,10 +126,21 @@ def main() -> None:
     )
 
     def handle(batch: DataFrame, batch_id: int) -> None:
-        rows = batch_rows(batch)
-        if rows:
-            logger.info("Micro-batch %s: %s frames", batch_id, len(rows))
-            processor.process(rows)
+        batch.persist()
+        try:
+            received = receive(db, bus, settings, (
+                row.asDict() for row in batch.select('partition', 'offset', 'run_id', 'frame_no',
+                                                    'final', 'duration', 'offset_ms').toLocalIterator()))
+            ordered = (
+                batch.rdd.map(lambda row: ((row.run_id, row.frame_no, bool(row.final)), row))
+                .repartitionAndSortWithinPartitions(numPartitions=settings.spark_run_partitions,
+                                                    partitionFunc=run_partition_hash)
+                .values()
+            )
+            ordered.foreachPartition(send_partition)
+            stage_commit(db, batch_id, received)
+        finally:
+            batch.unpersist()
 
     query = (
         frames.writeStream.foreachBatch(handle)
@@ -127,6 +148,15 @@ def main() -> None:
         .trigger(processingTime=f"{settings.spark_trigger_seconds} seconds")
         .start()
     )
+    threading.Thread(target=heartbeat, name="spark-heartbeat", daemon=True).start()
+    def commits():
+        while not stop.is_set():
+            try:
+                acknowledge_commits(settings, db, bus)
+            except Exception:
+                logger.exception("Spark commit acknowledgement will be retried")
+            stop.wait(1)
+    threading.Thread(target=commits, name="spark-commit-relay", daemon=True).start()
     try:
         query.awaitTermination()
     finally:

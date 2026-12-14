@@ -1,0 +1,29 @@
+# syntax=docker/dockerfile:1.7
+# Spark streaming driver of the Milvus overlay (docker-compose.milvus.yml, service spark-stream; build context: backend/).
+# Same steps as backend/Dockerfile.spark (keep them in step: same Spark 3.5.3 as spark-master / spark-worker),
+# plus pymilvus, the overlay package milvus_overlay and the entry point /opt/overlay/spark_milvus_job.py.
+# Only the driver needs pymilvus: executors parse the Kafka JSON in the JVM, the vector index is used on the driver.
+FROM eclipse-temurin:17-jre AS java
+
+FROM python:3.11-slim-bookworm
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DEFAULT_TIMEOUT=180 PIP_RETRIES=10 \
+    JAVA_HOME=/opt/java/openjdk SPARK_HOME=/opt/spark PYSPARK_PYTHON=python3 PYTHONPATH=/app:/opt/overlay \
+    SPARK_WORKER_DIR=/tmp/spark-work SPARK_NO_DAEMONIZE=true
+ENV PATH="${JAVA_HOME}/bin:${PATH}"
+COPY --from=java /opt/java/openjdk /opt/java/openjdk
+RUN --mount=type=cache,target=/root/.cache/pip pip install "pyspark==3.5.3" \
+    && ln -s "$(python -c 'import os, pyspark; print(os.path.dirname(pyspark.__file__))')" /opt/spark \
+    && /opt/spark/bin/spark-submit --version
+WORKDIR /app
+COPY requirements/base.txt requirements/
+COPY scripts/milvus/requirements-milvus.txt requirements/
+RUN --mount=type=cache,target=/root/.cache/pip pip install -r requirements/base.txt -r requirements/requirements-milvus.txt
+COPY trafficlens trafficlens
+COPY config config
+COPY spark spark
+COPY scripts/milvus/milvus_overlay /opt/overlay/milvus_overlay
+COPY scripts/milvus/spark_milvus_job.py /opt/overlay/spark_milvus_job.py
+RUN useradd --uid 185 --create-home spark \
+    && mkdir -p /tmp/spark-work /tmp/ivy /checkpoints \
+    && chown -R spark:spark /tmp/spark-work /tmp/ivy /checkpoints
+USER spark

@@ -1,0 +1,81 @@
+# Milvus overlay of the TrafficLens stack: the vector index of traffic events (track appearance embeddings used by
+# text search, image search, cross-camera linking and trace) lives in Milvus instead of Qdrant.
+# A Compose override: docker-compose.yml, the Dockerfiles and the backend code are not modified.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.milvus.yml up -d --build
+#
+# Differences with the base stack:
+#   • project "trafficlens-milvus": its own containers, volumes and images, so PostgreSQL rows indexed in Qdrant are
+#     never mixed with a Milvus index. Same host ports as the base stack (5432, 9092, 8000, 8100...): stop one stack
+#     before starting the other;
+#   • milvus: Milvus 2.5 standalone in one container (embedded etcd, local storage), gRPC/REST on :19530,
+#     health/metrics on :9091; data in the volume milvus-data. qdrant does not start (profile "qdrant");
+#   • api: backend/scripts/milvus/Dockerfile.api (backend/Dockerfile + pymilvus + milvus_overlay), started as
+#     milvus_overlay.app:app = the original FastAPI app with a Milvus index; /api/health checks Milvus;
+#   • spark-stream: backend/scripts/milvus/Dockerfile.spark, runs scripts/milvus/spark_milvus_job.py = the original
+#     spark/stream_job.py with a Milvus index;
+#   • ai, simulator, spark-master, spark-worker, postgres, kafka: unchanged.
+# Collection: TL_MILVUS_COLLECTION (default traffic_events), created on first start; TL_MILVUS_TOKEN if Milvus
+# authorization is turned on (or a Zilliz Cloud endpoint: TL_MILVUS_URI, then the milvus service is not needed).
+name: trafficlens-milvus
+
+x-milvus-env: &milvus-env
+  TL_MILVUS_URI: ${TL_MILVUS_URI:-http://milvus:19530}
+  TL_MILVUS_TOKEN: ${TL_MILVUS_TOKEN:-}
+  TL_MILVUS_COLLECTION: ${TL_MILVUS_COLLECTION:-traffic_events}
+
+services:
+  qdrant:
+    profiles: [qdrant]  # not used by this stack
+
+  milvus:
+    image: milvusdb/milvus:v2.5.18
+    command: ["milvus", "run", "standalone"]
+    security_opt: ["seccomp:unconfined"]
+    environment:
+      ETCD_USE_EMBED: "true"
+      ETCD_DATA_DIR: /var/lib/milvus/etcd
+      ETCD_CONFIG_PATH: /milvus/configs/embedEtcd.yaml
+      COMMON_STORAGETYPE: local
+    volumes:
+      - milvus-data:/var/lib/milvus
+      - ./backend/scripts/milvus/embedEtcd.yaml:/milvus/configs/embedEtcd.yaml:ro
+    ports: ["19530:19530", "9091:9091"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 15s
+      start_period: 90s
+      timeout: 20s
+      retries: 10
+
+  api:
+    build: {context: ./backend, dockerfile: scripts/milvus/Dockerfile.api}
+    environment:
+      <<: *milvus-env
+    depends_on: !override
+      postgres: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+      milvus: {condition: service_healthy}
+
+  spark-stream:
+    build: {context: ./backend, dockerfile: scripts/milvus/Dockerfile.spark}
+    command: !override
+      - /opt/spark/bin/spark-submit
+      - --master
+      - spark://spark-master:7077
+      - --conf
+      - spark.driver.host=spark-stream
+      - --conf
+      - spark.jars.ivy=/tmp/ivy
+      - --conf
+      - spark.executor.memory=1g
+      - --packages
+      - org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3
+      - /opt/overlay/spark_milvus_job.py
+    environment:
+      <<: *milvus-env
+    depends_on:
+      milvus: {condition: service_healthy}
+
+volumes:
+  milvus-data:

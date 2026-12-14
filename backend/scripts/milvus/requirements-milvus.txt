@@ -1,0 +1,3 @@
+# Milvus overlay (scripts/milvus): Python client of the Milvus 2.5 server started by docker-compose.milvus.yml.
+# Installed on top of requirements/api.txt (API image) or requirements/base.txt (Spark image).
+pymilvus>=2.5.4,<2.6

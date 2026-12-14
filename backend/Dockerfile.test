@@ -1,0 +1,7 @@
+FROM trafficlens-ai:latest
+RUN pip install --no-cache-dir pytest
+WORKDIR /workspace
+COPY trafficlens trafficlens
+COPY config config
+COPY tests tests
+CMD ["python", "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"]

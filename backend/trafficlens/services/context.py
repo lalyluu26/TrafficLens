@@ -39,7 +39,27 @@ class AppContext:
         return f"{self.settings.public_api_url.rstrip('/')}/media/thumbnails/{track_id}"
 
     def publish_control(self, messages: list[ControlMessage]) -> None:
-        for msg in messages:
-            self.bus.publish(self.settings.topic_control, msg.camera_id, msg.model_dump())
+        from sqlalchemy import select
+        from ..db.locking import pipeline_lock
+        from ..db.models import ControlOutboxRow, RunRow
         if messages:
-            self.bus.flush(5)
+            with self.db.session() as session:
+                pipeline_lock(session, shared=True)
+                self.stage_control(session, messages)
+        with self.db.session() as session:
+            pipeline_lock(session, shared=True)
+            for row in session.scalars(select(ControlOutboxRow).order_by(ControlOutboxRow.issued_at).with_for_update()):
+                msg = ControlMessage.model_validate(row.payload)
+                run = session.get(RunRow, msg.run_id)
+                if msg.action != "start" or (run and run.status in ("playing", "processing")):
+                    self.bus.publish(self.settings.topic_control, msg.camera_id, msg.model_dump())
+                    self.bus.flush(30)
+                session.delete(row)
+
+    @staticmethod
+    def stage_control(session, messages):
+        import hashlib
+        from ..db.models import ControlOutboxRow
+        for msg in messages:
+            key = hashlib.sha256(f"{msg.run_id}:{msg.action}:{msg.issued_at}".encode()).hexdigest()
+            session.merge(ControlOutboxRow(id=key, payload=msg.model_dump(), issued_at=msg.issued_at))

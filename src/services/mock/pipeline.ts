@@ -1,6 +1,8 @@
 import type { AppState, Camera, PlaybackRun } from "../../types";
 import { activeRun, queue } from "../selectors";
 export function begin(s: AppState, c: Camera, p: PlaybackRun) {
+  if (s.cameras.some((camera) => camera.playlist.some((run) => run.mode === "offline" && run.status === "processing")))
+    throw new Error("Offline đang xử lý; hãy chờ hoàn tất.");
   if (!s.sources.find((v) => v.id === p.sourceId)?.available)
     throw new Error("Chọn lại video nguồn để phát.");
   p.mode = "streaming";
@@ -14,8 +16,13 @@ export function begin(s: AppState, c: Camera, p: PlaybackRun) {
 /** One call = one simulated second. Ordered stages cannot index future frames. */
 export function advancePipeline(s: AppState): boolean {
   let changed = false;
+  const streaming = s.cameras.some((c) => !!activeRun(c));
   for (const c of s.cameras) {
     for (const p of c.playlist) {
+      if (!streaming && p.mode === "offline" && p.status === "waiting") {
+        p.status = "processing";
+        changed = true;
+      }
       const v = s.sources.find((v) => v.id === p.sourceId);
       if (v && p.mode === "offline" && p.status === "processing") {
         p.indexed = Math.min(

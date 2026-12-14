@@ -85,7 +85,7 @@ export const guideGroups: GuideGroup[] = [
       [
         "Xử lý Offline / Thêm vào hàng chờ Streaming",
         "Hộp thoại chọn camera",
-        "Offline xử lý toàn bộ trước khi tra cứu. Streaming chỉ thêm tham chiếu cuối hàng chờ, không tự bật camera.",
+        "Mỗi video chỉ gán cho một camera và một chế độ, kể cả khi đã hoàn tất. Offline chờ đến khi Streaming kết thúc; Streaming thêm vào hàng chờ, không tự bật camera.",
       ],
       [
         "Thêm vào danh sách chờ",
@@ -144,7 +144,7 @@ export const guideGroups: GuideGroup[] = [
       [
         "Thêm video",
         "Hộp thoại chọn từ kho nguồn",
-        "Chọn nhiều video; bỏ chọn nguồn đang chờ/đang phát trong cùng camera.",
+        "Chọn nhiều video chưa được gán. Nguồn đã thuộc bất kỳ camera hoặc chế độ nào đều không thể chọn lại.",
       ],
       [
         "Bắt đầu",
@@ -157,6 +157,7 @@ export const guideGroups: GuideGroup[] = [
         "Giữ vị trí phát. Những frame đã gửi vẫn có thể được xử lý nốt.",
       ],
       ["Tiếp tục", "Giữ trang camera", "Phát tiếp đúng vị trí đã tạm dừng."],
+      ["Gỡ video", "Giữ trang camera", "Dừng tác vụ và xóa kết quả phân tích, ảnh minh chứng cùng tham chiếu đã lưu. Giữ video nguồn; gán lại được sau khi dọn dữ liệu xong."],
       [
         "Kéo thả video",
         "Giữ danh sách phát",

@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from ..core.errors import DomainError
 from ..core.util import iso, utcnow
-from ..db.models import TrackRow
+from ..db.models import TrackRow, RunRow
 from ..pipeline.linking import CrossCameraLinker, LinkWeights, TrackSignature
 from ..repositories.catalog import CameraRepository
 from ..repositories.library import DocumentRepository
@@ -53,13 +53,13 @@ class TraceService:
     def start(self, session: Session, result_id: str, query: str | None = None) -> TraceState:
         repo = TrackRepository(session)
         seed = repo.get(result_id)
-        if seed is None:
+        if seed is None or session.get(RunRow, seed.run_id) is None:
             raise DomainError("Kết quả không còn trong chỉ mục; không thể truy vết.")
         names = CameraRepository(session).names()
         steps: list[tuple[TrackRow, float, str]] = []
         method = "none"
         if seed.global_id:
-            linked = repo.by_global(seed.global_id)
+            linked = [row for row in repo.by_global(seed.global_id) if session.get(RunRow, row.run_id) is not None]
             if len(linked) > 1:
                 method = "global_id"
                 steps = [(t, t.link_score or 1.0, "seed" if t.id == seed.id else "global_id") for t in linked]
@@ -113,7 +113,7 @@ class TraceService:
             if not found:
                 break
             row = repo.get(found[0].track_id)
-            if row is None:
+            if row is None or session.get(RunRow, row.run_id) is None:
                 break
             forward.append((row, found[1], self._method(seed, row)))
             visited.append(row.id)
@@ -125,7 +125,7 @@ class TraceService:
             if not found:
                 break
             row = repo.get(found[0].track_id)
-            if row is None:
+            if row is None or session.get(RunRow, row.run_id) is None:
                 break
             backward.append((row, found[1], self._method(seed, row)))
             visited.append(row.id)

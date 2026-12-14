@@ -1,11 +1,15 @@
 import type { Camera } from "../../types";
+import { service } from "../../services";
 import { useTrafficLens } from "../../hooks/useTrafficLens";
 import {
   historyRuns,
   isComplete,
   reprocessReason,
   resetReason,
+  stageFrames,
+  pipelineStatus,
 } from "../../services/selectors";
+import { DatabaseProgress } from "./Pipeline";
 import { date, time } from "../../utils/format";
 import { Button, Empty, Icon, Progress, Tag } from "../ui/primitives";
 import { CollapsiblePanel } from "../ui/CollapsiblePanel";
@@ -36,7 +40,7 @@ export function HistoryTable({ camera: c }: { camera: Camera }) {
                 "Nguồn xử lý",
                 "Thời gian ghi nhận",
                 "Trạng thái xử lý",
-                "Khung hình đã lập chỉ mục",
+                "Database",
                 "Thao tác",
               ].map((x) => (
                 <th key={x}>{x}</th>
@@ -52,7 +56,8 @@ export function HistoryTable({ camera: c }: { camera: Camera }) {
                     p.mode === "offline"
                       ? reprocessReason(s, p)
                       : resetReason(s, p),
-                  percent = v ? (p.indexed / v.duration) * 100 : 0;
+                  error = p.database?.error || Object.values(p.progress || {}).find((stage) => stage.error)?.error,
+                  percent = v?.duration ? Math.min(done ? 100 : 99, (p.indexed / v.duration) * 100) : 0;
                 return (
                   <tr key={p.id}>
                     <td>
@@ -70,22 +75,30 @@ export function HistoryTable({ camera: c }: { camera: Camera }) {
                     </td>
                     <td>
                       <Tag tone={done ? "green" : "amber"}>
-                        {done ? "Hoàn tất" : "Đang xử lý Offline"}
+                        {done ? "Hoàn tất" : error ? "Xử lý gặp lỗi" : p.status === "waiting" ? "Chờ điều phối Offline" : "Đang xử lý Offline"}
                       </Tag>
                       {!done && (
                         <>
                           <Progress value={percent} />
                           <span className="small">
-                            {Math.floor(percent)}% · Mô phỏng
+                            {Math.floor(percent)}%{p.progress ? "" : " · Mô phỏng"}
                           </span>
                         </>
                       )}
+                      {error && <div className="small danger-text">{error}</div>}
+                      {p.progress?.committed && <div className="small muted">{pipelineStatus(p)}</div>}
                     </td>
                     <td>
-                      {Math.floor(p.indexed * c.fps).toLocaleString("vi-VN")}
+                      {p.progress ? <DatabaseProgress run={p} /> : stageFrames(p, "indexed", c.fps)?.toLocaleString("vi-VN")}
                     </td>
                     <td>
                       <div className="queue-controls">
+                        <Button variant="ghost danger-text" onClick={() => d.confirm(
+                          "Gỡ video khỏi camera",
+                          <p>Dừng tác vụ và xóa toàn bộ kết quả phân tích của video này. Video nguồn được giữ lại.</p>,
+                          () => service.command({ type: "queue.remove", cameraId: c.id, runId: p.id }),
+                          "Gỡ video",
+                        )}>Gỡ video</Button>
                         <Button
                           variant="ghost"
                           disabled={!v?.available}

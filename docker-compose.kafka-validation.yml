@@ -1,0 +1,8 @@
+# Use with -f docker-compose.yml; a separate broker/volume for the persistence acceptance test.
+name: trafficlens-kafka-validation
+services:
+  kafka:
+    ports: !override ["19093:9092"]
+    environment:
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:19092,PLAINTEXT_HOST://localhost:19093
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx256m

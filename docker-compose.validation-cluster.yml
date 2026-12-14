@@ -1,0 +1,31 @@
+# Optional standalone-cluster acceptance: the Python executor runs in a separate worker container.
+services:
+  validation-spark-master:
+    image: trafficlens-spark-stream:latest
+    profiles: [cluster]
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master", "--host", "validation-spark-master"]
+    environment:
+      SPARK_DAEMON_MEMORY: 128m
+
+  validation-spark-worker:
+    image: trafficlens-spark-stream:latest
+    profiles: [cluster]
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://validation-spark-master:7077"]
+    environment:
+      SPARK_DAEMON_MEMORY: 128m
+      SPARK_WORKER_CORES: "2"
+      SPARK_WORKER_MEMORY: 768m
+      TL_AI_SERVICE_URL: http://trafficlens-validation-ai:8100
+      TL_AI_WORKER_URLS: '["http://trafficlens-validation-ai:8100"]'
+      TL_AI_BATCH_SIZE: "2"
+    volumes:
+      - ./backend/trafficlens:/app/trafficlens:ro
+      - ./backend/spark:/app/spark:ro
+    depends_on: [validation-spark-master]
+
+  validation-spark:
+    command: ["/opt/spark/bin/spark-submit", "--master", "spark://validation-spark-master:7077", "--driver-memory", "512m",
+      "--executor-memory", "512m", "--total-executor-cores", "2", "--conf", "spark.driver.host=trafficlens-validation-spark",
+      "--conf", "spark.jars.ivy=/tmp/ivy", "--packages", "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3", "/app/spark/stream_job.py"]
+    depends_on:
+      validation-spark-worker: {condition: service_started}

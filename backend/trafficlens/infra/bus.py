@@ -30,6 +30,7 @@ class EventBus(Protocol):
         handler: Handler,
         stop: threading.Event,
         from_beginning: bool = False,
+        on_recovered: Callable[[], None] | None = None,
     ) -> None: ...
 
     def close(self) -> None: ...
@@ -43,6 +44,7 @@ class KafkaBus:
 
         self._bootstrap = bootstrap
         self._client_id = client_id
+        self._delivery_errors: list[str] = []
         self._producer = Producer(
             {
                 "bootstrap.servers": bootstrap,
@@ -66,6 +68,7 @@ class KafkaBus:
     ) -> None:
         def _report(err, _msg) -> None:
             if err is not None:
+                self._delivery_errors.append(str(err))
                 logger.error("Kafka delivery to %s failed: %s", topic, err)
             if on_delivery:
                 on_delivery(err is None)
@@ -80,7 +83,11 @@ class KafkaBus:
                 self._producer.poll(0.5)
 
     def flush(self, timeout: float = 10.0) -> None:
-        self._producer.flush(timeout)
+        if self._producer.flush(timeout):
+            raise RuntimeError("Kafka delivery timeout; output must be retried")
+        if self._delivery_errors:
+            errors, self._delivery_errors = self._delivery_errors, []
+            raise RuntimeError(f"Kafka rejected messages: {errors}")
 
     def consume(
         self,
@@ -89,35 +96,74 @@ class KafkaBus:
         handler: Handler,
         stop: threading.Event,
         from_beginning: bool = False,
+        on_recovered: Callable[[], None] | None = None,
     ) -> None:
         from confluent_kafka import Consumer, KafkaError
 
-        consumer = Consumer(
-            {
+        config = {
                 "bootstrap.servers": self._bootstrap,
                 "group.id": group_id,
                 "client.id": f"{self._client_id}-{group_id}",
                 "auto.offset.reset": "earliest" if from_beginning else "latest",
-                "enable.auto.commit": True,
+                "enable.auto.commit": False,
+                "enable.auto.offset.store": False,
                 "fetch.message.max.bytes": 8 * 1024 * 1024,
             }
-        )
-        consumer.subscribe(topics)
-        try:
-            while not stop.is_set():
-                msg = consumer.poll(0.5)
-                if msg is None:
-                    continue
-                if msg.error():
-                    if msg.error().code() != KafkaError._PARTITION_EOF:
-                        logger.warning("Kafka consumer error on %s: %s", topics, msg.error())
-                    continue
-                try:
-                    handler(msg.topic(), json.loads(msg.value()))
-                except Exception:  # one bad message must not kill the consumer loop
-                    logger.exception("Handler failed for message on %s", msg.topic())
-        finally:
-            consumer.close()
+        # Concrete assignment positions also protect a brand-new group's first
+        # uncommitted events. Recreating with reset=latest alone would lose them.
+        resume: dict[tuple[str, int], int] = {}
+        handled: dict[tuple[str, int], int] = {}
+        while not stop.is_set():
+            consumer = None
+            assigned = False
+
+            def assign(client, partitions):
+                nonlocal assigned
+                committed = client.committed(partitions, timeout=10)
+                for partition, saved in zip(partitions, committed):
+                    key = (partition.topic, partition.partition)
+                    low, high = client.get_watermark_offsets(partition, timeout=10)
+                    offset = saved.offset if saved.offset >= 0 else resume.get(
+                        key, low if from_beginning else high)
+                    if not low <= offset <= high:
+                        raise RuntimeError(f"Kafka recovery position outside retention: {key}={offset}, [{low}, {high}]")
+                    partition.offset = resume[key] = offset
+                client.assign(partitions)
+                assigned = True
+
+            try:
+                consumer = Consumer(config)
+                consumer.subscribe(topics, on_assign=assign)
+                while not stop.is_set():
+                    msg = consumer.poll(0.5)  # drive assignment and coordinator recovery
+                    if assigned:
+                        assigned = False
+                        if on_recovered:
+                            on_recovered()
+                    if msg is None:
+                        continue
+                    if msg.error():
+                        if msg.error().code() == KafkaError._PARTITION_EOF:
+                            continue
+                        raise RuntimeError(f"Kafka consumer error: {msg.error()}")
+                    key = (msg.topic(), msg.partition())
+                    if msg.offset() > handled.get(key, -1):
+                        handler(msg.topic(), json.loads(msg.value()))
+                        # A failed/ambiguous commit must not invoke a successful
+                        # handler again in this process. Across restarts handlers
+                        # remain idempotent (durable watermarks and control tokens).
+                        handled[key] = msg.offset()
+                    consumer.commit(message=msg, asynchronous=False)
+                    resume[key] = msg.offset() + 1
+            except Exception:
+                logger.exception("Kafka consumer %s interrupted; rejoin from confirmed offsets", group_id)
+            finally:
+                if consumer is not None:
+                    try:
+                        consumer.close()
+                    except Exception:
+                        logger.exception("Kafka consumer close failed during recovery")
+            stop.wait(2)
 
     def close(self) -> None:
         self.flush(5)
@@ -181,8 +227,11 @@ class InMemoryBus:
         handler: Handler,
         stop: threading.Event,
         from_beginning: bool = False,
+        on_recovered: Callable[[], None] | None = None,
     ) -> None:
         self.register(topics, group_id)
+        if on_recovered:
+            on_recovered()
         while not stop.is_set():
             if not self.drain(topics, group_id, handler):
                 stop.wait(0.05)

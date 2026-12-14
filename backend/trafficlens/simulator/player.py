@@ -51,6 +51,7 @@ class VirtualCameraPlayer(threading.Thread):
         bus: EventBus,
         cache: VideoCache,
         on_exit: Callable[["VirtualCameraPlayer"], None],
+        checkpoint=None,
     ) -> None:
         super().__init__(name=f"camera-{control.camera_id}-{control.run_id}", daemon=True)
         self.control = control
@@ -58,25 +59,49 @@ class VirtualCameraPlayer(threading.Thread):
         self.bus = bus
         self.cache = cache
         self.on_exit = on_exit
+        self.checkpoint = checkpoint
         self.stop_event = threading.Event()
+        self._delivery_lock = threading.RLock()
+        self._next_ack = int(round(control.from_second * max(control.fps, 1)))
+        self._acks: dict[int, FrameMessage] = {}
+        self.error: str | None = None
 
     def stop(self) -> None:
         self.stop_event.set()
 
     # ------------------------------------------------------------------ publishing
-    def _progress(self, stage: str, value: int, frames: int = 0, error: str | None = None) -> None:
+    def _progress(self, stage: str, value: int, frames: int = 0, error: str | None = None,
+                  *, total_frames: int | None = None, finished: bool = False) -> None:
         c = self.control
         msg = ProgressMessage(run_id=c.run_id, camera_id=c.camera_id, stage=stage, value=value, frames=frames, error=error)  # type: ignore[arg-type]
+        msg.total_frames, msg.finished = total_frames, finished
         self.bus.publish(self.settings.topic_progress, c.camera_id, msg.model_dump())
 
     def _frame(self, msg: FrameMessage) -> None:
-        second = msg.duration if msg.final else msg.offset_ms // 1000
-
+        delivery_id = self.checkpoint.prepare(msg) if self.checkpoint else None
         def delivered(ok: bool) -> None:
-            if ok:
-                self._progress("kafka", second, 0 if msg.final else 1)
+            with self._delivery_lock:
+                if not ok:
+                    self.error = f"Kafka delivery failed: frame {msg.frame_no}"
+                    self._progress("kafka", 0, error=f"Kafka delivery failed: frame {msg.frame_no}")
+                    return
+                if self.checkpoint:
+                    self.checkpoint.acknowledge(delivery_id)
+                if msg.frame_no < self._next_ack:
+                    return
+                self._acks[msg.frame_no] = msg.model_copy(update={"jpeg_b64": ""})
+                last = None
+                count = 0
+                while self._next_ack in self._acks:
+                    last = self._acks.pop(self._next_ack)
+                    count += int(not last.final)
+                    self._next_ack += 1
+                if last is not None:
+                    self._progress("kafka", last.duration if last.final else last.offset_ms // 1000,
+                                   count, total_frames=last.frame_no if last.final else last.frame_no + 1,
+                                   finished=last.final)
 
-        self.bus.publish(self.settings.topic_frames, msg.camera_id, msg.model_dump(), on_delivery=delivered)
+        self.bus.publish(self.settings.topic_frames, msg.run_id, msg.model_dump(), on_delivery=delivered)
 
     # ------------------------------------------------------------------ main loop
     def run(self) -> None:
@@ -84,14 +109,21 @@ class VirtualCameraPlayer(threading.Thread):
         try:
             self._play(self.cache.path(c.object_key))
         except Exception as exc:
+            self.error = str(exc)
             logger.exception("Virtual camera %s failed on run %s", c.camera_id, c.run_id)
-            self._progress("camera", c.from_second, error=f"{c.camera_id}: không phát được video ({exc}).")
+            self._progress("camera", int(c.from_second), error=f"{c.camera_id}: không phát được video ({exc}).")
             self.bus.publish(
                 self.settings.topic_events,
                 "Camera Simulator",
                 EventMessage(component="Camera Simulator", level="error", message=f"{c.camera_id}: {exc}").model_dump(),
             )
         finally:
+            try:
+                # A Pause acknowledgement must follow all outstanding broker callbacks.
+                self.bus.flush(30)
+            except Exception as exc:
+                self.error = str(exc)
+                self._progress("kafka", 0, error=str(exc))
             self.on_exit(self)
 
     def _play(self, path: Path) -> None:
@@ -107,9 +139,10 @@ class VirtualCameraPlayer(threading.Thread):
             speed = 1.0 if c.mode == "streaming" else self.settings.offline_speed
             wall_start = time.monotonic()
             frame_no = int(round(c.from_second / step))
-            last_second = c.from_second
             while not self.stop_event.is_set():
                 if not capture.grab():
+                    if capture.get(cv2.CAP_PROP_POS_FRAMES) + 1 < capture.get(cv2.CAP_PROP_FRAME_COUNT):
+                        raise RuntimeError("Video decoder ended before the expected last frame")
                     break
                 position = capture.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
                 if position >= c.duration:
@@ -122,14 +155,13 @@ class VirtualCameraPlayer(threading.Thread):
                         break
                 ok, image = capture.retrieve()
                 if not ok:
-                    continue
+                    raise RuntimeError("Video decoder failed to retrieve a sampled frame")
                 second = int(position)
-                if second > last_second:
-                    self._progress("camera", second)
-                    last_second = second
-                self._frame(self._encode(image, frame_no, position, base))
+                encoded = self._encode(image, frame_no, position, base)
+                self._progress("camera", second, 1, total_frames=frame_no + 1)
+                self._frame(encoded)
                 frame_no += 1
-                next_sample = position + step
+                next_sample += step
             if not self.stop_event.is_set():
                 self._finish(frame_no, base)
         finally:
@@ -163,7 +195,7 @@ class VirtualCameraPlayer(threading.Thread):
 
     def _finish(self, frame_no: int, base) -> None:
         c = self.control
-        self._progress("camera", c.duration)
+        self._progress("camera", c.duration, total_frames=frame_no, finished=True)
         end_time = (base + timedelta(seconds=c.duration)) if base else None
         self._frame(
             FrameMessage(

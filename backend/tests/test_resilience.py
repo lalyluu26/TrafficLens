@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from fakes import write_video
 from helpers import PipelineHarness, camera, cmd, state
 
@@ -67,15 +69,14 @@ def test_transient_ai_failure_is_retried_without_losing_vehicles(client, contain
     assert state(container)["monitor"]["tracksIndexed"] == 1
 
 
-def test_run_completes_and_reports_error_when_ai_is_down(client, container, bus, ai, tmp_path):
+def test_run_does_not_complete_when_ai_is_down(client, container, bus, ai, tmp_path):
     source_id = _upload(client, write_video(tmp_path / "cam1.mp4", seconds=4))
     harness = _harness(container, bus, RecordingAi(ai, always_fail=True), ai_retries=2)
     cmd(container, {"type": "offline.process", "cameraId": "CAM-01", "sourceId": source_id})
-    harness.pump()
+    with pytest.raises(RuntimeError, match="exhausted retries"):
+        harness.pump()
     run = camera(container, "CAM-01")["playlist"][0]
-    assert run["status"] == "played" and run["indexed"] == 4  # not stuck "processing" forever
-    logs = state(container)["monitor"]["logs"]
-    assert any(log["level"] == "error" and "Bỏ qua" in log["message"] for log in logs)
+    assert run["status"] == "processing" and run["indexed"] < 4
 
 
 def test_text_embedding_happens_outside_the_global_lock(container, ai):
