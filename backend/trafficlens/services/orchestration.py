@@ -9,7 +9,7 @@ from sqlalchemy import select
 from ..core.errors import DomainError
 from ..core.util import utcnow
 from ..db.locking import pipeline_lock
-from ..db.models import RunRow, SourceRow, PipelineStateRow, TrackRow, CleanupRow
+from ..db.models import RunRow, SourceRow, PipelineStateRow, KeyframeRow, CleanupRow
 from ..infra.vectors import point_id
 from ..schemas.commands import OfflineProcess
 from .video_service import IncomingFile
@@ -134,11 +134,11 @@ class OfflineCoordinator:
                     stage.get("error") for stage in (run.progress or {}).values()
                 ):
                     return False
-                tracks = list(s.scalars(select(TrackRow).where(TrackRow.run_id == run_id)))
+                tracks = list(s.scalars(select(KeyframeRow).where(KeyframeRow.run_id == run_id)))
                 points = self.ctx.vectors.client.retrieve(self.ctx.vectors.collection,
                     ids=[point_id(t.id) for t in tracks], with_payload=True, with_vectors=True) if tracks else []
                 if len(points) != len(tracks):
-                    raise DomainError(f"Qdrant missing tracks for {run_id}")
+                    raise DomainError(f"Qdrant missing frames for {run_id}")
                 from qdrant_client import models
                 count = self.ctx.vectors.client.count(self.ctx.vectors.collection, exact=True,
                     count_filter=models.Filter(must=[models.FieldCondition(key="run_id", match=models.MatchValue(value=run_id))])).count
@@ -146,7 +146,7 @@ class OfflineCoordinator:
                     raise DomainError(f"PostgreSQL/Qdrant mismatch for {run_id}")
                 for track in tracks:
                     point = next(p for p in points if str(p.id) == point_id(track.id))
-                    if (point.payload.get("run_id"), point.payload.get("track_id"), point.payload.get("global_id")) != (run_id, track.id, track.global_id):
+                    if (point.payload.get("run_id"), point.payload.get("track_id")) != (run_id, track.id):
                         raise DomainError(f"Qdrant payload mismatch: {track.id}")
                     if not isinstance(point.vector, list) or len(point.vector) != self.ctx.settings.vector_dim:
                         raise DomainError(f"Invalid embedding: {track.id}")

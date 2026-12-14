@@ -63,6 +63,17 @@ def test_disabled_does_no_io_and_preserves_result(monkeypatch, tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
+@pytest.mark.parametrize("record", [False, True])
+@pytest.mark.parametrize("images", [0, 2])
+def test_spark_batch_counter_is_independent_of_recording(capture, monkeypatch, record, images):
+    monkeypatch.setenv("TL_PERF_ENABLED", str(record))
+    with perf.measure("spark", "micro_batch", input_count=0, unit="frames") as sample:
+        for _ in range(images):
+            sample["input_count"] += 1
+        assert sample["input_count"] == images
+    assert [e["input_count"] for e in capture] == ([images] if record else [])
+
+
 def test_manifest_error_does_not_break_business(monkeypatch, tmp_path):
     monkeypatch.setenv("TL_PERF_ENABLED", "true")
     monkeypatch.setenv("TL_PERF_DIR", str(tmp_path / "missing"))

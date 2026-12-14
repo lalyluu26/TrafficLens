@@ -1,0 +1,9 @@
+FROM python:3.11-slim
+ARG TORCH_INDEX=https://download.pytorch.org/whl/cpu
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HF_HOME=/models/huggingface PIP_DEFAULT_TIMEOUT=180
+WORKDIR /app
+RUN pip install --no-cache-dir torch==2.8.0 torchvision==0.23.0 --index-url ${TORCH_INDEX}
+COPY requirements requirements
+RUN pip install --no-cache-dir -r requirements/base.txt "fastapi>=0.115,<1" "uvicorn>=0.32,<1" "open-clip-torch==3.3.0" "pillow>=10"
+COPY trafficlens trafficlens
+CMD ["uvicorn", "trafficlens.retrieval.encoder_service:app", "--host", "0.0.0.0", "--port", "18080", "--workers", "1"]

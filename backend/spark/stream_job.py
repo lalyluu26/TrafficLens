@@ -1,4 +1,4 @@
-"""Spark Structured Streaming job: ``tl.frames`` (Kafka) → AI → tracks (PostgreSQL + Qdrant + MinIO).
+"""Spark Structured Streaming job: ``tl.frames`` (Kafka) → AI → keyframes (PostgreSQL + Qdrant + MinIO).
 
 Submitted by docker-compose::
 
@@ -43,7 +43,10 @@ FRAME_SCHEMA = T.StructType(
         T.StructField("performance_created_at", T.DoubleType()),
         T.StructField("width", T.IntegerType()),
         T.StructField("height", T.IntegerType()),
-        T.StructField("jpeg_b64", T.StringType()),
+        T.StructField("webp_b64", T.StringType()),
+        T.StructField("source_frame_no", T.LongType()),
+        T.StructField("pts", T.LongType()),
+        T.StructField("interval_ms", T.IntegerType()),
         T.StructField("final", T.BooleanType()),
         T.StructField("duration", T.IntegerType()),
     ]
@@ -142,7 +145,7 @@ def main() -> None:
                                 sample['input_count'] += 1
                                 wall_latency(record['produced_at'], time.time(), operation='produced_to_spark_dispatch',
                                              **identity(record), input_count=1, unit='frames',
-                                             boundary='post-JPEG to driver metadata receipt; Kafka/Spark wait combined')
+                                             boundary='post-WebP to driver metadata receipt; Kafka/Spark wait combined')
                             yield record
                     received = receive(db, bus, settings, records())
                     ordered = (
@@ -153,6 +156,8 @@ def main() -> None:
                     )
                     ordered.foreachPartition(send_partition)
                     stage_commit(db, batch_id, received)
+                    logger.warning("retrieval batch=%s frames=%s runs=%s sink=ack",
+                                   batch_id, sample["input_count"], list(received))
                 finally:
                     batch.unpersist()
 

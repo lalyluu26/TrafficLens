@@ -1,194 +1,159 @@
-"""Hybrid search (thesis section 2.6.3): attribute pre-filtering in PostgreSQL, semantic ranking in Qdrant.
-
-Query plan for one ``search.execute``:
-1. understand the question → ``ParsedQuery`` (intent + slots + open description);
-2. pre-filter tracks by camera / object type / colour / plate / time window / motion state / activity
-   (e.g. "xe buýt dừng trạm", "người đứng chờ xe buýt"), restricted to searchable
-   runs (Streaming: indexed part; Offline: only once complete — same rule as the prototype);
-3. if an open description remains, embed it with multilingual CLIP and rank the pre-filtered tracks in
-   Qdrant (pre-filtering by track id payload); otherwise rank by attribute confidence;
-4. apply the UI filters (camera, date, hour range), grouping and the snapshot.
-"""
-
+"""One full-frame search path for UI commands, history and saved evidence."""
 from __future__ import annotations
 
-from ..core.performance import emit, timed
-
-import logging
+import base64
+import re
 import time
-from dataclasses import dataclass, field
-from datetime import datetime
-from typing import Any
-from zoneinfo import ZoneInfo
+from dataclasses import dataclass
 
+from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..core.errors import DomainError, ServiceUnavailableError
+from ..core.performance import timed
+from ..core.errors import ConflictError, DomainError
 from ..core.util import iso, parse_iso, uid, utcnow
-from ..db.models import HistoryRow, RunRow, TrackRow
+from ..db.models import HistoryRow, KeyframeRow
 from ..domain import rules
 from ..domain.rules import MSG
-from ..domain.vocabulary import MOTION_QUERY, PERSON_MOTION_ACTIVITIES
-from ..infra.vectors import VectorFilter
-from ..nlq.parser import plate_distance
-from ..nlq.understanding import QueryUnderstanding
-from ..repositories.catalog import CameraRepository, SourceRepository
 from ..repositories.library import DocumentRepository, HistoryRepository
-from ..repositories.tracks import TrackQuery, TrackRepository
+from ..retrieval.indexing import searchable_runs
+from ..retrieval.search import Filters, FrameSearch, TextQuery
 from ..schemas.state import ParsedQuery, SearchState, SearchStats
 from .context import AppContext
-from .results import default_score
 
-logger = logging.getLogger(__name__)
+
+def criteria(q):
+    return (q.mode, q.query, q.image_name, q.reference_id, q.camera, q.date, q.start, q.end, q.group, q.options)
 
 
 @dataclass
 class PreparedQuery:
-    """Slow, read-only query preparation (parsing and text/image embedding), computed WITHOUT the global
-    state lock so that pipeline progress and other commands are not blocked while the AI service answers."""
-
-    mode: str
-    query: str
+    query: SearchState
     started: float
-    image_name: str = ""
-    reference_id: str | None = None
+    hits: list[dict]
     parsed: ParsedQuery | None = None
-    vector: list[float] | None = None
-    embed_failed: bool = False
-    notes: list[str] = field(default_factory=list)
 
 
 class SearchService:
-    def __init__(self, ctx: AppContext, understanding: QueryUnderstanding) -> None:
+    def __init__(self, ctx: AppContext):
         self.ctx = ctx
-        self.understanding = understanding
-        self.tz = ZoneInfo(ctx.settings.timezone)
+        self.frames = FrameSearch(ctx)
 
-    # ------------------------------------------------------------------ public API
     @timed("search", "prepare")
-    def prepare(self, image_b64: str | None = None) -> PreparedQuery:
-        """Run outside the lock: validate and embed the text description or uploaded image."""
+    def prepare(self, image_b64=None, media=None):
         started = time.perf_counter()
         with self.ctx.db.session() as session:
             q = SearchState.model_validate(DocumentRepository(session).get("search") or {})
-            names = CameraRepository(session).names()
         self._validate(q)
-        prepared = PreparedQuery(
-            mode=q.mode, query=q.query, started=started,
-            image_name=q.image_name, reference_id=q.reference_id,
-        )
+        opts = q.options
+        filters = Filters(videos=[opts.video_id] if opts.video_id else [])
         if q.mode != "text":
-            if not q.reference_id:
-                if not image_b64:
-                    raise DomainError("Chọn lại ảnh từ máy để tìm kiếm.")
+            if q.reference_id and q.mode == "image":
+                hits = self.frames.visual([], opts.top_k, ui=q, reference=q.reference_id, filters=filters)
+            else:
                 try:
-                    prepared.vector = self.ctx.ai.embed_image(image_b64)
+                    data = media if media is not None else base64.b64decode(image_b64 or "", validate=True)
                 except ValueError as exc:
-                    raise DomainError("Ảnh tải lên không hợp lệ hoặc không đọc được.") from exc
-            return prepared
-        prepared.parsed = self.understanding.parse(q.query, datetime.now(self.tz), names)
-        if prepared.parsed.semantic_text:
-            try:
-                prepared.vector = self.ctx.ai.embed_text([prepared.parsed.semantic_text])[0]
-            except ServiceUnavailableError as exc:
-                prepared.embed_failed = True
-                logger.warning("%s", exc.message)
-        return prepared
+                    raise DomainError("Không đọc được tệp truy vấn.") from exc
+                hits, _ = self.frames.media_search(data, q.mode, opts.top_k, ui=q, filters=filters,
+                                                  verify=q.mode == "video" and opts.verify,
+                                                  pixel=q.mode == "video" and opts.pixel)
+            return PreparedQuery(q, started, hits)
+
+        value = re.sub(r"^\s*(?:cảnh|canh|scene)\s*:\s*", "", q.query, flags=re.I)
+        parts = re.split(r"\s*(?:=>|→)\s*", value)
+        if opts.next_query.strip():
+            parts.append(opts.next_query)
+        if len(parts) > 2 or not all(p.strip() for p in parts):
+            raise DomainError("Chọn tối đa hai cảnh, mỗi cảnh cần có mô tả.")
+        second = parts[1] if len(parts) == 2 else ""
+        try:
+            query = TextQuery(
+                query=parts[0], next_query=second, top_k=opts.top_k, mode="temporal" if second else "text",
+                temporal={"min_gap_seconds": opts.min_gap, "max_gap_seconds": opts.max_gap,
+                          "neighborhood_seconds": opts.radius, "neighborhood_weight": opts.weight} if second else None,
+                filters=Filters(videos=filters.videos, ocr=opts.ocr or None, asr=opts.asr or None,
+                                objects=opts.objects or None),
+                translate_vi=opts.translate_vi, expand=opts.expand, models=opts.models,
+                weights=opts.weights, collections=opts.collections,
+            )
+        except ValidationError as exc:
+            raise DomainError("Kiểm tra mô tả, bộ lọc, trọng số và khoảng thời gian của hai cảnh.") from exc
+        hits, info = self.frames.text_search(query, ui=q)
+        parsed = ParsedQuery(semantic_text=" → ".join(scene["encoded_text"] for scene in info["scenes"]),
+                             limit=opts.top_k, parser="dfn5b")
+        for scene in info["scenes"]:
+            if scene["fallback"]:
+                parsed.notes.append("Không mở rộng được truy vấn. Đã dùng mô tả ban đầu.")
+            if scene.get("filters", {}).get("unprocessed_candidates"):
+                parsed.notes.append("Một số khung hình thiếu metadata nên đã được loại khỏi kết quả.")
+        if second and hits:
+            parsed.notes.append(f"Cặp tốt nhất ở giây {hits[0]['entity']['time']:g} và "
+                                f"{hits[0]['temporal']['next']['entity']['time']:g}.")
+        return PreparedQuery(q, started, hits, parsed)
 
     @timed("search", "execute")
-    def execute(self, session: Session, add_history: bool, prepared: PreparedQuery | None = None) -> ParsedQuery | None:
-        started = time.perf_counter()
+    def execute(self, session: Session, add_history: bool, prepared: PreparedQuery):
         docs = DocumentRepository(session)
         q = SearchState.model_validate(docs.get("search") or {})
-        self._validate(q)
-        if prepared is not None and (prepared.mode, prepared.query, prepared.image_name, prepared.reference_id) != (
-            q.mode, q.query, q.image_name, q.reference_id
-        ):
-            prepared = None  # the question changed in between: fall back to the in-lock path
-        if prepared is not None:
-            started = prepared.started
-
-        searchable = self._searchable_runs(session)
-        parsed: ParsedQuery | None = None
-        scores: dict[str, float]
-        if q.mode == "text":
-            if prepared is not None and prepared.parsed is not None:
-                parsed = prepared.parsed
-            else:
-                parsed = self.understanding.parse(q.query, datetime.now(self.tz), CameraRepository(session).names())
-            candidates, scores = self._text_candidates(session, q, parsed, searchable, prepared)
-        else:
-            candidates, scores = self._similar_candidates(session, q, searchable, prepared)
-
-        candidates = self._apply_ui_filters(q, candidates)
-        stats = self._stats(candidates)
-        ranked = sorted(candidates, key=lambda t: (-scores.get(t.id, 0.0), -t.best_time.timestamp()))
-        if q.group:
-            ranked = self._group(ranked)
-        ranked = ranked[: (parsed.limit if parsed and parsed.intent == "search" else self.ctx.settings.search_limit)]
-
-        elapsed_ms = int((time.perf_counter() - started) * 1000)
-        emit(component="search", operation="query_total", duration_ms=elapsed_ms, clock="perf_counter",
-             input_count=1, unit="requests", status="ok",
-             boundary="prepare/execute start through ranking; excludes state commit/HTTP response")
-        self.ctx.metrics.record_search(elapsed_ms)
+        if criteria(prepared.query) != criteria(q):
+            raise ConflictError("Điều kiện tìm kiếm vừa thay đổi. Vui lòng tìm lại.")
+        valid = set(session.scalars(select(KeyframeRow.id).where(
+            KeyframeRow.id.in_([h["id"] for h in prepared.hits]),
+            KeyframeRow.run_id.in_([run.id for run in searchable_runs(session)])
+        )))
+        stats = SearchStats(total=0)
+        seen, scores, details = set(), {}, {}
+        for hit in prepared.hits:
+            if hit["id"] not in valid:
+                continue
+            entity = hit["entity"]
+            camera = entity["camera_id"]
+            stats.total += 1
+            stats.by_camera[camera] = stats.by_camera.get(camera, 0) + 1
+            group = (entity["run_id"], entity["timestamp_ms"] // 24000)
+            if q.group and group in seen:
+                continue
+            seen.add(group)
+            scores[hit["id"]] = hit["score"]
+            alignment = hit.get("alignment", {})
+            details[hit["id"]] = {
+                "next_offset": hit["temporal"]["next"]["entity"]["time"] if "temporal" in hit else None,
+                "video_score": hit.get("video_score"), "pixel_mse": hit.get("pixel_mse"),
+                "alignment_start": alignment.get("start_seconds"),
+                "alignment_error": alignment.get("mean_pixel_squared_error"),
+            }
+        q.latency_ms = int((time.perf_counter() - prepared.started) * 1000)
+        self.ctx.metrics.record_search(q.latency_ms)
         now = utcnow()
-        q.snapshot_ids = [t.id for t in ranked]
+        q.snapshot_ids = list(scores)
         q.executed = True
         q.page = 1
         q.last_searched = iso(now)
-        q.parsed = parsed
+        q.parsed = prepared.parsed
         q.stats = stats
         q.has_new_results = False
-        q.latency_ms = elapsed_ms
         docs.put("search", q.to_json_dict())
-        docs.put(
-            "search_internal",
-            {
-                "scores": {t.id: round(scores.get(t.id, 0.0), 4) for t in ranked},
-                "executedAt": iso(now),
-                "criteria": self._criteria(q, parsed),
-            },
-        )
+        docs.put("search_internal", {"scores": scores, "details": details,
+                                    "executedAt": q.last_searched, "camera": q.camera, "video": q.options.video_id})
         if add_history:
-            HistoryRepository(session).add(
-                HistoryRow(
-                    id=uid("h"),
-                    time=now,
-                    payload={
-                        "mode": q.mode,
-                        "query": q.query,
-                        "camera": q.camera,
-                        "date": q.date,
-                        "start": q.start,
-                        "end": q.end,
-                        "imageName": q.image_name,
-                        "referenceId": q.reference_id,
-                    },
-                )
-            )
-        logger.info("Search '%s' → %s results in %s ms", q.query if q.mode == "text" else q.reference_id, len(ranked), elapsed_ms)
-        return parsed
+            payload = q.model_dump(include={"mode", "query", "camera", "date", "start", "end",
+                                            "image_name", "reference_id", "options"}, mode="json", by_alias=True)
+            HistoryRepository(session).add(HistoryRow(id=uid("h"), time=now, payload=payload))
+        return prepared.parsed
 
     def scores(self, session: Session) -> dict[str, float]:
         return dict((DocumentRepository(session).get("search_internal") or {}).get("scores", {}))
 
     def has_new_results(self, session: Session) -> bool:
-        internal = DocumentRepository(session).get("search_internal")
-        if not internal or not internal.get("executedAt"):
+        info = DocumentRepository(session).get("search_internal") or {}
+        if not info.get("executedAt"):
             return False
-        criteria = internal.get("criteria") or {}
-        query = TrackQuery(
-            camera_ids=criteria.get("cameras", []),
-            vehicle_types=criteria.get("types", []),
-            colors=criteria.get("colors", []),
-            motions=criteria.get("motions", []),
-            activities=criteria.get("activities", []),
-            created_after=parse_iso(internal["executedAt"]),
-            run_ids=self._searchable_runs(session),
-            limit=1,
-        )
-        return bool(TrackRepository(session).query(query))
+        ids = [run.id for run in searchable_runs(session) if info.get("camera") in (None, "all", run.camera_id)
+               and (not info.get("video") or info["video"] == run.source_id)]
+        return bool(session.scalar(select(KeyframeRow.id).where(
+            KeyframeRow.run_id.in_(ids), KeyframeRow.created_at > parse_iso(info["executedAt"])).limit(1)))
 
     def forget_run(self, session: Session, run_id: str) -> None:
         """Reset of a run: drop its results from the snapshot (``stream.reset`` in the prototype)."""
@@ -207,181 +172,8 @@ class SearchService:
     def _validate(q: SearchState) -> None:
         if q.mode == "text" and not q.query.strip():
             raise DomainError(MSG["query_required"])
-        if q.mode == "image" and not q.image_name and not q.reference_id:
+        if q.mode != "text" and not q.image_name and not q.reference_id:
             raise DomainError(MSG["image_required"])
         if q.start and q.end and q.start > q.end:
             raise DomainError(MSG["time_order"])
-
-    @staticmethod
-    def _searchable_runs(session: Session) -> list[str]:
-        out: list[str] = []
-        durations = SourceRepository(session).durations()
-        for run in session.query(RunRow).all():
-            if run.status == "waiting" or run.indexed < 1:
-                continue
-            if run.mode == "offline" and not rules.is_complete(run, durations.get(run.source_id)):
-                continue
-            out.append(run.id)
-        return out
-
-    def _text_candidates(
-        self,
-        session: Session,
-        q: SearchState,
-        parsed: ParsedQuery,
-        searchable: list[str],
-        prepared: PreparedQuery | None = None,
-    ) -> tuple[list[TrackRow], dict[str, float]]:
-        f = parsed.filters
-        cameras = list(f.cameras)
-        if q.camera != "all":
-            if cameras and q.camera not in cameras:
-                parsed.notes.append(f"Bộ lọc camera {q.camera} không khớp vị trí trong câu hỏi.")
-                return [], {}
-            cameras = [q.camera]
-        plate_like = None
-        if f.plate and ("*" in f.plate or len(f.plate) < 7):
-            plate_like = "%" + f.plate.replace("*", "%").strip("%") + "%"
-        time_from = time_to = None
-        if f.time_range:
-            time_from, time_to = (parse_iso(v) for v in f.time_range)
-        motions, activities = _motion_filters(f.vehicle_type, f.motion, f.activity)
-        query = TrackQuery(
-            camera_ids=cameras,
-            vehicle_types=f.vehicle_type,
-            colors=f.color,
-            motions=motions,
-            activities=activities,
-            plate_like=plate_like,
-            time_from=time_from,
-            time_to=time_to,
-            run_ids=searchable,
-            limit=5000,
-        )
-        repository = TrackRepository(session)
-        tracks = repository.query(query)
-        if not tracks and f.activity == "waiting_bus":
-            # Nobody stood still while a bus was stopped: show the people standing still instead.
-            query.activities = list(PERSON_MOTION_ACTIVITIES["stopped"])
-            tracks = repository.query(query)
-            if tracks:
-                parsed.notes.append(
-                    "Chưa thấy người đứng đúng lúc có xe buýt dừng; hiển thị những người đang đứng."
-                )
-        if f.direction:
-            tracks = [t for t in tracks if t.direction == f.direction]
-        scores = {t.id: default_score(t) for t in tracks}
-        if f.plate and plate_like is None:
-            # Exact plate first, then one-character OCR confusions ("tìm gần đúng").
-            distance = {t.id: plate_distance(t.plate, f.plate) for t in tracks if t.plate}
-            tracks = [t for t in tracks if distance.get(t.id, 9) <= 1]
-            scores = {t.id: (1.0 - 0.2 * distance[t.id]) * max(t.plate_conf, 0.5) for t in tracks}
-        if parsed.semantic_text and tracks:
-            unavailable = "AI service chưa sẵn sàng; chỉ lọc theo thuộc tính, chưa xếp hạng ngữ nghĩa."
-            if prepared is not None and prepared.vector is not None:
-                vector = prepared.vector
-            elif prepared is not None and prepared.embed_failed:
-                parsed.notes.append(unavailable)
-                return tracks, scores
-            else:
-                try:
-                    vector = self.ctx.ai.embed_text([parsed.semantic_text])[0]
-                except ServiceUnavailableError as exc:
-                    parsed.notes.append(unavailable)
-                    logger.warning("%s", exc.message)
-                    return tracks, scores
-            hits = self.ctx.vectors.search(
-                vector, VectorFilter(track_ids=[t.id for t in tracks]), limit=min(len(tracks), 1000)
-            )
-            min_score = self.ctx.settings.semantic_min_score
-            semantic = {h.track_id: h.score for h in hits if h.score >= min_score}
-            if not semantic:
-                parsed.notes.append("Không có kết quả đủ giống phần mô tả; hiển thị theo thuộc tính.")
-                return tracks, scores
-            tracks = [t for t in tracks if t.id in semantic]
-            scores = semantic
-        return tracks, scores
-
-    def _similar_candidates(
-        self, session: Session, q: SearchState, searchable: list[str], prepared: PreparedQuery | None = None
-    ) -> tuple[list[TrackRow], dict[str, float]]:
-        reference = TrackRepository(session).get(q.reference_id or "")
-        vector = self.ctx.vectors.vector_of(q.reference_id or "") if reference else None
-        if not q.reference_id:
-            vector = prepared.vector if prepared else None
-            if vector is None:
-                raise DomainError("Chọn lại ảnh từ máy để tìm kiếm.")
-        elif reference is None or vector is None:
-            raise DomainError("Khung hình tham chiếu không còn trong chỉ mục.")
-        if not searchable:
-            return [], {}
-        flt = VectorFilter(
-            run_ids=searchable,
-            camera_ids=[q.camera] if q.camera != "all" else None,
-            exclude_track_ids=[reference.id] if reference else None,
-        )
-        hits = self.ctx.vectors.search(vector, flt, limit=self.ctx.settings.search_limit)
-        tracks = TrackRepository(session).get_many(h.track_id for h in hits)
-        return [tracks[h.track_id] for h in hits if h.track_id in tracks], {h.track_id: h.score for h in hits}
-
-    def _apply_ui_filters(self, q: SearchState, tracks: list[TrackRow]) -> list[TrackRow]:
-        """Date / hour filters of the search form, applied on the event time in Asia/Ho_Chi_Minh."""
-
-        def local(t: TrackRow) -> datetime:
-            return t.best_time.astimezone(self.tz)
-
-        out = tracks
-        if q.date:
-            out = [t for t in out if local(t).strftime("%Y-%m-%d") == q.date]
-        if q.start:
-            out = [t for t in out if local(t).strftime("%H:%M") >= q.start]
-        if q.end:
-            out = [t for t in out if local(t).strftime("%H:%M") <= q.end]
-        return out
-
-    @staticmethod
-    def _group(tracks: list[TrackRow]) -> list[TrackRow]:
-        """"Gộp các khung hình gần nhau": one result per vehicle look-alike within 24 s of the same run."""
-        seen: set[tuple[Any, ...]] = set()
-        out: list[TrackRow] = []
-        for t in tracks:
-            key = (t.run_id, t.vehicle_type, t.color, t.plate, t.motion, t.best_offset_ms // 24000)
-            if key in seen:
-                continue
-            seen.add(key)
-            out.append(t)
-        return out
-
-    @staticmethod
-    def _stats(tracks: list[TrackRow]) -> SearchStats:
-        stats = SearchStats(total=len(tracks))
-        for t in tracks:
-            stats.by_camera[t.camera_id] = stats.by_camera.get(t.camera_id, 0) + 1
-            stats.by_vehicle_type[t.vehicle_type] = stats.by_vehicle_type.get(t.vehicle_type, 0) + 1
-            if t.color:
-                stats.by_color[t.color] = stats.by_color.get(t.color, 0) + 1
-        return stats
-
-    @staticmethod
-    def _criteria(q: SearchState, parsed: ParsedQuery | None) -> dict[str, Any]:
-        cameras = [q.camera] if q.camera != "all" else (parsed.filters.cameras if parsed else [])
-        f = parsed.filters if parsed else None
-        motions, activities = _motion_filters(f.vehicle_type, f.motion, f.activity) if f else ([], [])
-        return {
-            "cameras": cameras,
-            "types": f.vehicle_type if f else [],
-            "colors": f.color if f else [],
-            "motions": motions,
-            "activities": activities,
-        }
-
-
-def _motion_filters(types: list[str], motion: str | None, activity: str | None) -> tuple[list[str], list[str]]:
-    """Stored motions / activities that answer the question. Vehicles: a stop-and-go track satisfies both
-    "đang chạy" and "đang dừng". People only: their activity (walking / standing / waiting for a bus)."""
-    if activity:
-        return [], [activity]
-    if motion and types == ["person"]:
-        return [], list(PERSON_MOTION_ACTIVITIES[motion])
-    return list(MOTION_QUERY.get(motion or "", ())), []
 

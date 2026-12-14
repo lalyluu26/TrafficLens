@@ -1,10 +1,4 @@
-"""Virtual camera: turns an uploaded MP4 into a live camera stream on Kafka.
-
-* Streaming runs are paced at 1× real time from ``from_second`` (resume = continue at the same position).
-* Offline runs are decoded as fast as allowed by ``offline_speed`` (batch import of historical footage).
-* Frames are sampled at the camera's ``fps``, resized, JPEG-encoded and stamped with event time
-  ``event_base + offset`` at the source, as required by the cross-camera time constraints.
-"""
+"""Virtual camera emitting verified, paced keyframes to Kafka."""
 
 from __future__ import annotations
 
@@ -16,10 +10,10 @@ from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 
-import cv2
+from ..retrieval.media import samples
 
 from ..core.config import Settings
-from ..core.performance import context, enabled, emit, identity, measure
+from ..core.performance import enabled, emit, identity, measure
 from ..core.util import iso, parse_iso, utcnow
 from ..infra.bus import EventBus
 from ..infra.storage import ObjectStore
@@ -29,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 class VideoCache:
-    """Local copy of original videos (OpenCV needs a seekable file)."""
+    """Local copy of original videos (PyAV needs a seekable file)."""
 
     def __init__(self, store: ObjectStore, directory: Path) -> None:
         self.store = store
@@ -96,7 +90,7 @@ class VirtualCameraPlayer(threading.Thread):
                     self.checkpoint.acknowledge(delivery_id)
                 if msg.frame_no < self._next_ack:
                     return
-                self._acks[msg.frame_no] = msg.model_copy(update={"jpeg_b64": ""})
+                self._acks[msg.frame_no] = msg.model_copy(update={"webp_b64": ""})
                 last = None
                 count = 0
                 while self._next_ack in self._acks:
@@ -134,81 +128,58 @@ class VirtualCameraPlayer(threading.Thread):
                 self._progress("kafka", 0, error=str(exc))
             self.on_exit(self)
 
+    def _wait_for_capacity(self, sequence: int) -> bool:
+        # A file-backed virtual camera can slow down without dropping PTS samples.
+        # No SQL session or producer lock is held while waiting for the AI sink.
+        if self.control.mode != "streaming" or self.checkpoint is None:
+            return not self.stop_event.is_set()
+        limit = self.settings.retrieval_max_inflight
+        blocked = None
+        while not self.stop_event.is_set():
+            if self.checkpoint.has_capacity(sequence, limit):
+                if blocked is not None:
+                    logger.info("resumed run=%s sequence=%d backpressure_s=%.3f",
+                                self.control.run_id, sequence, time.monotonic() - blocked)
+                return True
+            if blocked is None:
+                blocked = time.monotonic()
+                logger.info("waiting for index run=%s sequence=%d inflight_limit=%d",
+                            self.control.run_id, sequence, limit)
+            self.stop_event.wait(2)
+        return False
+
     def _play(self, path: Path) -> None:
         c = self.control
-        capture = cv2.VideoCapture(str(path))
-        if not capture.isOpened():
-            raise RuntimeError("OpenCV không mở được file video")
-        try:
-            base = parse_iso(c.event_base) if c.event_base else None
-            step = 1.0 / max(c.fps, 1)
-            next_sample = float(c.from_second)
-            capture.set(cv2.CAP_PROP_POS_MSEC, c.from_second * 1000.0)
-            speed = 1.0 if c.mode == "streaming" else self.settings.offline_speed
-            wall_start = time.monotonic()
-            frame_no = int(round(c.from_second / step))
-            while not self.stop_event.is_set():
-                if not capture.grab():
-                    if capture.get(cv2.CAP_PROP_POS_FRAMES) + 1 < capture.get(cv2.CAP_PROP_FRAME_COUNT):
-                        raise RuntimeError("Video decoder ended before the expected last frame")
-                    break
-                position = capture.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
-                if position >= c.duration:
-                    break
-                if position + 1e-6 < next_sample:
-                    continue
-                if speed > 0:  # pacing: 1× for Streaming, ``offline_speed``× for Offline
-                    due = wall_start + (position - c.from_second) / speed
-                    if self.stop_event.wait(max(0.0, due - time.monotonic())):
-                        break
-                creation_start = time.perf_counter() if enabled() else None
-                creation_wall = time.time() if creation_start is not None else None
-                ok, image = capture.retrieve()
-                if not ok:
-                    raise RuntimeError("Video decoder failed to retrieve a sampled frame")
-                second = int(position)
-                with context(run_id=c.run_id, camera_id=c.camera_id, source_id=c.source_id,
-                             mode=c.mode, frame_no=frame_no, sample_fps=c.fps):
-                    encoded = self._encode(image, frame_no, position, base)
-                    encoded.performance_created_at = creation_wall
-                    if creation_start is not None:
-                        emit(component="simulator", operation="frame_create", status="ok", input_count=1,
-                             unit="frames", duration_ms=(time.perf_counter() - creation_start) * 1000,
-                             clock="perf_counter", boundary="retrieve through JPEG; excludes grab/sampling/pacing")
-                    self._progress("camera", second, 1, total_frames=frame_no + 1)
-                    self._frame(encoded)
-                frame_no += 1
-                next_sample += step
-            if not self.stop_event.is_set():
-                self._finish(frame_no, base)
-        finally:
-            capture.release()
-
-    def _encode(self, image, frame_no: int, position: float, base) -> FrameMessage:
-        c = self.control
-        h, w = image.shape[:2]
-        max_w = self.settings.frame_max_width
-        if w > max_w:
-            image = cv2.resize(image, (max_w, int(h * max_w / w)), interpolation=cv2.INTER_AREA)
-            h, w = image.shape[:2]
-        ok, buf = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, self.settings.frame_jpeg_quality])
-        if not ok:
-            raise RuntimeError("Không mã hóa được khung hình JPEG")
-        event_time = (base + timedelta(seconds=position)) if base else None
-        return FrameMessage(
-            run_id=c.run_id,
-            camera_id=c.camera_id,
-            source_id=c.source_id,
-            mode=c.mode,
-            frame_no=frame_no,
-            offset_ms=int(position * 1000),
-            event_time=iso(event_time) or iso_now(),
-            produced_at=time.time(),
-            width=w,
-            height=h,
-            jpeg_b64=base64.b64encode(buf.tobytes()).decode(),
-            duration=c.duration,
-        )
+        base = parse_iso(c.event_base)
+        interval = self.settings.retrieval_interval_ms
+        speed = 1.0 if c.mode == "streaming" else self.settings.offline_speed
+        sequence = self._next_ack
+        start = None
+        for frame in samples(str(path), interval, c.duration * 1000, skip=sequence):
+            if self.stop_event.is_set():
+                return
+            if start is None:
+                start = time.monotonic() - frame.offset_ms / 1000 / (speed or 1)
+            if speed and self.stop_event.wait(max(0, start + frame.offset_ms / 1000 / speed - time.monotonic())):
+                return
+            if not self._wait_for_capacity(sequence):
+                return
+            if c.mode == "streaming":
+                # Shift the playout clock after stalls instead of flushing a catch-up burst.
+                start = max(start, time.monotonic() - frame.offset_ms / 1000)
+            self._progress("camera", frame.offset_ms // 1000, 1, total_frames=sequence + 1)
+            self._frame(FrameMessage(
+                run_id=c.run_id, camera_id=c.camera_id, source_id=c.source_id, mode=c.mode,
+                frame_no=sequence, source_frame_no=frame.number, pts=frame.pts,
+                interval_ms=interval, offset_ms=frame.offset_ms, duration=c.duration,
+                event_time=iso(base + timedelta(milliseconds=frame.offset_ms)),
+                produced_at=time.time(), webp_b64=base64.b64encode(frame.data).decode("ascii"),
+            ))
+            sequence += 1
+        if not self.stop_event.is_set():
+            if not sequence:
+                raise ValueError("Video contains no presentation timestamps")
+            self._finish(sequence, base)
 
     def _finish(self, frame_no: int, base) -> None:
         c = self.control

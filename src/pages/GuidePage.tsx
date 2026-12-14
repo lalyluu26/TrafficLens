@@ -4,6 +4,57 @@ import { Button, Icon, PageHead } from "../components/ui/primitives";
 import type { IconName } from "../components/ui/primitives";
 export default function GuidePage() {
   const navigate = useNavigate();
+  if (import.meta.env.VITE_SERVICE_MODE !== "mock") {
+    const steps = [
+      [
+        "Tải video",
+        "Thêm video vào kho, gán mỗi video cho một camera và bắt đầu phát.",
+        "/manage/videos",
+      ],
+      [
+        "Theo dõi luồng",
+        "Camera gửi ảnh qua Kafka. Spark chuyển ảnh đến DFN5B. Khi có nhiều ảnh chờ, camera giả lập tự giảm nhịp để tránh mất khung hình.",
+        "/monitor",
+      ],
+      [
+        "Tìm một hoặc hai cảnh",
+        "Mô tả nội dung, chẳng hạn “a yellow lion dance”. Có thể thêm cảnh sau và khoảng cách thời gian. OCR, lời nói và số lượng đối tượng cần catalog đã gắn nhãn.",
+        "/search",
+      ],
+      [
+        "Tìm theo ảnh hoặc clip",
+        "Chọn ảnh hoặc clip tối đa 30 giây. Dùng dò pixel và xác minh chuỗi hình nếu cần tìm đúng đoạn phim. Chỉ khung hình đã lập chỉ mục mới xuất hiện.",
+        "/search",
+      ],
+      [
+        "Xem và lưu",
+        "Mở thẻ kết quả để xem video gốc quanh thời điểm tìm thấy. Bấm Lưu để xem lại trong Kho cá nhân.",
+        "/saved",
+      ],
+    ];
+    return (
+      <>
+        <PageHead
+          title="Tra cứu nội dung video"
+          subtitle="Từ video nguồn tới khung hình cần tìm"
+          eyebrow="HƯỚNG DẪN"
+        />
+        {steps.map(([title, text, path], i) => (
+          <section key={title} className="panel section-gap">
+            <div className="panel-body">
+              <h2>
+                {i + 1}. {title}
+              </h2>
+              <p>{text}</p>
+              <Button variant="secondary" onClick={() => navigate(path)}>
+                Mở trang
+              </Button>
+            </div>
+          </section>
+        ))}
+      </>
+    );
+  }
   return (
     <>
       <PageHead

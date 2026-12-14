@@ -1,4 +1,5 @@
-export type CameraStatus = "ready" | "playing" | "pausing" | "paused" | "finished";
+export type CameraStatus =
+  "ready" | "playing" | "pausing" | "paused" | "finished";
 export type RunStatus =
   "waiting" | "playing" | "pausing" | "paused" | "processing" | "played";
 export type ProcessingMode = "offline" | "streaming";
@@ -28,12 +29,17 @@ export interface PlaybackRun {
   kafka?: number;
   spark?: number;
   ai?: number;
-  progress?: Partial<Record<"camera" | "kafka" | "spark" | "ai" | "indexed" | "committed", {
-    frames?: number;
-    value?: number;
-    finished?: boolean;
-    error?: string | null;
-  }>>;
+  progress?: Partial<
+    Record<
+      "camera" | "kafka" | "spark" | "ai" | "indexed" | "committed",
+      {
+        frames?: number;
+        value?: number;
+        finished?: boolean;
+        error?: string | null;
+      }
+    >
+  >;
   frameStatistics?: {
     generated: number;
     acknowledged: number;
@@ -75,6 +81,11 @@ export interface SearchResult {
   score: number;
   match?: number;
   /** Backend only (real AI metadata). Absent in the mock, which keeps its illustrative scenes. */
+  nextOffset?: number;
+  videoScore?: number;
+  pixelMse?: number;
+  alignmentStart?: number;
+  alignmentError?: number;
   thumbnailUrl?: string;
   vehicleType?: string;
   color?: string;
@@ -100,8 +111,28 @@ export interface Collection {
   name: string;
   description: string;
 }
+export interface RetrievalOptions {
+  nextQuery?: string;
+  minGap?: number;
+  maxGap?: number;
+  radius?: number;
+  weight?: number;
+  topK?: number;
+  ocr?: string;
+  asr?: string;
+  objects?: Record<string, number>;
+  translateVi?: boolean;
+  expand?: boolean;
+  pixel?: boolean;
+  verify?: boolean;
+  videoId?: string;
+  models?: string[] | null;
+  weights?: Record<string, number> | null;
+  collections?: string[] | null;
+}
 export interface SearchFilters {
-  mode: "text" | "image";
+  mode: "text" | "image" | "video";
+  options?: RetrievalOptions;
   query: string;
   camera: string;
   date: string;
@@ -126,7 +157,7 @@ export interface ParsedQuery {
   };
   semanticText: string | null;
   limit: number;
-  parser: "rules" | "llm";
+  parser: "rules" | "llm" | "dfn5b";
   notes: string[];
 }
 export interface SearchStats {
@@ -148,7 +179,8 @@ export interface SearchState extends SearchFilters {
 }
 export interface SearchHistory {
   id: string;
-  mode: "text" | "image";
+  mode: "text" | "image" | "video";
+  options?: RetrievalOptions;
   query: string;
   camera: string;
   date: string;
@@ -166,6 +198,11 @@ export interface TraceStep {
   offset: number;
   score: number;
   method: "seed" | "global_id" | "plate" | "reid";
+  nextOffset?: number;
+  videoScore?: number;
+  pixelMse?: number;
+  alignmentStart?: number;
+  alignmentError?: number;
   thumbnailUrl?: string;
 }
 export interface TraceState {
@@ -178,8 +215,20 @@ export interface TraceState {
   query?: string;
 }
 export interface MonitorState {
-  kafkaLag?: { partition: number; processedOffset: number; endOffset: number; lag: number; dataLoss: boolean }[];
-  workers?: { url: string; healthy: boolean; worker_id?: string; active_run?: string | null; last_error?: string | null }[];
+  kafkaLag?: {
+    partition: number;
+    processedOffset: number;
+    endOffset: number;
+    lag: number;
+    dataLoss: boolean;
+  }[];
+  workers?: {
+    url: string;
+    healthy: boolean;
+    worker_id?: string;
+    active_run?: string | null;
+    last_error?: string | null;
+  }[];
   nodes: {
     name: string;
     description: string;

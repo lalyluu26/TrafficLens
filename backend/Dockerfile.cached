@@ -1,0 +1,7 @@
+# Reuse installed, locally inspected Python and JVM dependencies without pulling images.
+ARG BASE=trafficlens-retrieval-api-test:local
+FROM ${BASE}
+WORKDIR /app
+COPY trafficlens trafficlens
+COPY spark spark
+COPY config config

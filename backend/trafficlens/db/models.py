@@ -137,6 +137,33 @@ class KeyValueRow(Base):
     value: Mapped[dict[str, Any]] = mapped_column(JSON)
 
 
+class KeyframeRow(Base):
+    """Decoded frames, kept separate from vehicle tracks, counts and Re-ID."""
+    __tablename__ = "retrieval_frames"
+    __table_args__ = (Index("ix_retrieval_run_time", "run_id", "offset_ms"),)
+
+    id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"))
+    frame_no: Mapped[int] = mapped_column(BigInteger)
+    pts: Mapped[int] = mapped_column(BigInteger)
+    offset_ms: Mapped[int] = mapped_column(BigInteger)
+    event_time: Mapped[datetime] = mapped_column(UtcDateTime(), index=True)
+    thumbnail_key: Mapped[str] = mapped_column(String(512))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime())
+
+
+class RetrievalCursor(Base):
+    """Only advance after publishing both the vector and the frame evidence."""
+    __tablename__ = "retrieval_cursors"
+
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), primary_key=True)
+    collection: Mapped[str] = mapped_column(String(255), primary_key=True)
+    next_ms: Mapped[int] = mapped_column(BigInteger)
+    last_pts: Mapped[int] = mapped_column(BigInteger)
+    frame_no: Mapped[int] = mapped_column(BigInteger)
+    finished: Mapped[bool] = mapped_column(default=False)
+
+
 class TrackRow(Base):
     """One object trajectory (vehicle or person) inside one run: the unit of metadata storage (thesis section 2.4)."""
 

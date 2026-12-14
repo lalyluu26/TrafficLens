@@ -5,7 +5,7 @@
 #   default  → shared Docker volume "object-store" (TL_STORAGE_BACKEND=local), no extra image needed.
 #   S3/MinIO → TL_STORAGE_BACKEND=s3 docker compose --profile s3 up -d --build
 #              (MinIO removed its images from Docker Hub; the profile uses Chainguard's MinIO build.)
-name: trafficlens
+name: trafficlens-retrieval
 
 x-backend-env: &backend-env
   TL_DATABASE_URL: postgresql+psycopg://trafficlens:trafficlens@postgres:5432/trafficlens
@@ -19,16 +19,17 @@ x-backend-env: &backend-env
   TL_S3_BUCKET: trafficlens
   TL_AI_SERVICE_URL: http://ai:8100
   TL_AI_WORKER_URLS: ${TL_AI_WORKER_URLS:-["http://ai:8100"]}
-  TL_AIRFLOW_ENABLED: "true"
+  TL_AIRFLOW_ENABLED: ${TL_AIRFLOW_ENABLED:-false}
+  TL_RETRIEVAL_INTERVAL_MS: ${TL_RETRIEVAL_INTERVAL_MS:-2000}
+  TL_RETRIEVAL_ENCODER_URL: ${TL_RETRIEVAL_ENCODER_URL:-http://host.docker.internal:18080}
+  TL_AI_TIMEOUT_SECONDS: "480"
+  TL_VECTOR_DIM: "1024"
+  TL_QDRANT_COLLECTION: tl_dfn5b_378_webp_v1
   TL_DATASET_CONFIG: /app/config/dataset.yaml
   TL_PERF_ENABLED: ${TL_PERF_ENABLED:-false}
   TL_EXPERIMENT_ID: ${TL_EXPERIMENT_ID:-}
   TL_PERF_DIR: /performance_logs
   TL_AI_BATCH_SIZE: ${TL_AI_BATCH_SIZE:-16}
-  TL_DETECTOR_WEIGHTS: ${TL_DETECTOR_WEIGHTS:-yolov8n.pt}
-  TL_IMAGE_EMBED_MODEL: ${TL_IMAGE_EMBED_MODEL:-clip-ViT-B-32}
-  TL_TEXT_EMBED_MODEL: ${TL_TEXT_EMBED_MODEL:-sentence-transformers/clip-ViT-B-32-multilingual-v1}
-  TL_SAMPLE_FPS: ${TL_SAMPLE_FPS:-2}
   TL_SPARK_RUN_PARTITIONS: ${TL_SPARK_RUN_PARTITIONS:-4}
   TL_TIMEZONE: Asia/Ho_Chi_Minh
 
@@ -51,6 +52,7 @@ x-airflow: &airflow
 
 services:
   airflow-db:
+    profiles: [airflow]
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -64,6 +66,7 @@ services:
       retries: 20
 
   airflow-init:
+    profiles: [airflow]
     <<: *airflow
     command: ["python", "/opt/airflow/init.py"]
     environment:
@@ -75,6 +78,7 @@ services:
     restart: "no"
 
   airflow-scheduler:
+    profiles: [airflow]
     <<: *airflow
     command: scheduler
     depends_on:
@@ -86,6 +90,7 @@ services:
       retries: 5
 
   airflow-webserver:
+    profiles: [airflow]
     <<: *airflow
     command: webserver
     ports: ["8082:8080"]
@@ -182,21 +187,12 @@ services:
     restart: "no"
 
   ai:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile.ai
-      args:
-        WITH_OCR: ${TL_WITH_OCR:-false}
+    build: ./backend
+    command: ["uvicorn", "trafficlens.retrieval.worker:app", "--host", "0.0.0.0", "--port", "8100"]
     environment:
       <<: *backend-env
       TL_PERF_SERVICE: ai
-      TL_ENABLE_OCR: ${TL_WITH_OCR:-false}
-      TL_DEVICE: ${TL_DEVICE:-cpu}
-      TL_DETECTOR_WEIGHTS: ${TL_DETECTOR_WEIGHTS:-/models/yolov8n.pt}
-    volumes: [model-cache:/models, object-store:/objects, ./performance_logs:/performance_logs]
-    ports: ["8100"]
-    cpus: ${TL_AI_CPUS:-2}
-    mem_limit: ${TL_AI_MEMORY:-3g}
+    volumes: [object-store:/objects, ./performance_logs:/performance_logs]
     restart: unless-stopped
     depends_on:
       postgres: {condition: service_healthy}
@@ -210,10 +206,16 @@ services:
 
   api:
     build: ./backend
+    command: ["uvicorn", "trafficlens.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
     restart: unless-stopped
     environment:
       <<: *backend-env
       TL_PERF_SERVICE: api
+      TL_RETRIEVAL_ENABLED: ${TL_RETRIEVAL_ENABLED:-true}
+      TL_RETRIEVAL_EXPAND: ${TL_RETRIEVAL_EXPAND:-false}
+      TL_RETRIEVAL_TRANSLATION: ${TL_RETRIEVAL_TRANSLATION:-false}
+      TL_RETRIEVAL_SOURCES: ${TL_RETRIEVAL_SOURCES:-}
+      TL_RETRIEVAL_CATALOG: ${TL_RETRIEVAL_CATALOG:-}
       TL_PUBLIC_API_URL: ${TL_PUBLIC_API_URL:-http://localhost:8000/api}
       TL_CORS_ORIGINS: '["http://localhost:5173","http://127.0.0.1:5173"]'
       TL_LLM_BASE_URL: ${TL_LLM_BASE_URL:-}
@@ -227,6 +229,7 @@ services:
       - object-store:/objects
       - ${TL_DATASET_DIR:-./backend/dataset}:/dataset:ro
       - ./backend/config:/app/config:ro
+      - ./backend/data/catalog:/catalog:ro
       - ./performance_logs:/performance_logs
     ports: ["8000:8000"]
     healthcheck:  # /api/health checks PostgreSQL and Qdrant for real
@@ -242,6 +245,7 @@ services:
     environment:
       <<: *backend-env
       TL_PERF_SERVICE: simulator
+      TL_RETRIEVAL_MAX_INFLIGHT: ${TL_RETRIEVAL_MAX_INFLIGHT:-32}
       TL_CACHE_DIR: /cache
     volumes: [video-cache:/cache, object-store:/objects, ./performance_logs:/performance_logs]
     depends_on:
@@ -249,6 +253,7 @@ services:
       kafka-init: {condition: service_completed_successfully}
 
   spark-master:
+    profiles: [cluster]
     build: {context: ./backend, dockerfile: Dockerfile.spark}
     restart: unless-stopped
     init: true
@@ -256,6 +261,7 @@ services:
     ports: ["8080:8080", "7077:7077"]
 
   spark-worker:
+    profiles: [cluster]
     build: {context: ./backend, dockerfile: Dockerfile.spark}
     restart: unless-stopped
     init: true
@@ -275,7 +281,7 @@ services:
     command:
       - /opt/spark/bin/spark-submit
       - --master
-      - spark://spark-master:7077
+      - local[2]
       - --conf
       - spark.driver.host=spark-stream
       - --conf
@@ -291,7 +297,6 @@ services:
       TL_SPARK_CHECKPOINT_DIR: /checkpoints/frames
     volumes: [spark-checkpoints:/checkpoints, ivy-cache:/tmp/ivy, object-store:/objects, ./performance_logs:/performance_logs]
     depends_on:
-      spark-worker: {condition: service_started}
       kafka-init: {condition: service_completed_successfully}
       ai: {condition: service_healthy}
       postgres: {condition: service_healthy}
@@ -305,7 +310,6 @@ volumes:
   postgres-data:
   qdrant-data:
   minio-data:
-  model-cache:
   video-cache:
   spark-checkpoints:
   ivy-cache:

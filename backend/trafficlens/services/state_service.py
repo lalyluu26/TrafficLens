@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from ..core.util import iso, utcnow
@@ -14,7 +14,7 @@ from ..repositories.library import (
     HistoryRepository,
     SavedRepository,
 )
-from ..repositories.tracks import TrackRepository
+from ..db.models import KeyframeRow
 from ..schemas.state import (
     AppState,
     Camera,
@@ -86,7 +86,7 @@ class StateService:
             updated_at=iso(utcnow()) or "",
             results=results,
             trace=trace,
-            monitor=self.monitor.build(TrackRepository(session).count()),
+            monitor=self.monitor.build(session.scalar(select(func.count(KeyframeRow.id)))),
         )
 
     def _source(self, row: SourceRow) -> SourceVideo:
@@ -127,7 +127,7 @@ class StateService:
             id=row.id,
             name=row.name,
             location=row.location,
-            fps=row.fps,
+            fps=1000 / self.ctx.settings.retrieval_interval_ms,
             state=row.state,  # type: ignore[arg-type]
             playlist=[self._run(r, summaries.get(r.id), counters.get(r.id)) for r in sorted(row.runs, key=lambda r: r.seq)],
         )

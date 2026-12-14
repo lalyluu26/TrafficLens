@@ -46,14 +46,22 @@ export function ResultCard({
       <div className="result-body">
         <div className="result-meta">
           <span>{date(r.time)}</span>
-          <span
-            className="score"
-            title="Điểm mẫu, không phải xác suất sự kiện đúng"
-          >
-            {r.score.toFixed(2)}
+          <span className="score" title="Điểm khớp của truy vấn">
+            {r.pixelMse !== undefined
+              ? "MSE " + r.pixelMse.toFixed(1)
+              : (r.videoScore ?? r.score).toFixed(3)}
           </span>
         </div>
         <h3>{r.title}</h3>
+        {r.nextOffset !== undefined && (
+          <p className="small">Cảnh tiếp theo lúc {time(r.nextOffset)}</p>
+        )}
+        {r.alignmentStart !== undefined && (
+          <p className="small">
+            Clip bắt đầu tại {r.alignmentStart.toFixed(2)} s · MSE{" "}
+            {r.alignmentError?.toFixed(1)}
+          </p>
+        )}
         <p className="muted small source-filename">{v?.name}</p>
         {saved && m?.note && <p className="note">{m.note}</p>}
         <div className="result-actions">

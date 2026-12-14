@@ -15,7 +15,7 @@ from ..core.config import Settings, get_settings
 from ..core.errors import DomainError, ServiceUnavailableError
 from ..core.logging import configure_logging
 from .container import Container
-from .routers import commands, media, state, videos, orchestration
+from .routers import commands, media, state, videos, orchestration, retrieval
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +59,7 @@ def create_app(
         logger.warning("Dependency unavailable: %s", exc.message)
         return JSONResponse(status_code=503, content={"detail": exc.message})
 
-    for router in (state.router, commands.router, videos.router, media.router, orchestration.router):
+    for router in (state.router, commands.router, videos.router, media.router, orchestration.router, retrieval.router):
         app.include_router(router, prefix=settings.api_prefix)
 
     @app.get(f"{settings.api_prefix}/health")

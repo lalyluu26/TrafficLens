@@ -105,7 +105,7 @@ class SimulatorService:
             duration = source.duration if source else msg.duration
             self.bus.publish(self.settings.topic_progress, msg.camera_id, ProgressMessage(
                 run_id=msg.run_id, camera_id=msg.camera_id, stage="camera",
-                value=duration if eof else int(max(0, next_frame - 1) / max(msg.fps, 1)),
+                value=duration if eof else max(0, next_frame - 1) * self.settings.retrieval_interval_ms // 1000,
                 total_frames=next_frame, finished=eof, paused=True, control_at=msg.issued_at).model_dump())
             if eof:
                 self.bus.publish(self.settings.topic_progress, msg.camera_id, ProgressMessage(

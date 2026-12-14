@@ -5,7 +5,7 @@ cursor. Crash ambiguity may require replay; normal pause flushes callbacks befor
 """
 import uuid
 from sqlalchemy import select, func
-from ..db.models import ProducerStateRow, ProducerDeliveryRow, RunRow
+from ..db.models import ProducerStateRow, ProducerDeliveryRow, RunRow, PipelineStateRow
 from ..db.locking import pipeline_lock
 
 
@@ -27,6 +27,18 @@ class ProducerCheckpoint:
                                        eof=0, command_at=0)
                 s.add(row)
             return row.next_frame, bool(row.eof)
+
+    def has_capacity(self, sequence: int, limit: int) -> bool:
+        """Bound outstanding frames using the durable index cursor, including on resume."""
+        if not limit or sequence < limit:
+            return True
+        with self.db.session() as session:
+            last = session.scalar(select(PipelineStateRow.last_frame).where(
+                PipelineStateRow.run_id == self.run_id))
+            if last is None and session.get(RunRow, self.run_id) is None:
+                raise RuntimeError("Producer run was removed")
+        indexed = 0 if last is None else last + 1
+        return sequence - indexed < limit
 
     def command(self, at):
         with self.db.session() as s:

@@ -7,7 +7,7 @@ from typing import Annotated, Literal, Union
 from pydantic import Field, TypeAdapter
 
 from .base import ApiModel
-from .state import SearchMode, SortMode
+from .state import SearchMode, SortMode, RetrievalOptions
 
 
 class CameraInput(ApiModel):
@@ -28,6 +28,7 @@ class UiPatch(ApiModel):
 class SearchPatch(ApiModel):
     """Partial ``SearchState``; ``model_fields_set`` distinguishes "set to null" from "not sent"."""
 
+    options: RetrievalOptions | None = None
     mode: SearchMode | None = None
     query: str | None = None
     camera: str | None = None

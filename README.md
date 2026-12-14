@@ -1,3 +1,5 @@
+> **Bản tích hợp DFN5B** — [Kiến trúc, cách chạy và demo hiện tại](docs/RETRIEVAL.md). Các phần về YOLO, tracker, AI cũ và lệnh chạy cũ dưới đây mô tả phiên bản trước tích hợp.
+
 # TrafficLens Frontend
 
 Bản source frontend độc lập để nhóm SE363 chạy local và tiếp tục phát triển. Website đang triển khai không bị thay đổi bởi bản xuất này.

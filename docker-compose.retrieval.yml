@@ -1,0 +1,30 @@
+# Optional container hosting for the same encoder, when Docker has enough RAM.
+services:
+  api:
+    environment:
+      TL_RETRIEVAL_ENCODER_URL: http://retrieval-encoder:18080
+  ai:
+    environment:
+      TL_RETRIEVAL_ENCODER_URL: http://retrieval-encoder:18080
+    depends_on:
+      retrieval-encoder: {condition: service_healthy}
+  retrieval-encoder:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.retrieval
+      args:
+        TORCH_INDEX: ${TL_RETRIEVAL_TORCH_INDEX:-https://download.pytorch.org/whl/cpu}
+    environment:
+      TL_RETRIEVAL_DEVICE: ${TL_RETRIEVAL_DEVICE:-cpu}
+      ENCODER_CHECKPOINT_PATH: /weights/dfn5b.bin
+      OMP_NUM_THREADS: "2"
+    volumes:
+      - retrieval-models:/models
+      - ./backend/data/retrieval/dfn5b.bin:/weights/dfn5b.bin:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:18080/health')"]
+      interval: 15s
+      start_period: 600s
+      retries: 20
+volumes:
+  retrieval-models:

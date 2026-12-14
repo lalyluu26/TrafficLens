@@ -78,7 +78,7 @@ export function QueryInsight({ state: s }: { state: AppState }) {
         <div className="row space-between">
           <strong>Hệ thống hiểu câu hỏi của bạn là</strong>
           <span className="small muted">
-            {parsed.parser === "llm"
+            {parsed.parser === "dfn5b" ? "OpenCLIP · DFN5B" : parsed.parser === "llm"
               ? "Phân tích bằng mô hình ngôn ngữ"
               : "Phân tích theo luật"}
             {s.search.latencyMs !== undefined && ` · ${s.search.latencyMs} ms`}

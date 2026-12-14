@@ -61,7 +61,7 @@ export default function MonitorPage() {
         <Icon name="info" />
         <span>
           {live
-            ? `Đã lập chỉ mục ${live.tracksIndexed.toLocaleString("vi-VN")} phương tiện. Tốc độ tính theo khung hình/giây trong từng 10 giây.`
+            ? `Đã lập chỉ mục ${live.tracksIndexed.toLocaleString("vi-VN")} khung hình. Tốc độ tính theo khung hình/giây trong từng 10 giây.`
             : "Bản mẫu chưa gọi các dịch vụ thật. Biểu đồ và độ trễ phía dưới là mẫu giao diện; không phải kết quả đo thực nghiệm."}
         </span>
       </div>
@@ -71,13 +71,13 @@ export default function MonitorPage() {
           ["Khung hình chờ xử lý", lag, live ? "Đã vào Kafka, chưa xác nhận xử lý" : "Tiến độ mẫu trong phiên"],
           live
             ? [
-                "Độ trễ xác nhận batch ảnh",
+                "Độ trễ lập chỉ mục",
                 live.batchFrameAckLatencySeconds == null
                   ? "—"
                   : `${live.batchFrameAckLatencySeconds.toLocaleString("vi-VN")} giây`,
-                `Trung bình ${live.batchFrameAckLatencySamples ?? 0} mẫu batch gần nhất (tối đa 200)`,
+                `Trung bình ${live.batchFrameAckLatencySamples ?? 0} khung hình gần nhất (tối đa 200)`,
               ]
-            : ["Độ trễ xác nhận batch ảnh", "3 giây", "Giá trị mô phỏng"],
+            : ["Độ trễ lập chỉ mục", "3 giây", "Giá trị mô phỏng"],
           live
             ? [
                 "Độ trễ tìm kiếm",
@@ -96,13 +96,8 @@ export default function MonitorPage() {
         ))}
       </div>
       <p className="small muted">
-        Độ trễ xác nhận batch ảnh = thời điểm worker xác nhận xử lý và lưu kết quả đã chốt
-        − thời điểm phát ảnh cuối batch. Chỉ tính batch có ảnh, bỏ marker kết thúc.
-        Đây là trung bình các mẫu batch, không phải trung bình từng frame hoặc track;
-        dùng đồng hồ xử lý thực tế, không dùng thời gian video. Mẫu được giữ trong
-        phiên backend hiện tại; “—” nghĩa là chưa có mẫu hợp lệ.
-        {" "}<strong>Độ trễ lập chỉ mục track: Chưa đo.</strong> Track còn gom có thể được lập chỉ mục sau;
-        chưa có mẫu thời gian riêng cho từng track.
+        Mỗi mẫu đo từ lúc simulator phát khung hình tới khi ảnh, vector và metadata đã được lưu.
+        Thời gian này bao gồm chờ Kafka, Spark và encoder.
       </p>
       {live && (
         <Panel title="Kafka Lag theo partition và AI Worker">

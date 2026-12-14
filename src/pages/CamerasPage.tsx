@@ -84,7 +84,7 @@ export default function CamerasPage() {
                       video lịch sử
                     </span>
                     <span>{queue(c).length} chờ phát</span>
-                    <span>AI {c.fps} ảnh/giây</span>
+                    <span>AI {c.fps.toLocaleString("vi-VN", { maximumFractionDigits: 3 })} ảnh/giây</span>
                   </div>
                   <p className="small muted camera-now">
                     Đang phát:{" "}

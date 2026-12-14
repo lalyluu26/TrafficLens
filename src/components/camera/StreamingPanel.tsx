@@ -151,7 +151,7 @@ export function StreamingPanel({ camera: c }: { camera: Camera }) {
               </div>
               <div>
                 <dt>Lấy mẫu cho AI</dt>
-                <dd>{c.fps} ảnh/giây</dd>
+                <dd>{c.fps.toLocaleString("vi-VN", { maximumFractionDigits: 3 })} ảnh/giây</dd>
               </div>
             </dl>
             <p className="section-note small">

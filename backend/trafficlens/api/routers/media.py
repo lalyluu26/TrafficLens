@@ -8,7 +8,7 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import StreamingResponse
 
 from ...core.errors import NotFoundError
-from ...db.models import SourceRow, TrackRow
+from ...db.models import KeyframeRow, SourceRow, TrackRow
 from ..deps import container_of
 
 router = APIRouter(tags=["media"])
@@ -52,9 +52,9 @@ def stream_video(source_id: str, request: Request) -> Response:
 def thumbnail(track_id: str, request: Request) -> Response:
     container = container_of(request)
     with container.ctx.db.session() as session:
-        track = session.get(TrackRow, track_id)
+        track = session.get(KeyframeRow if "_frame_" in track_id else TrackRow, track_id)
         if track is None or not track.thumbnail_key:
             raise NotFoundError("Không tìm thấy ảnh minh chứng.")
         key = track.thumbnail_key
     data = container.ctx.store.read_bytes(key)
-    return Response(content=data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+    return Response(content=data, media_type="image/webp" if key.endswith(".webp") else "image/jpeg", headers={"Cache-Control": "private, max-age=86400"})

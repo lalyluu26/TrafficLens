@@ -230,7 +230,8 @@ def emit(**fields):
 @contextmanager
 def measure(component, operation, **fields):
     if not enabled():
-        yield {}
+        # Spark's batch counter is updated and read even when recording is off.
+        yield fields
         return
     start = time.perf_counter()
     values = {"component": component, "operation": operation, "status": "ok", **fields}

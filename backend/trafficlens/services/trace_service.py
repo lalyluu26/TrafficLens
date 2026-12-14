@@ -51,6 +51,8 @@ class TraceService:
         )
 
     def start(self, session: Session, result_id: str, query: str | None = None) -> TraceState:
+        if "_frame_" in result_id:
+            raise DomainError("Đây là toàn cảnh. Chọn một kết quả xe hoặc người để truy vết.")
         repo = TrackRepository(session)
         seed = repo.get(result_id)
         if seed is None or session.get(RunRow, seed.run_id) is None:

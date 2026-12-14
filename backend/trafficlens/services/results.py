@@ -5,9 +5,10 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from ..core.util import iso
-from ..db.models import RunRow, SourceRow, TrackRow
+from ..db.models import KeyframeRow, RunRow, SourceRow, TrackRow
 from ..domain.vocabulary import result_title
 from ..repositories.tracks import TrackRepository
+from ..repositories.library import DocumentRepository
 from ..schemas.state import SearchResult
 from .context import AppContext
 
@@ -44,13 +45,32 @@ class ResultMapper:
         )
 
     def load(self, session: Session, ids: list[str], scores: dict[str, float]) -> list[SearchResult]:
-        tracks = TrackRepository(session).get_many(ids)
-        if not tracks:
+        details = (DocumentRepository(session).get("search_internal") or {}).get("details", {})
+        frame_ids = [i for i in ids if "_frame_" in i]
+        frames = {r.id: r for r in session.query(KeyframeRow).filter(KeyframeRow.id.in_(frame_ids))} if frame_ids else {}
+        tracks = TrackRepository(session).get_many(i for i in ids if "_frame_" not in i)
+        if not tracks and not frames:
             return []
-        runs = {r.id: r for r in session.query(RunRow).filter(RunRow.id.in_({t.run_id for t in tracks.values()}))}
-        sources = {s.id: s for s in session.query(SourceRow).filter(SourceRow.id.in_({t.source_id for t in tracks.values()}))}
+        run_ids = {t.run_id for t in tracks.values()} | {f.run_id for f in frames.values()}
+        runs = {r.id: r for r in session.query(RunRow).filter(RunRow.id.in_(run_ids))}
+        source_ids = {t.source_id for t in tracks.values()} | {r.source_id for r in runs.values()}
+        sources = {s.id: s for s in session.query(SourceRow).filter(SourceRow.id.in_(source_ids))}
         out: list[SearchResult] = []
         for track_id in dict.fromkeys(ids):
+            if track_id in frames:
+                frame = frames[track_id]
+                run = runs.get(frame.run_id)
+                if run and run.source_id in sources:
+                    source = sources[run.source_id]
+                    out.append(SearchResult(
+                        id=frame.id, playlist_id=run.id, source_id=source.id, camera_id=run.camera_id,
+                        title=f"Toàn cảnh · khung hình {frame.frame_no}", offset=frame.offset_ms / 1000,
+                        **details.get(frame.id, {}),
+                        available_until=max(run.elapsed, frame.offset_ms // 1000 + 1), indexed_until=run.indexed, time=iso(frame.event_time) or "",
+                        scene=source.scene, score=round(scores.get(frame.id, 0.0), 3),
+                        thumbnail_url=self.ctx.thumbnail_url(frame.id),
+                    ))
+                continue
             track = tracks.get(track_id)
             if track is None:
                 continue

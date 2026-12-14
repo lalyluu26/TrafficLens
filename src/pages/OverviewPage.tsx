@@ -190,7 +190,7 @@ export default function OverviewPage() {
             ],
             [
               "Gán video và bắt đầu camera",
-              "Danh sách phát chạy tuần tự ở tốc độ mô phỏng 1×.",
+              "Camera phát tuần tự và có thể chậm lại khi chờ lập chỉ mục.",
               "camera",
               () => navigate("/manage/cameras"),
             ],

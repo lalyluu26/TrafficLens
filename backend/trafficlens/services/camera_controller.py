@@ -21,7 +21,7 @@ from ..core.errors import DomainError
 from ..core.logging import log_buffer
 from ..core.util import as_utc, iso, utcnow
 from ..db.models import (CameraRow, RunRow, SourceRow, PipelineStateRow, CleanupRow,
-                         ProducerStateRow, SparkReceiptRow, SparkCommitRow, PipelineOffsetRow, TrackRow)
+                         ProducerStateRow, SparkReceiptRow, SparkCommitRow, PipelineOffsetRow, KeyframeRow)
 from sqlalchemy import func
 from ..domain import rules
 from ..pipeline.messages import ControlMessage, ProgressMessage
@@ -281,8 +281,8 @@ class CameraController:
                 ).where(*image_filter)).one()
                 clean = checkpoint and checkpoint.finished and checkpoint.last_frame + 1 == total and not any(
                     (checkpoint.summary or {}).get(k) for k in ("pending", "failed", "aggregating", "error"))
-                tracks, indexed = session.execute(select(func.count(TrackRow.id), func.count(TrackRow.indexed_at))
-                    .where(TrackRow.run_id == run.id)).one()
+                tracks, indexed = session.execute(select(func.count(KeyframeRow.id), func.count(KeyframeRow.created_at))
+                    .where(KeyframeRow.run_id == run.id)).one()
                 clean = clean and tracks == indexed == (checkpoint.summary or {}).get("saved", 0)
                 covered = count == total and (not total or (first == 0 and last == total - 1))
                 committed = commit and commit.payload.get("finished") and commit.payload.get("total_frames") == total

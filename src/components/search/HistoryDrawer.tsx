@@ -22,6 +22,7 @@ export function useSearchHistory() {
           patch: {
             mode: h.mode,
             query: h.query,
+            options: h.options ?? {},
             camera: h.camera,
             date: h.date,
             start: h.start,
@@ -48,12 +49,16 @@ function HistoryList() {
           <article className="history-item" key={h.id}>
             <div className="row space-between">
               <Tag tone={h.mode === "image" ? "blue" : "gray"}>
-                {h.mode === "image" ? "Hình ảnh" : "Văn bản"}
+                {h.mode === "video"
+                  ? "Clip"
+                  : h.mode === "image"
+                    ? "Hình ảnh"
+                    : "Văn bản"}
               </Tag>
               <small className="muted">{date(h.time, true)}</small>
             </div>
             <h3>
-              {h.mode === "image" ? h.imageName || "Ảnh tham chiếu" : h.query}
+              {h.mode !== "text" ? h.imageName || "Ảnh tham chiếu" : h.query}
             </h3>
             <p className="small muted">
               {h.camera === "all" ? "Tất cả camera" : h.camera}

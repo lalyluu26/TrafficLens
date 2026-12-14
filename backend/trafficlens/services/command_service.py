@@ -41,11 +41,11 @@ class CommandService:
         self.search = search
         self.trace = trace
 
-    def execute(self, command: Any) -> None:
+    def execute(self, command: Any, *, media: bytes | None = None) -> None:
         outbox: list[ControlMessage] = []
         cleanup: list[str] = []  # run ids whose vectors/thumbnails must go once the transaction commits
         # Slow calls (LLM, text/image embedding by the AI service) happen BEFORE taking the global lock.
-        prepared = self.search.prepare(command.image_b64) if command.type == "search.execute" else None
+        prepared = self.search.prepare(command.image_b64, media) if command.type == "search.execute" else None
         with self.ctx.lock:
             with self.ctx.db.session() as session:
                 # Playback control must not wait for an in-flight AI batch.
@@ -276,16 +276,10 @@ class CommandService:
         try:
             with self.ctx.db.session() as s:
                 tombstone = s.get(CleanupRow, run_id)
-                already_clean = tombstone is not None and tombstone.completed_at is not None
+                if tombstone is None:
+                    return
             self.ctx.vectors.delete_run(run_id)
             self.ctx.store.delete_prefix(f"thumbnails/{run_id}/")
-            from ..infra.ai_client import HttpAiClient
-            if not already_clean and isinstance(self.ctx.ai, HttpAiClient):
-                urls = {self.ctx.settings.ai_service_url, *self.ctx.settings.ai_worker_urls}
-                for url in urls:
-                    HttpAiClient(url, min(5, self.ctx.settings.ai_timeout_seconds)).release_run(run_id)
-            elif not already_clean:
-                self.ctx.ai.release_run(run_id)
             with self.ctx.db.session() as s:
                 # Reconcile a late writer that lost its DB lease during a database restart.
                 TrackRepository(s).delete_run(run_id)
@@ -316,18 +310,12 @@ class CommandService:
     def _search_update(self, s: Session, cmd: c.SearchUpdate, *_: Any) -> None:
         docs = DocumentRepository(s)
         state = SearchState.model_validate(docs.get("search") or {})
-        patch = {name: getattr(cmd.patch, name) for name in cmd.patch.model_fields_set}
+        patch = {name: getattr(cmd.patch, name) for name in cmd.patch.model_fields_set
+                 if getattr(cmd.patch, name) is not None or name == "reference_id"}
         docs.put("search", state.model_copy(update=patch).to_json_dict())
 
     def _search_execute(self, s: Session, cmd: c.SearchExecute, *_: Any, prepared: PreparedQuery | None = None) -> None:
-        parsed = self.search.execute(s, add_history=cmd.history, prepared=prepared)
-        if parsed is not None and parsed.intent == "trace":
-            # "... rồi đi đâu?": trace the best match right away (the user can pick another seed later).
-            q = SearchState.model_validate(DocumentRepository(s).get("search") or {})
-            if q.snapshot_ids:
-                self.trace.start(s, q.snapshot_ids[0], query=q.query)
-            else:
-                DocumentRepository(s).put("trace", None)
+        self.search.execute(s, add_history=cmd.history, prepared=prepared)
 
     def _history_delete(self, s: Session, cmd: c.HistoryDelete, *_: Any) -> None:
         HistoryRepository(s).delete(cmd.id)
@@ -379,7 +367,7 @@ class CommandService:
 
     # ------------------------------------------------------------------ trace (additive)
     def _trace_start(self, s: Session, cmd: c.TraceStart, *_: Any) -> None:
-        self.trace.start(s, cmd.result_id)
+        raise DomainError("Tra cứu toàn cảnh không tạo hành trình phương tiện.")
 
     def _trace_clear(self, s: Session, cmd: c.TraceClear, *_: Any) -> None:
         DocumentRepository(s).put("trace", None)

@@ -1,0 +1,5 @@
+torch==2.8.0
+torchvision==0.23.0
+open-clip-torch==3.3.0
+fastapi>=0.115,<1
+uvicorn>=0.32,<1

@@ -17,8 +17,6 @@ from ..infra.ai_client import AiBackend, HttpAiClient
 from ..infra.bus import EventBus, build_bus
 from ..infra.storage import ObjectStore, build_store
 from ..infra.vectors import VectorIndex
-from ..nlq.llm import LlmQueryParser
-from ..nlq.understanding import QueryUnderstanding
 from ..pipeline.messages import EventMessage, ProgressMessage
 from ..repositories.catalog import CameraRepository
 from ..repositories.library import DocumentRepository
@@ -53,6 +51,7 @@ class Container:
         cls,
         settings: Settings,
         *,
+        seed: bool = True,
         db: Database | None = None,
         store: ObjectStore | None = None,
         vectors: VectorIndex | None = None,
@@ -73,13 +72,8 @@ class Container:
             ai=ai or HttpAiClient(settings.ai_service_url, settings.ai_timeout_seconds),
             topology=topology,
         )
-        llm = (
-            LlmQueryParser(settings.llm_base_url, settings.llm_api_key, settings.llm_model, settings.llm_timeout_seconds)
-            if settings.llm_base_url and settings.llm_model
-            else None
-        )
         controller = CameraController(ctx)
-        search = SearchService(ctx, QueryUnderstanding(topology, llm))
+        search = SearchService(ctx)
         trace = TraceService(ctx)
         monitor = MonitorService(ctx)
         container = cls(
@@ -92,7 +86,8 @@ class Container:
             monitor=monitor,
             state=StateService(ctx, search, monitor),
         )
-        container.seed()
+        if seed:
+            container.seed()
         return container
 
     def seed(self) -> None:
@@ -102,7 +97,7 @@ class Container:
             if docs.get("ui") is None:
                 docs.put("ui", UiState().to_json_dict())
             if docs.get("search") is None:
-                docs.put("search", SearchState(query="xe tải màu trắng").to_json_dict())
+                docs.put("search", SearchState().to_json_dict())
             cameras = CameraRepository(session)
             if self.ctx.settings.seed_cameras and not cameras.ids():
                 for seq, spec in enumerate(self.ctx.topology.cameras, start=1):
@@ -167,4 +162,5 @@ class Container:
     def stop_workers(self) -> None:
         self._stop.set()
         self.monitor.stop()
+        self.search.frames.close()
         self.ctx.bus.close()

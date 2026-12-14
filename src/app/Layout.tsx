@@ -9,6 +9,7 @@ import {
 import { useTrafficLens } from "../hooks/useTrafficLens";
 import { Button, Icon, Tag } from "../components/ui/primitives";
 import type { IconName } from "../components/ui/primitives";
+const demo = import.meta.env.VITE_SERVICE_MODE === "mock";
 const nav: [string, string, IconName][] = [
   ["/overview", "Tổng quan", "dashboard"],
   ["/search", "Tra cứu thông minh", "search"],
@@ -56,24 +57,26 @@ export default function Layout() {
         </Link>
         <div className="nav-group">KHÔNG GIAN LÀM VIỆC</div>
         <nav>
-          {nav.map(([path, label, icon]) => {
-            const active = path.startsWith("/manage")
-              ? main === "manage" || main === "camera"
-              : main === path.slice(1) ||
-                (main === "result" && path === "/search");
-            return (
-              <NavLink
-                key={path}
-                to={path}
-                className={`nav-link ${active ? "active" : ""}`}
-                aria-current={active ? "page" : undefined}
-              >
-                <Icon name={icon} />
-                <span>{label}</span>
-                {path === "/saved" && <small>{s.saved.length}</small>}
-              </NavLink>
-            );
-          })}
+          {nav
+            .filter(([path]) => demo || path !== "/trace")
+            .map(([path, label, icon]) => {
+              const active = path.startsWith("/manage")
+                ? main === "manage" || main === "camera"
+                : main === path.slice(1) ||
+                  (main === "result" && path === "/search");
+              return (
+                <NavLink
+                  key={path}
+                  to={path}
+                  className={`nav-link ${active ? "active" : ""}`}
+                  aria-current={active ? "page" : undefined}
+                >
+                  <Icon name={icon} />
+                  <span>{label}</span>
+                  {path === "/saved" && <small>{s.saved.length}</small>}
+                </NavLink>
+              );
+            })}
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-note">
@@ -118,7 +121,9 @@ export default function Layout() {
             </div>
           </div>
           <div className="topbar-actions">
-            <span className="top-meta">29 tháng 11, 2026 · Dữ liệu mẫu</span>
+            <span className="top-meta">
+              {demo ? "Dữ liệu mẫu" : "Tra cứu video · DFN5B"}
+            </span>
             <Button
               variant="secondary small"
               aria-label="Hướng dẫn giao diện"
@@ -129,13 +134,15 @@ export default function Layout() {
             </Button>
           </div>
         </header>
-        <div className="demo-banner">
-          <Icon name="info" />
-          <span>
-            <strong>Bản mẫu tương tác</strong> · Dữ liệu minh họa; chưa kết nối
-            AI, Kafka hoặc Spark.
-          </span>
-        </div>
+        {demo && (
+          <div className="demo-banner">
+            <Icon name="info" />
+            <span>
+              <strong>Bản mẫu tương tác</strong> · Dữ liệu minh họa; chưa kết
+              nối AI, Kafka hoặc Spark.
+            </span>
+          </div>
+        )}
         <main id="main">
           <Outlet />
         </main>

@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import BinaryIO
 
 import cv2
+import av
+import math
 
 from ..core.errors import DomainError
 from ..core.logging import log_buffer
@@ -53,7 +55,11 @@ def probe_video(path: Path) -> VideoProbe:
         ok, _ = capture.read()
         if not ok or fps <= 0 or frames <= 0 or width <= 0:
             raise DomainError(MSG["upload_unreadable"])
-        duration = max(1, int(-(-frames // fps)))  # ceil, like Math.ceil(video.duration)
+        with av.open(str(path), format="mp4") as media:
+            stream = media.streams.video[0]
+            seconds = (stream.duration * stream.time_base if stream.duration else
+                       media.duration / av.time_base if media.duration else frames / fps)
+            duration = max(1, math.ceil(seconds))
         return VideoProbe(duration=duration, fps=float(fps), width=width, height=height, fourcc=fourcc)
     finally:
         capture.release()

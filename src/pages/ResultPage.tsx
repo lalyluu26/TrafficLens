@@ -33,11 +33,14 @@ export default function ResultPage() {
   const src = s.sources.find((v) => v.id === r?.sourceId),
     cam = s.cameras.find((c) => c.id === r?.cameraId),
     m = s.saved.find((m) => m.id === id),
-    start = Math.max(0, (r?.offset || 0) - 10),
+    start = Math.max(
+      0,
+      Math.min(r?.offset ?? 0, r?.alignmentStart ?? Infinity) - 10,
+    ),
     end = Math.min(
       src?.duration || 0,
       r?.availableUntil || 0,
-      (r?.offset || 0) + 10,
+      Math.max(r?.offset ?? 0, r?.nextOffset ?? 0) + 10,
     );
   useVideoSeekKeys((delta) => {
     setPosition((current) => Math.max(start, Math.min(end, current + delta)));
@@ -47,7 +50,7 @@ export default function ResultPage() {
     setPlaying(false);
   }, [id, r?.offset]);
   // Backend results come with real evidence: the original video drives the position.
-  const live = !!(r?.trackId && src?.objectUrl),
+  const live = !!(r?.thumbnailUrl && src?.objectUrl),
     stop = useCallback(() => setPlaying(false), []);
   useEffect(() => {
     if (!playing || live) return;
@@ -68,7 +71,7 @@ export default function ResultPage() {
     return (
       <PageHead
         title="Không tìm thấy kết quả"
-        subtitle="Kết quả không còn trong dữ liệu mẫu hiện tại."
+        subtitle="Kết quả không còn trong chỉ mục hiện tại."
         actions={
           <Button onClick={() => navigate("/search")}>Về tra cứu</Button>
         }
@@ -125,7 +128,9 @@ export default function ResultPage() {
                 <div className="player-center">
                   <Button
                     variant="player-play"
-                    aria-label="Phát đoạn minh họa"
+                    aria-label={
+                      live ? "Phát video nguồn" : "Phát đoạn minh họa"
+                    }
                     onClick={() => {
                       if (position >= end) setPosition(start);
                       setPlaying(true);
@@ -233,15 +238,39 @@ export default function ResultPage() {
               </div>
             )}
             <h2>{r.title}</h2>
+            {(
+              [
+                ["Cảnh thứ hai", r.nextOffset],
+                ["Đầu clip", r.alignmentStart],
+              ] as const
+            ).map(
+              ([label, at]) =>
+                at !== undefined && (
+                  <Button
+                    key={label}
+                    onClick={() => {
+                      setPosition(at);
+                      setSeekRequest((v) => v + 1);
+                    }}
+                  >
+                    {label} · {at.toFixed(2)} s
+                  </Button>
+                ),
+            )}
             <dl className="meta-list">
               {[
                 ["Camera", `${cam.id} · ${cam.name}`],
                 ["Video nguồn", src.name],
                 ["Thời điểm trong file", time(r.offset)],
-                ["Ngày mô phỏng", date(r.time, true)],
+                [
+                  live ? "Thời điểm ghi hình" : "Ngày mô phỏng",
+                  date(r.time, true),
+                ],
                 [
                   live ? "Điểm xếp hạng" : "Điểm tương đồng mẫu",
-                  `${r.score.toFixed(2)} · Không phải xác suất`,
+                  r.pixelMse !== undefined
+                    ? "MSE " + r.pixelMse.toFixed(2)
+                    : (r.videoScore ?? r.score).toFixed(4),
                 ],
                 ["Dữ liệu đã xử lý tới", time(r.indexedUntil)],
                 ...(r.vehicleType
@@ -291,6 +320,7 @@ export default function ResultPage() {
                         type: "search.update",
                         patch: {
                           mode: "image",
+                          options: {},
                           referenceId: r.id,
                           imageName: `Khung hình ${r.cameraId} tại ${time(r.offset)}`,
                           executed: false,
@@ -351,8 +381,7 @@ export default function ResultPage() {
               </Button>
             </div>
             <p className="small muted section-gap">
-              Tìm cảnh tương tự hỗ trợ tra cứu nhiều nguồn; không xác nhận cùng
-              một phương tiện.
+              Tìm cảnh tương tự trên các khung hình đã lập chỉ mục.
             </p>
           </div>
         </aside>

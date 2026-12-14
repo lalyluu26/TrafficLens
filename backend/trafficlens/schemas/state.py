@@ -15,7 +15,7 @@ from .base import ApiModel, optional
 CameraStatus = Literal["ready", "playing", "pausing", "paused", "finished"]
 RunStatus = Literal["waiting", "playing", "pausing", "paused", "processing", "played"]
 ProcessingMode = Literal["offline", "streaming"]
-SearchMode = Literal["text", "image"]
+SearchMode = Literal["text", "image", "video"]
 SortMode = Literal["relevance", "newest", "oldest"]
 Intent = Literal["search", "count", "trace"]
 MotionFilter = Literal["moving", "stopped"]
@@ -57,7 +57,7 @@ class Camera(ApiModel):
     id: str
     name: str
     location: str
-    fps: int
+    fps: float
     state: CameraStatus
     playlist: list[PlaybackRun] = Field(default_factory=list)
 
@@ -68,7 +68,12 @@ class SearchResult(ApiModel):
     source_id: str
     camera_id: str
     title: str
-    offset: int
+    offset: float
+    next_offset: float | None = optional()
+    video_score: float | None = optional()
+    pixel_mse: float | None = optional()
+    alignment_start: float | None = optional()
+    alignment_error: float | None = optional()
     available_until: int
     indexed_until: int
     time: str
@@ -122,7 +127,7 @@ class ParsedQuery(ApiModel):
     filters: QueryFilters = Field(default_factory=QueryFilters)
     semantic_text: str | None = None
     limit: int = 60
-    parser: Literal["rules", "llm"] = "rules"
+    parser: Literal["rules", "llm", "dfn5b"] = "rules"
     notes: list[str] = Field(default_factory=list)
 
 
@@ -133,7 +138,28 @@ class SearchStats(ApiModel):
     by_color: dict[str, int] = Field(default_factory=dict)
 
 
+class RetrievalOptions(ApiModel):
+    next_query: str = Field(default="", max_length=4096)
+    min_gap: float = Field(default=0.001, ge=0, le=3600)
+    max_gap: float = Field(default=60, ge=0, le=3600)
+    radius: float = Field(default=2, ge=0)
+    weight: float = Field(default=0, ge=0, le=1)
+    top_k: int = Field(default=50, ge=1, le=100)
+    ocr: str = Field(default="", max_length=1000)
+    asr: str = Field(default="", max_length=1000)
+    objects: dict[str, int] = Field(default_factory=dict)
+    expand: bool = False
+    translate_vi: bool = False
+    pixel: bool = False
+    verify: bool = False
+    video_id: str = ""
+    models: list[str] | None = None
+    weights: dict[str, float] | None = None
+    collections: list[str] | None = None
+
+
 class SearchState(ApiModel):
+    options: RetrievalOptions = Field(default_factory=RetrievalOptions)
     mode: SearchMode = "text"
     query: str = ""
     camera: str = "all"
@@ -141,7 +167,7 @@ class SearchState(ApiModel):
     start: str = ""
     end: str = ""
     sort: SortMode = "relevance"
-    group: bool = True
+    group: bool = False
     image_name: str = ""
     reference_id: str | None = None
     executed: bool = False
@@ -156,6 +182,7 @@ class SearchState(ApiModel):
 
 
 class SearchHistory(ApiModel):
+    options: RetrievalOptions = Field(default_factory=RetrievalOptions)
     id: str
     mode: SearchMode
     query: str

@@ -9,7 +9,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -43,8 +43,8 @@ class Settings(BaseSettings):
     s3_bucket: str = "trafficlens"
     s3_region: str = "us-east-1"
     qdrant_url: str = "http://localhost:6333"
-    qdrant_collection: str = "tracks"
-    vector_dim: int = 512
+    qdrant_collection: str = "tl_dfn5b_378_webp_v1"
+    vector_dim: int = 1024
 
     # --- Streaming -----------------------------------------------------------------------------
     bus_backend: str = "kafka"  # "kafka" or "memory" (tests / single-process)
@@ -105,6 +105,21 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 20.0
     search_limit: int = 120
     semantic_min_score: float = 0.18
+
+    # Full-scene retrieval is the only live pipeline.
+    retrieval_enabled: bool = True
+    retrieval_max_inflight: int = Field(default=32, ge=0)
+    retrieval_interval_ms: int = Field(default=2000, ge=250, le=60000)
+    retrieval_encoder_url: str = "http://127.0.0.1:18080"
+    retrieval_translation: bool = False
+    retrieval_sources: Path | None = None
+    retrieval_expand: bool = False
+    retrieval_catalog: Path | None = None
+
+    @field_validator("retrieval_catalog", "retrieval_sources", mode="before")
+    @classmethod
+    def optional_catalog(cls, value):
+        return value or None
 
 
 @lru_cache

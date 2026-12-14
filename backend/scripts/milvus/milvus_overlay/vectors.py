@@ -187,6 +187,15 @@ class MilvusVectorIndex:
                 time.sleep(settings.connect_delay_seconds)
         raise AssertionError("unreachable")
 
+    def frame_index(self, suffix: str, dim: int) -> "MilvusVectorIndex":
+        frames = MilvusVectorIndex(
+            self.client, f"{self.collection}_frames_{suffix}", dim,
+            consistency_level=self.consistency_level, hnsw_m=16, hnsw_ef_construction=200,
+            search_ef=self.search_ef, num_partitions=self.num_partitions, timeout=self.timeout,
+        )
+        frames.ensure()
+        return frames
+
     def ensure(self) -> None:
         if self.client.has_collection(self.collection, timeout=self.timeout):
             self._check_schema()

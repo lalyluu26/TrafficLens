@@ -41,8 +41,12 @@ class FrameMessage(BaseModel):
     batch_id: str | None = None
     width: int = 0
     height: int = 0
-    jpeg_b64: str = ""
-    final: bool = False  # end-of-run marker: flush all open tracks of this run
+    jpeg_b64: str = ""  # backwards-compatible envelope, unused for DFN5B
+    webp_b64: str = ""
+    source_frame_no: int | None = Field(default=None, ge=0)
+    pts: int | None = None
+    interval_ms: int | None = None
+    final: bool = False  # end-of-run marker: close the contiguous frame sequence
     duration: int = 0
 
 

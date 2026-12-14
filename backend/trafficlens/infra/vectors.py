@@ -1,4 +1,4 @@
-"""Qdrant vector index for track appearance embeddings (CLIP space, also used for Re-ID matching)."""
+"""Qdrant full-frame index. track_id remains the stable payload key for existing clients."""
 
 from __future__ import annotations
 
@@ -89,7 +89,7 @@ class VectorIndex:
                     self.client.create_collection(
                         self.collection,
                         vectors_config=models.VectorParams(size=self.dim, distance=models.Distance.COSINE),
-                        hnsw_config=models.HnswConfigDiff(m=16, ef_construct=128),
+                        hnsw_config=models.HnswConfigDiff(m=16, ef_construct=200),
                     )
                     for field, schema in (
                         ("camera_id", models.PayloadSchemaType.KEYWORD),
@@ -101,12 +101,25 @@ class VectorIndex:
                         ("last_ts", models.PayloadSchemaType.FLOAT),
                     ):
                         self.client.create_payload_index(self.collection, field, schema)
+                config = self.client.get_collection(self.collection).config.params.vectors
+                if not isinstance(config, models.VectorParams) or (config.size, config.distance) != (self.dim, models.Distance.COSINE):
+                    raise ValueError("Incompatible collection. Use an empty DFN5B namespace and replay sources.")
                 return
+            except ValueError:
+                raise
             except Exception as exc:  # qdrant not up yet in docker-compose
                 if attempt == retries:
                     raise
                 logger.warning("Qdrant not ready (%s/%s): %s", attempt, retries, exc)
                 time.sleep(delay)
+
+    def frame_index(self, suffix: str, dim: int) -> "VectorIndex":
+        frames = VectorIndex(self.client, f"{self.collection}_frames_{suffix}", dim)
+        frames.ensure(retries=1)
+        config = self.client.get_collection(frames.collection).config.params.vectors
+        if not isinstance(config, models.VectorParams) or config.size != dim or config.distance != models.Distance.COSINE:
+            raise ValueError("Incompatible frame collection")
+        return frames
 
     @timed("vector_database", "index")
     def upsert(self, track_id: str, vector: list[float], payload: dict[str, Any]) -> None:
@@ -128,7 +141,7 @@ class VectorIndex:
             query_filter=flt.to_qdrant() if flt else None,
             limit=limit,
             with_payload=True,
-            search_params=models.SearchParams(hnsw_ef=128),
+            search_params=models.SearchParams(hnsw_ef=max(128, limit)),
         )
         return [VectorHit(str(p.payload["track_id"]), float(p.score), dict(p.payload)) for p in response.points]
 
