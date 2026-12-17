@@ -8,12 +8,15 @@ import type {
 import { norm } from "../utils/format";
 export const activeRun = (c: Camera) =>
   c.playlist.find(
-    (p) => p.mode !== "offline" && ["playing", "paused"].includes(p.status),
+    (p) => p.mode !== "offline" && ["playing", "pausing", "paused"].includes(p.status),
   );
 export const queue = (c: Camera) =>
-  c.playlist.filter((p) => p.status === "waiting");
+  c.playlist.filter((p) => p.status === "waiting" && p.mode !== "offline");
 export const isComplete = (s: AppState, p: PlaybackRun) =>
   p.status === "played" &&
+  (!p.progress?.committed || p.progress.committed.finished === true) &&
+  !Object.values(p.progress || {}).some((stage) => stage.error) &&
+  !p.database?.failed && !p.database?.error && !p.database?.pending && !p.database?.aggregating &&
   p.indexed >=
     (s.sources.find((v) => v.id === p.sourceId)?.duration || Infinity);
 export const historyRuns = (s: AppState, c: Camera) =>
@@ -21,9 +24,32 @@ export const historyRuns = (s: AppState, c: Camera) =>
 export const databaseFrames = (s: AppState) =>
   s.cameras.reduce(
     (n, c) =>
-      n + c.playlist.reduce((m, p) => m + Math.floor(p.indexed * c.fps), 0),
+      n + c.playlist.reduce((m, p) => m + (stageFrames(p, "indexed", c.fps) ?? 0), 0),
     0,
   );
+export function stageFrames(p: PlaybackRun | undefined, stage: "camera" | "kafka" | "spark" | "ai" | "indexed", fps: number): number | undefined {
+  if (!p) return 0;
+  const seconds = stage === "camera" ? p.elapsed : p[stage] ?? 0;
+  if (p.progress) return p.progress[stage]?.frames ?? (seconds === 0 ? 0 : undefined);
+  return Math.floor(seconds * fps); // Local simulation only.
+}
+
+export function pipelineStatus(p: PlaybackRun | undefined): string {
+  if (!p || p.status === "waiting") return "Chưa bắt đầu phát";
+  const error = Object.values(p.progress || {}).find(s => s.error)?.error || p.database?.error;
+  if (error) return `Cần xử lý lỗi: ${error}`;
+  if (p.status === "pausing") return "Đang tạm dừng — chờ Simulator xác nhận";
+  if (p.status === "paused") return "Đã tạm dừng nguồn phát; pipeline vẫn xử lý dữ liệu tồn đọng";
+  if (!p.progress?.committed) return p.status === "played" ? "Lượt cũ đã hoàn tất; chưa có thống kê checkpoint mới" : "Đang xử lý";
+  if (!p.progress.camera?.finished) return p.mode === "offline" ? "Đang lấy frame video Offline" : "Đang phát video";
+  if (!p.progress.kafka?.finished) return "Video đã hết; chờ Kafka xác nhận";
+  if (!p.progress.spark?.finished) return "Video đã hết; chờ Spark tiếp nhận";
+  if (!p.progress.ai?.finished) return "Video đã hết; AI đang xử lý dữ liệu tồn đọng";
+  if (!p.progress.indexed?.finished || p.database?.pending || p.database?.failed || p.database?.aggregating)
+    return "AI đã xong; đang lưu kết quả";
+  if (!p.progress.committed.finished) return "Kết quả đã lưu; chờ Spark ghi offset/checkpoint";
+  return p.status === "played" ? "Toàn bộ pipeline đã hoàn tất" : "Đã xác nhận checkpoint; đang xác nhận hoàn tất";
+}
 export function resetReason(s: AppState, p: PlaybackRun): string {
   if (p.mode === "offline") return "Chỉ áp dụng cho lượt Streaming.";
   if (!isComplete(s, p)) return "Chỉ Reset khi đã phát và xử lý AI hoàn tất.";

@@ -1,4 +1,4 @@
-"""Micro-batch processing executed by the Spark Structured Streaming driver (``spark/stream_job.py``).
+"""Micro-batch processing executed by durable AI workers (``spark/stream_job.py``).
 
 For each micro-batch of ``tl.frames``: drop frames of runs that were reset/removed, send frames to the AI
 service in event order per run, aggregate detections into tracks, persist finalised tracks (PostgreSQL +
@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import logging
 import time
+import uuid
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import datetime, timedelta
@@ -19,6 +20,7 @@ from typing import Any
 from sqlalchemy import select, update
 
 from ..core.config import Settings
+from ..core.performance import context, current_context, enabled, identity, measure, timed, wall_latency
 from ..core.util import parse_iso, uid, utcnow
 from ..db.models import CameraRow, RunRow, TrackRow
 from ..db.session import Database
@@ -30,6 +32,7 @@ from ..infra.vectors import VectorIndex
 from .aggregation import FinalTrack, Observation, TrackAggregator
 from .linking import CrossCameraLinker, LinkWeights, TrackSignature
 from .messages import EventMessage, FrameMessage, ProgressMessage
+from .latency import image_ack_latency
 
 logger = logging.getLogger(__name__)
 
@@ -47,13 +50,11 @@ class TrackSink:
     def write(self, tracks: Iterable[FinalTrack]) -> int:
         written = 0
         for track in tracks:
-            try:
-                self._write_one(track)
-                written += 1
-            except Exception:
-                logger.exception("Could not persist track %s", track.track_id)
+            self._write_one(track)
+            written += 1
         return written
 
+    @timed("storage", "persist_track", identify_arg=1)
     def _write_one(self, t: FinalTrack) -> None:
         track_id = t.track_id
         thumb_key = None
@@ -78,18 +79,18 @@ class TrackSink:
         }
         signature = TrackSignature(track_id, t.camera_id, t.vehicle_type, t.plate, t.plate_conf,
                                    payload["first_ts"], payload["last_ts"])
-        with self.db.session() as session:
+        with measure("database", "read_cameras", implementation=self.db.engine.dialect.name), self.db.session() as session:
             cameras = list(session.scalars(select(CameraRow.id)))
         link = self.linker.best_previous(signature, t.embedding, cameras, self.settings.link_threshold, exclude=[track_id])
-        global_id, link_score = uid("g"), None
+        global_id, link_score = "g_" + uuid.uuid5(uuid.NAMESPACE_URL, track_id).hex, None
         if link is not None:
             previous, link_score = link
-            global_id = previous.global_id or uid("g")
+            global_id = previous.global_id or "g_" + uuid.uuid5(uuid.NAMESPACE_URL, previous.track_id).hex
             if previous.global_id is None:
                 self._set_global(previous.track_id, global_id)
         payload["global_id"] = global_id
         self.vectors.upsert(track_id, t.embedding, payload)
-        with self.db.session() as session:
+        with measure("database", "write_track", implementation=self.db.engine.dialect.name, input_count=1, unit="tracks"), self.db.session() as session:
             session.merge(
                 TrackRow(
                     id=track_id,
@@ -119,6 +120,7 @@ class TrackSink:
                     global_id=global_id,
                     link_score=link_score,
                     path=t.path,
+                    indexed_at=utcnow(),
                     created_at=utcnow(),
                 )
             )
@@ -219,15 +221,8 @@ class BatchProcessor:
             images = [f for f in run_frames if not f.final]
             final = next((f for f in run_frames if f.final), None)
             if images:
-                try:
-                    self._process_images(run_id, head, images)
-                except Exception as exc:  # unexpected (database, bus...): report it, never block the run
-                    logger.exception("Batch failed for run %s", run_id)
-                    last = images[-1]
-                    self._progress(last, "spark", last.offset_ms // 1000, 0, error=f"Lỗi xử lý {run_id}: {exc}")
+                self._process_images(run_id, head, images)
             if final is not None:
-                # The end-of-run marker is always handled, even if some frames failed above:
-                # otherwise the run would never become "played" and the camera would stay stuck.
                 self._finish_run(run_id, head, final)
 
     def _process_run(self, run_id: str, frames: list[FrameMessage]) -> None:
@@ -240,37 +235,54 @@ class BatchProcessor:
         if final is not None:
             self._finish_run(run_id, head, final)
 
+    @timed("pipeline", "process_run_images", count_arg=3, identify_arg=2)
     def _process_images(self, run_id: str, head: FrameMessage, images: list[FrameMessage]) -> None:
-        self._progress(head, "spark", images[-1].offset_ms // 1000, len(images))
+        self._progress(images[-1], "spark", images[-1].offset_ms // 1000, len(images))
         size = max(1, self.settings.ai_batch_size)
-        skipped = 0
         for start in range(0, len(images), size):
             chunk = images[start : start + size]
-            detected = self._detect_with_retry(run_id, chunk)
+            with context(**{**identity(head), "frame_no": None}):
+                with measure("pipeline", "frame_chunk", input_count=len(chunk), unit="frames",
+                             frame_nos=[f.frame_no for f in chunk]) as outcome:
+                    detected = self._detect_with_retry(run_id, chunk)
+                    if enabled():
+                        try:
+                            if detected is None:
+                                outcome.update(status="error", failed_frames=len(chunk))
+                            elif sorted(int(r["frameNo"]) for r in detected) == sorted(f.frame_no for f in chunk):
+                                # Response coverage, not persistence or unique lifetime frames.
+                                outcome.update(success_frames=len(chunk))
+                            else:
+                                outcome.update(status="incomplete", unresolved_frames=len(chunk))
+                        except Exception:
+                            outcome.update(status="incomplete", unresolved_frames=len(chunk))
             if detected is None:
-                skipped += len(chunk)
+                raise RuntimeError(f"AI exhausted retries for {run_id}; batch remains uncommitted")
             else:
+                if sorted(int(r["frameNo"]) for r in detected) != sorted(f.frame_no for f in chunk):
+                    raise RuntimeError(f"Incomplete AI response for {run_id}")
                 by_no = {f.frame_no: f for f in chunk}
                 for result in detected:
                     frame = by_no.get(int(result["frameNo"]))
                     if frame is not None:
                         self._observe(frame, result.get("detections", []))
             last = chunk[-1]
-            # Progress advances even over a skipped chunk: those seconds are reported, not silently lost.
-            self._progress(head, "ai", last.offset_ms // 1000, len(chunk))
+            self._progress(last, "ai", last.offset_ms // 1000, len(chunk))
             written = self.sink.write(self.aggregator.expire(run_id, last.offset_ms))
             indexed_until = max(0, int((last.offset_ms - self.aggregator.timeout_ms) // 1000))
-            latency = max(0.0, time.time() - last.produced_at) if last.mode == "streaming" else None
-            self._progress(head, "indexed", indexed_until, len(chunk), latency=latency)
+            self._progress(last, "indexed", indexed_until, len(chunk))
+            if detected is not None:
+                acknowledged = time.time()
+                for frame in chunk:
+                    wall_latency(frame.produced_at, acknowledged, operation="produced_to_chunk_progress",
+                                 **identity(frame), input_count=1, unit="frames",
+                                 boundary="post-JPEG produced_at to chunk progress; track visibility not guaranteed")
+                    if frame.performance_created_at is not None:
+                        wall_latency(frame.performance_created_at, acknowledged, operation="created_to_chunk_progress",
+                                     **identity(frame), input_count=1, unit="frames",
+                                     boundary="sampled retrieve start to chunk progress; not searchable-track latency")
             if written:
                 self._event("Vector Database", f"Đã lập chỉ mục {written} phương tiện từ {head.camera_id}.")
-        if skipped:
-            self._event(
-                "AI Service",
-                f"Bỏ qua {skipped}/{len(images)} khung hình của {head.camera_id} ({run_id}) vì AI không phản hồi.",
-                level="error",
-            )
-
     def _detect_with_retry(self, run_id: str, chunk: list[FrameMessage]) -> list[dict[str, Any]] | None:
         payload = [
             {
@@ -280,25 +292,26 @@ class BatchProcessor:
                 "jpegB64": f.jpeg_b64,
                 "width": f.width,
                 "height": f.height,
+                **({"cameraId": f.camera_id, "sourceId": f.source_id, "mode": f.mode,
+                    "batchId": str(current_context().get("batch_id", "")) or None} if enabled() else {}),
             }
             for f in chunk
         ]
         attempts = max(1, self.settings.ai_retries)
         for attempt in range(1, attempts + 1):
             try:
-                return self.ai.detect(payload)
+                with measure("ai_client", "detect_attempt", attempt=attempt, input_count=len(chunk), unit="frames"):
+                    return self.ai.detect(payload)
             except Exception as exc:
                 logger.warning("AI detect failed for %s (attempt %s/%s): %s", run_id, attempt, attempts, exc)
                 if attempt < attempts:
-                    time.sleep(self.settings.ai_retry_backoff_seconds * attempt)
+                    with measure("ai_client", "retry_backoff", attempt=attempt):
+                        time.sleep(self.settings.ai_retry_backoff_seconds * attempt)
         return None
 
+    @timed("pipeline", "finish_run", identify_arg=3)
     def _finish_run(self, run_id: str, head: FrameMessage, final: FrameMessage) -> None:
-        written = 0
-        try:
-            written = self.sink.write(self.aggregator.flush(run_id))
-        except Exception:
-            logger.exception("Could not flush the last tracks of run %s", run_id)
+        written = self.sink.write(self.aggregator.flush(run_id))
         try:
             self.ai.release_run(run_id)
         except Exception:
@@ -335,15 +348,21 @@ class BatchProcessor:
             )
 
     # ------------------------------------------------------------------ helpers
+    @timed("database", "read_live_runs")
     def _live_runs(self, run_ids: set[str]) -> set[str]:
         ids = run_ids | set(self.aggregator.open_runs())
         with self.db.session() as session:
             return set(session.scalars(select(RunRow.id).where(RunRow.id.in_(ids))))
 
-    def _progress(self, frame: FrameMessage, stage: str, value: int, frames: int, *, latency: float | None = None,
+    def _progress(self, frame: FrameMessage, stage: str, value: int, frames: int, *,
                   finished: bool = False, error: str | None = None) -> None:
         msg = ProgressMessage(run_id=frame.run_id, camera_id=frame.camera_id, stage=stage, value=value,  # type: ignore[arg-type]
-                              frames=frames, latency_seconds=latency, finished=finished, error=error)
+                              frames=frames, finished=finished, error=error)
+        if stage == "indexed" and frames > 0 and not frame.final:
+            msg.latency_kind = "batch_frame_ack"
+            msg.latency_produced_at = frame.produced_at
+            msg.latency_seconds = image_ack_latency(frame.produced_at, msg.at)
+        msg.total_frames = frame.frame_no if frame.final else frame.frame_no + 1
         self.bus.publish(self.settings.topic_progress, frame.camera_id, msg.model_dump())
 
     def _event(self, component: str, message: str, level: str = "info") -> None:

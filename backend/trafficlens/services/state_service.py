@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.util import iso, utcnow
-from ..db.models import CameraRow, RunRow, SourceRow
+from ..db.models import CameraRow, RunRow, SourceRow, PipelineStateRow
 from ..repositories.catalog import CameraRepository, SourceRepository
 from ..repositories.library import (
     CollectionRepository,
@@ -29,6 +30,8 @@ from ..schemas.state import (
 from .context import AppContext
 from .monitor_service import MonitorService
 from .results import ResultMapper
+from ..simulator.checkpoint import frame_statistics
+from ..pipeline.spark_progress import receipt_statistics
 from .search_service import SearchService
 
 
@@ -58,10 +61,17 @@ class StateService:
         if trace:
             result_ids.extend(step.result_id for step in trace.steps)
         results = self.mapper.load(session, result_ids, self.search.scores(session))
+        database_summaries = dict(session.execute(select(PipelineStateRow.run_id, PipelineStateRow.summary)).all())
+        frame_stats = {}
+        for row in session.scalars(select(RunRow)):
+            counters = frame_statistics(session, row.id)
+            if counters is not None:
+                counters['spark'] = receipt_statistics(session, row.id)
+                frame_stats[row.id] = counters
 
         return AppState(
             sources=[self._source(row) for row in SourceRepository(session).list()],
-            cameras=[self._camera(row) for row in CameraRepository(session).list()],
+            cameras=[self._camera(row, database_summaries, frame_stats) for row in CameraRepository(session).list()],
             search=search,
             history=[
                 SearchHistory.model_validate({**row.payload, "id": row.id, "time": iso(row.time)})
@@ -94,8 +104,7 @@ class StateService:
             recorded_at=iso(row.recorded_at),
         )
 
-    @staticmethod
-    def _run(row: RunRow) -> PlaybackRun:
+    def _run(self, row: RunRow, summary: dict | None = None, counters: dict | None = None) -> PlaybackRun:
         return PlaybackRun(
             id=row.id,
             source_id=row.source_id,
@@ -108,14 +117,17 @@ class StateService:
             kafka=row.kafka,
             spark=row.spark,
             ai=row.ai,
+            progress=row.progress or {},
+            database=summary,
+            frame_statistics=counters,
         )
 
-    def _camera(self, row: CameraRow) -> Camera:
+    def _camera(self, row: CameraRow, summaries: dict, counters: dict) -> Camera:
         return Camera(
             id=row.id,
             name=row.name,
             location=row.location,
             fps=row.fps,
             state=row.state,  # type: ignore[arg-type]
-            playlist=[self._run(r) for r in sorted(row.runs, key=lambda r: r.seq)],
+            playlist=[self._run(r, summaries.get(r.id), counters.get(r.id)) for r in sorted(row.runs, key=lambda r: r.seq)],
         )

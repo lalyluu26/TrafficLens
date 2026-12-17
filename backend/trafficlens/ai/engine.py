@@ -19,6 +19,7 @@ import cv2
 import numpy as np
 
 from ..domain.vocabulary import COLOR_PROMPTS, PERSON_COLOR_PROMPTS
+from ..core.performance import context, identity, measure, timed
 from .models import Detector, ImageEmbedder, PlateReader, TextEmbedder
 
 logger = logging.getLogger(__name__)
@@ -74,6 +75,7 @@ class TrackerFactory:
         )
 
 
+@timed("tracking", "update")
 def update_tracker(tracker, detections: list[Detection], timestamp: float):
     import supervision as sv
 
@@ -126,6 +128,7 @@ class InferenceEngine:
         self._person_color_vectors = image_embedder.embed_prompts([PERSON_COLOR_PROMPTS[c] for c in self._color_names])
 
     # ------------------------------------------------------------------ public API
+    @timed("ai", "batch", count_arg=1, identify_arg=1)
     def detect(self, frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
         frames = sorted(frames, key=lambda f: (f["runId"], int(f["frameNo"])))
         out: list[dict[str, Any]] = []
@@ -135,8 +138,10 @@ class InferenceEngine:
             for frame in frames:
                 image = decode(frame["jpegB64"])
                 state = self._state(frame["runId"])
-                found = without_riders(self.detector.detect(image))
-                tracked = update_tracker(state.tracker, found, int(frame["offsetMs"]) / 1000.0)
+                with context(**identity(frame)):
+                    with measure("detection", "detect", implementation=type(self.detector).__name__, input_count=1, unit="frames"):
+                        found = without_riders(self.detector.detect(image))
+                    tracked = update_tracker(state.tracker, found, int(frame["offsetMs"]) / 1000.0)
                 h, w = image.shape[:2]
                 detections = []
                 for track_no, cls, conf, box in tracked:
@@ -157,8 +162,18 @@ class InferenceEngine:
             self._describe(pending)
         return out
 
+    @timed("text_embedding", "embed", count_arg=1, implementation=lambda engine: type(engine.text_embedder).__name__)
     def embed_text(self, texts: list[str]) -> list[list[float]]:
         return self.text_embedder.embed_texts(texts).astype(float).tolist()
+
+    @timed("image_embedding", "embed_uploaded_image", implementation=lambda engine: type(engine.image_embedder).__name__)
+    def embed_image(self, image_b64: str) -> list[float]:
+        try:
+            image = decode(image_b64)
+        except cv2.error as exc:
+            raise ValueError("Ảnh tải lên không đọc được") from exc
+        with self._lock:
+            return self.image_embedder.embed_images([image])[0].astype(float).tolist()
 
     def release(self, run_id: str) -> None:
         with self._lock:
@@ -190,7 +205,8 @@ class InferenceEngine:
     def _describe(self, pending: list[tuple[dict[str, Any], np.ndarray]]) -> None:
         if not pending:
             return
-        vectors = self.image_embedder.embed_images([crop for _, crop in pending])
+        with measure("image_embedding", "embed", implementation=type(self.image_embedder).__name__, input_count=len(pending), unit="crops"):
+            vectors = self.image_embedder.embed_images([crop for _, crop in pending])
         person = np.array([det["cls"] == "person" for det, _ in pending])[:, None]
         sims = np.where(person, vectors @ self._person_color_vectors.T, vectors @ self._color_vectors.T) * 100.0
         probs = np.exp(sims - sims.max(axis=1, keepdims=True))
@@ -205,7 +221,8 @@ class InferenceEngine:
             }
             if self.plate_reader is not None and crop.shape[0] >= 64 and det["cls"] not in ("bicycle", "person"):
                 try:
-                    reading = self.plate_reader.read(crop)
+                    with measure("ocr", "read", implementation=type(self.plate_reader).__name__, input_count=1, unit="crops"):
+                        reading = self.plate_reader.read(crop)
                 except Exception:
                     logger.exception("OCR failed")
                     reading = None
@@ -215,7 +232,9 @@ class InferenceEngine:
 
 
 def decode(jpeg_b64: str) -> np.ndarray:
-    data = np.frombuffer(base64.b64decode(jpeg_b64), dtype=np.uint8)
+    data = np.frombuffer(base64.b64decode(jpeg_b64, validate=True), dtype=np.uint8)
+    if not data.size:
+        raise ValueError("Ảnh trống")
     image = cv2.imdecode(data, cv2.IMREAD_COLOR)
     if image is None:
         raise ValueError("Khung hình JPEG không hợp lệ")

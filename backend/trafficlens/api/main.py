@@ -15,7 +15,7 @@ from ..core.config import Settings, get_settings
 from ..core.errors import DomainError, ServiceUnavailableError
 from ..core.logging import configure_logging
 from .container import Container
-from .routers import commands, media, state, videos
+from .routers import commands, media, state, videos, orchestration
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +59,7 @@ def create_app(
         logger.warning("Dependency unavailable: %s", exc.message)
         return JSONResponse(status_code=503, content={"detail": exc.message})
 
-    for router in (state.router, commands.router, videos.router, media.router):
+    for router in (state.router, commands.router, videos.router, media.router, orchestration.router):
         app.include_router(router, prefix=settings.api_prefix)
 
     @app.get(f"{settings.api_prefix}/health")
@@ -81,6 +81,18 @@ def create_app(
             status_code=200 if healthy else 503,
             content={"status": "ok" if healthy else "degraded", "checks": checks},
         )
+
+    @app.get(f"{settings.api_prefix}/pipeline/health")
+    def pipeline_health(request: Request):
+        container = request.app.state.container
+        monitor = container.monitor
+        monitor.probe()
+        checks = {name: bool(monitor._probes.get(name)) for name in ("database", "vectors", "store", "kafka")}
+        checks["workers"] = bool(monitor.worker_health) and all(w["healthy"] for w in monitor.worker_health)
+        checks["spark"] = monitor._heartbeat("spark.heartbeat") == "ok"
+        checks["simulator"] = monitor._heartbeat("simulator.heartbeat") == "ok"
+        return {"ready": all(checks.values()), "checks": checks, "workers": monitor.worker_health,
+                "kafka_lag": monitor.kafka_lag}
 
     return app
 

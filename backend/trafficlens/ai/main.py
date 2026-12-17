@@ -5,12 +5,14 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
+import cv2
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from ..core.config import get_settings
 from ..core.logging import configure_logging
+from ..core.performance import context
 from .engine import InferenceEngine, TrackerFactory
 from .models import ClipImageEmbedder, MultilingualTextEmbedder, PaddlePlateReader, YoloDetector
 
@@ -28,6 +30,10 @@ class FrameIn(_Model):
     jpeg_b64: str
     width: int = 0
     height: int = 0
+    camera_id: str | None = None
+    source_id: str | None = None
+    mode: str | None = None
+    batch_id: str | None = None
 
 
 class DetectRequest(_Model):
@@ -36,6 +42,10 @@ class DetectRequest(_Model):
 
 class TextRequest(_Model):
     texts: list[str]
+
+
+class ImageRequest(_Model):
+    image_b64: str = Field(max_length=14_000_000)
 
 
 class ReleaseRequest(_Model):
@@ -55,15 +65,56 @@ def build_engine() -> InferenceEngine:
     )
 
 
+def build_worker_vectors(settings):
+    from ..infra.vectors import VectorIndex
+    return VectorIndex.connect(settings.qdrant_url, settings.qdrant_collection, settings.vector_dim)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     configure_logging()
     app.state.engine = build_engine()
+    from ..db.session import Database
+    from ..infra.storage import build_store
+    from ..infra.vectors import VectorIndex
+    from ..infra.bus import build_bus
+    from ..pipeline.worker import RunWorker
+    s = get_settings()
+    db = Database(s.database_url)
+    db.create_schema()
+    bus = build_bus(s.bus_backend, s.kafka_bootstrap, "trafficlens-ai-worker")
+    app.state.worker = RunWorker(s, db, app.state.engine, build_store(s),
+        build_worker_vectors(s), bus)
+    import os
+    import threading
+    import time
+    stopping = threading.Event()
+    def watchdog():
+        while not stopping.wait(5):
+            since = app.state.worker.active_since
+            if since is not None and time.monotonic() - since > s.ai_timeout_seconds + 30:
+                logger.critical("Worker processing deadline exceeded; restart from durable checkpoint")
+                os._exit(1)  # Docker restarts the process; uncommitted work is replayed safely.
+    threading.Thread(target=watchdog, name="worker-watchdog", daemon=True).start()
     logger.info("AI service ready")
     yield
+    stopping.set()
+    bus.close()
 
 
 app = FastAPI(title="TrafficLens AI Service", version="1.0.0", lifespan=lifespan)
+
+
+class PipelineRequest(BaseModel):
+    frames: list[dict] = Field(min_length=1, max_length=256)
+
+
+@app.post("/v1/pipeline")
+def pipeline(body: PipelineRequest, request: Request) -> dict:
+    try:
+        return request.app.state.worker.process(body.frames)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 def _engine(request: Request) -> InferenceEngine:
@@ -81,7 +132,17 @@ def detect(body: DetectRequest, request: Request) -> dict:
 
 @app.post("/v1/embed/text")
 def embed_text(body: TextRequest, request: Request) -> dict:
-    return {"vectors": _engine(request).embed_text(body.texts)}
+    request_id = request.headers.get("X-TL-Performance-Request", "")[:128] or None
+    with context(request_id=request_id):
+        return {"vectors": _engine(request).embed_text(body.texts)}
+
+
+@app.post("/v1/embed/image")
+def embed_image(body: ImageRequest, request: Request) -> dict:
+    try:
+        return {"vector": _engine(request).embed_image(body.image_b64)}
+    except (ValueError, cv2.error) as exc:
+        raise HTTPException(status_code=400, detail="Ảnh tải lên không hợp lệ hoặc không đọc được.") from exc
 
 
 @app.post("/v1/runs/release")
@@ -94,4 +155,7 @@ def release(body: ReleaseRequest, request: Request) -> dict:
 def health(request: Request) -> dict:
     if getattr(request.app.state, "engine", None) is None:
         raise HTTPException(status_code=503, detail="loading")
-    return {"status": "ok"}
+    import socket
+    worker = request.app.state.worker
+    return {"status": "ok", "worker_id": socket.gethostname(), "active_run": worker.active_run,
+            "last_error": worker.last_error, "last_success": worker.last_success}

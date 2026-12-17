@@ -12,6 +12,8 @@ Query plan for one ``search.execute``:
 
 from __future__ import annotations
 
+from ..core.performance import emit, timed
+
 import logging
 import time
 from dataclasses import dataclass, field
@@ -39,20 +41,17 @@ from .results import default_score
 
 logger = logging.getLogger(__name__)
 
-IMAGE_UPLOAD_UNSUPPORTED = (
-    "Ở chế độ backend, tìm bằng ảnh dùng nút “Tìm cảnh tương tự” trên một kết quả đã có. "
-    "Ảnh chọn từ máy chưa được gửi lên server."
-)
-
 
 @dataclass
 class PreparedQuery:
-    """Slow, read-only part of a text search (LLM parsing + text embedding), computed WITHOUT the global
+    """Slow, read-only query preparation (parsing and text/image embedding), computed WITHOUT the global
     state lock so that pipeline progress and other commands are not blocked while the AI service answers."""
 
     mode: str
     query: str
     started: float
+    image_name: str = ""
+    reference_id: str | None = None
     parsed: ParsedQuery | None = None
     vector: list[float] | None = None
     embed_failed: bool = False
@@ -66,15 +65,26 @@ class SearchService:
         self.tz = ZoneInfo(ctx.settings.timezone)
 
     # ------------------------------------------------------------------ public API
-    def prepare(self) -> PreparedQuery:
-        """Run outside the lock: validate, understand the question and embed its open description."""
+    @timed("search", "prepare")
+    def prepare(self, image_b64: str | None = None) -> PreparedQuery:
+        """Run outside the lock: validate and embed the text description or uploaded image."""
         started = time.perf_counter()
         with self.ctx.db.session() as session:
             q = SearchState.model_validate(DocumentRepository(session).get("search") or {})
             names = CameraRepository(session).names()
         self._validate(q)
-        prepared = PreparedQuery(mode=q.mode, query=q.query, started=started)
+        prepared = PreparedQuery(
+            mode=q.mode, query=q.query, started=started,
+            image_name=q.image_name, reference_id=q.reference_id,
+        )
         if q.mode != "text":
+            if not q.reference_id:
+                if not image_b64:
+                    raise DomainError("Chọn lại ảnh từ máy để tìm kiếm.")
+                try:
+                    prepared.vector = self.ctx.ai.embed_image(image_b64)
+                except ValueError as exc:
+                    raise DomainError("Ảnh tải lên không hợp lệ hoặc không đọc được.") from exc
             return prepared
         prepared.parsed = self.understanding.parse(q.query, datetime.now(self.tz), names)
         if prepared.parsed.semantic_text:
@@ -85,12 +95,15 @@ class SearchService:
                 logger.warning("%s", exc.message)
         return prepared
 
+    @timed("search", "execute")
     def execute(self, session: Session, add_history: bool, prepared: PreparedQuery | None = None) -> ParsedQuery | None:
         started = time.perf_counter()
         docs = DocumentRepository(session)
         q = SearchState.model_validate(docs.get("search") or {})
         self._validate(q)
-        if prepared is not None and (prepared.mode, prepared.query) != (q.mode, q.query):
+        if prepared is not None and (prepared.mode, prepared.query, prepared.image_name, prepared.reference_id) != (
+            q.mode, q.query, q.image_name, q.reference_id
+        ):
             prepared = None  # the question changed in between: fall back to the in-lock path
         if prepared is not None:
             started = prepared.started
@@ -105,7 +118,7 @@ class SearchService:
                 parsed = self.understanding.parse(q.query, datetime.now(self.tz), CameraRepository(session).names())
             candidates, scores = self._text_candidates(session, q, parsed, searchable, prepared)
         else:
-            candidates, scores = self._similar_candidates(session, q, searchable)
+            candidates, scores = self._similar_candidates(session, q, searchable, prepared)
 
         candidates = self._apply_ui_filters(q, candidates)
         stats = self._stats(candidates)
@@ -115,6 +128,9 @@ class SearchService:
         ranked = ranked[: (parsed.limit if parsed and parsed.intent == "search" else self.ctx.settings.search_limit)]
 
         elapsed_ms = int((time.perf_counter() - started) * 1000)
+        emit(component="search", operation="query_total", duration_ms=elapsed_ms, clock="perf_counter",
+             input_count=1, unit="requests", status="ok",
+             boundary="prepare/execute start through ranking; excludes state commit/HTTP response")
         self.ctx.metrics.record_search(elapsed_ms)
         now = utcnow()
         q.snapshot_ids = [t.id for t in ranked]
@@ -193,8 +209,6 @@ class SearchService:
             raise DomainError(MSG["query_required"])
         if q.mode == "image" and not q.image_name and not q.reference_id:
             raise DomainError(MSG["image_required"])
-        if q.mode == "image" and not q.reference_id:
-            raise DomainError(IMAGE_UPLOAD_UNSUPPORTED)
         if q.start and q.end and q.start > q.end:
             raise DomainError(MSG["time_order"])
 
@@ -289,16 +303,22 @@ class SearchService:
         return tracks, scores
 
     def _similar_candidates(
-        self, session: Session, q: SearchState, searchable: list[str]
+        self, session: Session, q: SearchState, searchable: list[str], prepared: PreparedQuery | None = None
     ) -> tuple[list[TrackRow], dict[str, float]]:
         reference = TrackRepository(session).get(q.reference_id or "")
         vector = self.ctx.vectors.vector_of(q.reference_id or "") if reference else None
-        if reference is None or vector is None:
+        if not q.reference_id:
+            vector = prepared.vector if prepared else None
+            if vector is None:
+                raise DomainError("Chọn lại ảnh từ máy để tìm kiếm.")
+        elif reference is None or vector is None:
             raise DomainError("Khung hình tham chiếu không còn trong chỉ mục.")
+        if not searchable:
+            return [], {}
         flt = VectorFilter(
             run_ids=searchable,
             camera_ids=[q.camera] if q.camera != "all" else None,
-            exclude_track_ids=[reference.id],
+            exclude_track_ids=[reference.id] if reference else None,
         )
         hits = self.ctx.vectors.search(vector, flt, limit=self.ctx.settings.search_limit)
         tracks = TrackRepository(session).get_many(h.track_id for h in hits)

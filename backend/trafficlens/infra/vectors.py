@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from trafficlens.core.performance import timed
+
 import logging
 import time
 import uuid
@@ -106,6 +108,7 @@ class VectorIndex:
                 logger.warning("Qdrant not ready (%s/%s): %s", attempt, retries, exc)
                 time.sleep(delay)
 
+    @timed("vector_database", "index")
     def upsert(self, track_id: str, vector: list[float], payload: dict[str, Any]) -> None:
         self.client.upsert(
             self.collection,
@@ -113,9 +116,11 @@ class VectorIndex:
             wait=True,
         )
 
+    @timed("vector_database", "update_payload")
     def set_payload(self, track_id: str, payload: dict[str, Any]) -> None:
         self.client.set_payload(self.collection, payload=payload, points=[point_id(track_id)], wait=True)
 
+    @timed("vector_database", "search")
     def search(self, vector: list[float], flt: VectorFilter | None, limit: int) -> list[VectorHit]:
         response = self.client.query_points(
             self.collection,
@@ -127,6 +132,7 @@ class VectorIndex:
         )
         return [VectorHit(str(p.payload["track_id"]), float(p.score), dict(p.payload)) for p in response.points]
 
+    @timed("vector_database", "read_vector")
     def vector_of(self, track_id: str) -> list[float] | None:
         points = self.client.retrieve(self.collection, ids=[point_id(track_id)], with_vectors=True)
         if not points:

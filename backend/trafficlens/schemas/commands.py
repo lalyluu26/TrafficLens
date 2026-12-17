@@ -125,6 +125,7 @@ class SearchUpdate(ApiModel):
 class SearchExecute(ApiModel):
     type: Literal["search.execute"]
     history: bool = True
+    image_b64: str | None = Field(default=None, max_length=14_000_000)
 
 
 class HistoryDelete(ApiModel):

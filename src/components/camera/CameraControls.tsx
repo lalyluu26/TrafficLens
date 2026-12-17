@@ -1,5 +1,5 @@
 import type { Camera } from "../../types";
-import { activeRun, queue } from "../../services/selectors";
+import { activeRun, queue, pipelineStatus } from "../../services/selectors";
 import { useTrafficLens } from "../../hooks/useTrafficLens";
 import { service } from "../../services";
 import { useFeedback } from "../../app/Feedback";
@@ -11,14 +11,14 @@ export function CameraBadge({ camera }: { camera: Camera }) {
       tone={
         camera.state === "playing"
           ? "green"
-          : camera.state === "paused"
+          : camera.state === "paused" || camera.state === "pausing"
             ? "amber"
             : camera.state === "finished"
               ? "blue"
               : "gray"
       }
     >
-      {cameraStatus[camera.state]}
+      {activeRun(camera)?.progress?.camera?.finished ? pipelineStatus(activeRun(camera)) : cameraStatus[camera.state]}
     </Tag>
   );
 }
@@ -27,7 +27,14 @@ export function CameraControl({ camera }: { camera: Camera }) {
     ui = useFeedback(),
     p = activeRun(camera) || queue(camera)[0],
     video = p && s.sources.find((v) => v.id === p.sourceId);
-  const reason = !p
+  const offlineBusy = s.cameras.some((c) => c.playlist.some((r) => r.mode === "offline" && r.status === "processing"));
+  const reason = camera.state === "pausing"
+    ? "Đang chờ Simulator xác nhận tạm dừng."
+    : p?.progress?.camera?.finished
+    ? "Video đã phát hết; pipeline đang xử lý dữ liệu tồn đọng."
+    : offlineBusy && camera.state !== "playing"
+    ? "Offline đang xử lý; hãy chờ hoàn tất."
+    : !p
     ? "Thêm ít nhất một video vào hàng chờ."
     : !video?.available && camera.state !== "playing"
       ? "Chọn lại file nguồn."
@@ -45,7 +52,7 @@ export function CameraControl({ camera }: { camera: Camera }) {
         )
       }
     >
-      {camera.state === "playing"
+      {camera.state === "pausing" ? "Đang tạm dừng…" : camera.state === "playing"
         ? "Tạm dừng"
         : camera.state === "paused"
           ? "Tiếp tục"

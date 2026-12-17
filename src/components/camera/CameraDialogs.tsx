@@ -11,7 +11,7 @@ import { service } from "../../services";
 import { reprocessReason, resetReason } from "../../services/selectors";
 import { useFeedback } from "../../app/Feedback";
 import { Button, Empty, Field, Icon } from "../ui/primitives";
-import { Scene } from "../Scene";
+import { SourceThumbnail } from "./SourceThumbnail";
 import { ReviewPlayer } from "./VideoPlayer";
 import { bytes, time } from "../../utils/format";
 const Cancel = () => {
@@ -180,14 +180,8 @@ function AssignForm({
     ui = useFeedback(),
     navigate = useNavigate(),
     offline = mode === "offline";
-  const choices = s.cameras.filter(
-    (c) =>
-      !c.playlist.some(
-        (p) =>
-          p.sourceId === video.id &&
-          (offline ? p.mode === "offline" : p.mode !== "offline"),
-      ),
-  );
+  const assigned = s.cameras.some((c) => c.playlist.some((p) => p.sourceId === video.id));
+  const choices = assigned ? [] : s.cameras;
   return (
     <form
       onSubmit={(e) => {
@@ -203,14 +197,14 @@ function AssignForm({
             if (offline) navigate(`/camera/${cameraId}`);
           },
           offline
-            ? "Đang xử lý Offline mô phỏng. Không chạy Streaming."
+            ? "Đã gửi yêu cầu Offline. Yêu cầu sẽ chờ nếu Streaming chưa kết thúc."
             : "Đã thêm vào cuối hàng chờ. Chưa bắt đầu phát.",
         );
       }}
     >
       <div className="source-cell modal-source-summary">
         <div className="source-thumb">
-          <Scene scene={video.scene} />
+          <SourceThumbnail source={video} />
         </div>
         <div>
           <strong>{video.name}</strong>
@@ -232,13 +226,13 @@ function AssignForm({
       ) : (
         <p className="section-note">
           {s.cameras.length
-            ? "Video đã có lượt xử lý ở mọi camera. Với Streaming đã hoàn tất, dùng Reset và phát lại."
+            ? "Video đã được gán cho một camera và chế độ. Gỡ video khỏi camera trước khi dùng lại."
             : "Tạo camera trước để gán dữ liệu."}
         </p>
       )}
       <p className="small muted">
         {offline
-          ? "Xử lý trước toàn bộ video bằng AI mô phỏng, không phát Streaming. Theo dõi tiến độ tại Dữ liệu lịch sử; tra cứu ngay khi hoàn tất."
+          ? "Xử lý toàn bộ video trước khi tra cứu. Yêu cầu chờ đến khi Streaming kết thúc; theo dõi tại Dữ liệu lịch sử."
           : "Chỉ thêm vào cuối hàng chờ; chưa chạy AI và không tự bắt đầu phát."}
       </p>
       <p className="section-note">
@@ -273,11 +267,7 @@ function VideoPickerForm({
     ? "Bắt đầu xử lý Offline"
     : "Thêm vào danh sách chờ";
   const hasRun = (sourceId: string) =>
-    cam?.playlist.some(
-      (p) =>
-        p.sourceId === sourceId &&
-        (offline ? p.mode === "offline" : p.mode !== "offline"),
-    );
+    s.cameras.some((c) => c.playlist.some((p) => p.sourceId === sourceId));
   const selectable = s.sources.filter((v) => v.available && !hasRun(v.id));
   const selected = selectedIds.filter((id) =>
     selectable.some((v) => v.id === id),
@@ -364,7 +354,7 @@ function VideoPickerForm({
               }
             },
             offline
-              ? `Đã bắt đầu xử lý Offline ${ids.length} video.`
+              ? `Đã gửi yêu cầu Offline cho ${ids.length} video.`
               : `Đã thêm ${ids.length} video vào hàng chờ.`,
           )
           .finally(() => setSubmitting(false));
@@ -440,7 +430,7 @@ function VideoPickerForm({
                   }}
                 />
                 <div className="source-thumb">
-                  <Scene scene={v.scene} />
+                  <SourceThumbnail source={v} />
                 </div>
                 <div>
                   <strong>{v.name}</strong>
@@ -609,7 +599,7 @@ export function useCameraDialogs() {
               <li>
                 {stuck
                   ? "Lượt đang dừng ở trạng thái Đang xử lý sẽ được chạy lại từ đầu."
-                  : `Xóa chỉ mục tìm kiếm (metadata, embedding, ảnh minh chứng) của riêng lượt này (${Math.floor(run.indexed * camera.fps)} khung hình).`}
+                  : "Xóa chỉ mục tìm kiếm (metadata, embedding, ảnh minh chứng) của riêng lượt này."}
               </li>
               <li>
                 Video được giải mã lại và AI xử lý lại từ đầu với mô hình và quy
@@ -673,8 +663,7 @@ export function useCameraDialogs() {
             <ul className="reset-explanation">
               <li>
                 Xóa embedding và metadata phục vụ tìm kiếm của riêng lượt
-                Streaming được chọn ({Math.floor(run.indexed * camera.fps)}{" "}
-                khung hình mô phỏng).
+                Streaming được chọn.
               </li>
               <li>
                 Giữ nguyên file video nguồn, toàn bộ dữ liệu Offline ban đầu và

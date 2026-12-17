@@ -1,6 +1,6 @@
-export type CameraStatus = "ready" | "playing" | "paused" | "finished";
+export type CameraStatus = "ready" | "playing" | "pausing" | "paused" | "finished";
 export type RunStatus =
-  "waiting" | "playing" | "paused" | "processing" | "played";
+  "waiting" | "playing" | "pausing" | "paused" | "processing" | "played";
 export type ProcessingMode = "offline" | "streaming";
 export interface SourceVideo {
   id: string;
@@ -28,6 +28,30 @@ export interface PlaybackRun {
   kafka?: number;
   spark?: number;
   ai?: number;
+  progress?: Partial<Record<"camera" | "kafka" | "spark" | "ai" | "indexed" | "committed", {
+    frames?: number;
+    value?: number;
+    finished?: boolean;
+    error?: string | null;
+  }>>;
+  frameStatistics?: {
+    generated: number;
+    acknowledged: number;
+    sendAttempts: number;
+    sent: number;
+    unique: number;
+    duplicates: number;
+    replayed: number;
+    unconfirmed: number;
+    spark: { received: number; unique: number; duplicates: number };
+  };
+  database?: {
+    saved: number;
+    aggregating: number;
+    pending: number;
+    failed: number;
+    error?: string | null;
+  };
 }
 export interface Camera {
   id: string;
@@ -154,6 +178,8 @@ export interface TraceState {
   query?: string;
 }
 export interface MonitorState {
+  kafkaLag?: { partition: number; processedOffset: number; endOffset: number; lag: number; dataLoss: boolean }[];
+  workers?: { url: string; healthy: boolean; worker_id?: string; active_run?: string | null; last_error?: string | null }[];
   nodes: {
     name: string;
     description: string;
@@ -169,7 +195,8 @@ export interface MonitorState {
   rateLabels: string[];
   ingestRate: number[];
   processRate: number[];
-  indexLatencySeconds: number | null;
+  batchFrameAckLatencySeconds?: number | null;
+  batchFrameAckLatencySamples?: number;
   searchLatencyMs: number | null;
   tracksIndexed: number;
 }

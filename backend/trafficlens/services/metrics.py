@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import math
 import time
 from collections import deque
 from datetime import datetime
@@ -17,24 +18,35 @@ class PipelineMetrics:
         self._lock = threading.Lock()
         self._ingest: dict[int, int] = {}
         self._process: dict[int, int] = {}
-        self._latencies: deque[float] = deque(maxlen=200)
+        self._batch_ack_latencies: deque[float] = deque(maxlen=200)
         self._search_ms: deque[int] = deque(maxlen=50)
         self.last_seen: dict[str, float] = {}
+        self._seen: set[tuple] = set()
+        self._seen_order: deque = deque()
 
     @staticmethod
     def _bucket(ts: float) -> int:
         return int(ts // BUCKET_SECONDS)
 
-    def record_stage(self, stage: str, frames: int, at: float, latency: float | None) -> None:
+    def record_stage(self, stage: str, frames: int, at: float, latency: float | None, event_id=None,
+                     *, latency_kind: str | None = None) -> None:
         with self._lock:
+            if event_id is not None:
+                if event_id in self._seen:
+                    return
+                self._seen.add(event_id)
+                self._seen_order.append(event_id)
+                if len(self._seen_order) > 10000:
+                    self._seen.discard(self._seen_order.popleft())
             self.last_seen[stage] = time.time()
             bucket = self._bucket(at)
             if stage == "kafka" and frames:
                 self._ingest[bucket] = self._ingest.get(bucket, 0) + frames
             if stage == "indexed" and frames:
                 self._process[bucket] = self._process.get(bucket, 0) + frames
-            if latency is not None and latency >= 0:
-                self._latencies.append(latency)
+            if (stage == "indexed" and frames > 0 and latency_kind == "batch_frame_ack"
+                    and latency is not None and math.isfinite(latency) and latency >= 0):
+                self._batch_ack_latencies.append(latency)
             cutoff = self._bucket(time.time()) - BUCKETS * 3
             for store in (self._ingest, self._process):
                 for key in [k for k in store if k < cutoff]:
@@ -61,9 +73,11 @@ class PipelineMetrics:
             process = [round(self._process.get(b, 0) / BUCKET_SECONDS, 2) for b in buckets]
             return labels, ingest, process
 
-    def index_latency(self) -> float | None:
+    def batch_frame_ack_latency(self) -> tuple[float | None, int]:
+        """Unweighted mean of at most 200 image-batch ack samples, not frames/tracks."""
         with self._lock:
-            return round(sum(self._latencies) / len(self._latencies), 2) if self._latencies else None
+            samples = self._batch_ack_latencies
+            return (round(sum(samples) / len(samples), 2) if samples else None, len(samples))
 
     def search_latency(self) -> int | None:
         with self._lock:

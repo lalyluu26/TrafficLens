@@ -150,6 +150,9 @@ class TrackAggregator:
     def open_runs(self) -> list[str]:
         return list(self._tracks)
 
+    def pending_count(self, run_id: str) -> int:
+        return len(self._tracks.get(run_id, {}))
+
     def _finalise(self, run_id: str, numbers: list[int]) -> list[FinalTrack]:
         out: list[FinalTrack] = []
         for no in numbers:

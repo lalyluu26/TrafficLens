@@ -7,7 +7,8 @@ from typing import Any, Protocol
 
 import httpx
 
-from ..core.errors import ServiceUnavailableError
+from ..core.errors import DomainError, ServiceUnavailableError
+from ..core.performance import current_context, enabled
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +16,7 @@ logger = logging.getLogger(__name__)
 class AiBackend(Protocol):
     def detect(self, frames: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
     def embed_text(self, texts: list[str]) -> list[list[float]]: ...
+    def embed_image(self, image_b64: str) -> list[float]: ...
     def release_run(self, run_id: str) -> None: ...
     def health(self) -> bool: ...
 
@@ -25,7 +27,11 @@ class HttpAiClient:
 
     def _post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
         try:
-            response = self._client.post(path, json=body)
+            request_id = current_context().get("request_id") if enabled() else None
+            if isinstance(request_id, str) and request_id:
+                response = self._client.post(path, json=body, headers={"X-TL-Performance-Request": request_id[:128]})
+            else:
+                response = self._client.post(path, json=body)
             response.raise_for_status()
             return response.json()
         except httpx.HTTPError as exc:
@@ -37,6 +43,14 @@ class HttpAiClient:
 
     def embed_text(self, texts: list[str]) -> list[list[float]]:
         return self._post("/v1/embed/text", {"texts": texts})["vectors"]
+
+    def embed_image(self, image_b64: str) -> list[float]:
+        try:
+            return self._post("/v1/embed/image", {"imageB64": image_b64})["vector"]
+        except ServiceUnavailableError as exc:
+            if isinstance(exc.__cause__, httpx.HTTPStatusError) and exc.__cause__.response.status_code == 400:
+                raise DomainError("Ảnh tải lên không hợp lệ hoặc không đọc được.") from exc
+            raise
 
     def release_run(self, run_id: str) -> None:
         self._post("/v1/runs/release", {"runId": run_id})

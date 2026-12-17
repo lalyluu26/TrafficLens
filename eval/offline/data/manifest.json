@@ -1,0 +1,686 @@
+[
+  {
+    "name": "camera1_offline_1.mp4",
+    "camera_id": "CAM-01",
+    "split": "baseline",
+    "original": "src/video_mock/TrafficVideos/camera1/offline/camera1_offline_1.mp4",
+    "path": "data/camera1_offline_1.mp4",
+    "sha256": "9a167f23d4cba71885ddf024727fa12acea8cfb1f1f5c8f7bff383a076f49303",
+    "fps": 30.0,
+    "frame_count": 600,
+    "decoded_frame_count": 600,
+    "duration_seconds": 20.0,
+    "frames": [
+      {
+        "offset_seconds": 0.0,
+        "frame_index": 0,
+        "image": "data/evidence/camera1_offline_1/frame_00.jpg"
+      },
+      {
+        "offset_seconds": 1.0,
+        "frame_index": 30,
+        "image": "data/evidence/camera1_offline_1/frame_01.jpg"
+      },
+      {
+        "offset_seconds": 2.0,
+        "frame_index": 60,
+        "image": "data/evidence/camera1_offline_1/frame_02.jpg"
+      },
+      {
+        "offset_seconds": 3.0,
+        "frame_index": 90,
+        "image": "data/evidence/camera1_offline_1/frame_03.jpg"
+      },
+      {
+        "offset_seconds": 4.0,
+        "frame_index": 120,
+        "image": "data/evidence/camera1_offline_1/frame_04.jpg"
+      },
+      {
+        "offset_seconds": 5.0,
+        "frame_index": 150,
+        "image": "data/evidence/camera1_offline_1/frame_05.jpg"
+      },
+      {
+        "offset_seconds": 6.0,
+        "frame_index": 180,
+        "image": "data/evidence/camera1_offline_1/frame_06.jpg"
+      },
+      {
+        "offset_seconds": 7.0,
+        "frame_index": 210,
+        "image": "data/evidence/camera1_offline_1/frame_07.jpg"
+      },
+      {
+        "offset_seconds": 8.0,
+        "frame_index": 240,
+        "image": "data/evidence/camera1_offline_1/frame_08.jpg"
+      },
+      {
+        "offset_seconds": 9.0,
+        "frame_index": 270,
+        "image": "data/evidence/camera1_offline_1/frame_09.jpg"
+      },
+      {
+        "offset_seconds": 10.0,
+        "frame_index": 300,
+        "image": "data/evidence/camera1_offline_1/frame_10.jpg"
+      },
+      {
+        "offset_seconds": 11.0,
+        "frame_index": 330,
+        "image": "data/evidence/camera1_offline_1/frame_11.jpg"
+      },
+      {
+        "offset_seconds": 12.0,
+        "frame_index": 360,
+        "image": "data/evidence/camera1_offline_1/frame_12.jpg"
+      },
+      {
+        "offset_seconds": 13.0,
+        "frame_index": 390,
+        "image": "data/evidence/camera1_offline_1/frame_13.jpg"
+      },
+      {
+        "offset_seconds": 14.0,
+        "frame_index": 420,
+        "image": "data/evidence/camera1_offline_1/frame_14.jpg"
+      },
+      {
+        "offset_seconds": 15.0,
+        "frame_index": 450,
+        "image": "data/evidence/camera1_offline_1/frame_15.jpg"
+      },
+      {
+        "offset_seconds": 16.0,
+        "frame_index": 480,
+        "image": "data/evidence/camera1_offline_1/frame_16.jpg"
+      },
+      {
+        "offset_seconds": 17.0,
+        "frame_index": 510,
+        "image": "data/evidence/camera1_offline_1/frame_17.jpg"
+      },
+      {
+        "offset_seconds": 18.0,
+        "frame_index": 540,
+        "image": "data/evidence/camera1_offline_1/frame_18.jpg"
+      },
+      {
+        "offset_seconds": 19.0,
+        "frame_index": 570,
+        "image": "data/evidence/camera1_offline_1/frame_19.jpg"
+      }
+    ]
+  },
+  {
+    "name": "camera1_offline_2.mp4",
+    "camera_id": "CAM-01",
+    "split": "extended",
+    "original": "src/video_mock/TrafficVideos/camera1/offline/camera1_offline_2.mp4",
+    "path": "data/camera1_offline_2.mp4",
+    "sha256": "fbcb43971cdfa9fefdbb217f91fca8a94ec35f287db08f5c286e29c03b974a82",
+    "fps": 30.0,
+    "frame_count": 600,
+    "decoded_frame_count": 600,
+    "duration_seconds": 20.0,
+    "frames": [
+      {
+        "offset_seconds": 0.0,
+        "frame_index": 0,
+        "image": "data/evidence/camera1_offline_2/frame_00.jpg"
+      },
+      {
+        "offset_seconds": 1.0,
+        "frame_index": 30,
+        "image": "data/evidence/camera1_offline_2/frame_01.jpg"
+      },
+      {
+        "offset_seconds": 2.0,
+        "frame_index": 60,
+        "image": "data/evidence/camera1_offline_2/frame_02.jpg"
+      },
+      {
+        "offset_seconds": 3.0,
+        "frame_index": 90,
+        "image": "data/evidence/camera1_offline_2/frame_03.jpg"
+      },
+      {
+        "offset_seconds": 4.0,
+        "frame_index": 120,
+        "image": "data/evidence/camera1_offline_2/frame_04.jpg"
+      },
+      {
+        "offset_seconds": 5.0,
+        "frame_index": 150,
+        "image": "data/evidence/camera1_offline_2/frame_05.jpg"
+      },
+      {
+        "offset_seconds": 6.0,
+        "frame_index": 180,
+        "image": "data/evidence/camera1_offline_2/frame_06.jpg"
+      },
+      {
+        "offset_seconds": 7.0,
+        "frame_index": 210,
+        "image": "data/evidence/camera1_offline_2/frame_07.jpg"
+      },
+      {
+        "offset_seconds": 8.0,
+        "frame_index": 240,
+        "image": "data/evidence/camera1_offline_2/frame_08.jpg"
+      },
+      {
+        "offset_seconds": 9.0,
+        "frame_index": 270,
+        "image": "data/evidence/camera1_offline_2/frame_09.jpg"
+      },
+      {
+        "offset_seconds": 10.0,
+        "frame_index": 300,
+        "image": "data/evidence/camera1_offline_2/frame_10.jpg"
+      },
+      {
+        "offset_seconds": 11.0,
+        "frame_index": 330,
+        "image": "data/evidence/camera1_offline_2/frame_11.jpg"
+      },
+      {
+        "offset_seconds": 12.0,
+        "frame_index": 360,
+        "image": "data/evidence/camera1_offline_2/frame_12.jpg"
+      },
+      {
+        "offset_seconds": 13.0,
+        "frame_index": 390,
+        "image": "data/evidence/camera1_offline_2/frame_13.jpg"
+      },
+      {
+        "offset_seconds": 14.0,
+        "frame_index": 420,
+        "image": "data/evidence/camera1_offline_2/frame_14.jpg"
+      },
+      {
+        "offset_seconds": 15.0,
+        "frame_index": 450,
+        "image": "data/evidence/camera1_offline_2/frame_15.jpg"
+      },
+      {
+        "offset_seconds": 16.0,
+        "frame_index": 480,
+        "image": "data/evidence/camera1_offline_2/frame_16.jpg"
+      },
+      {
+        "offset_seconds": 17.0,
+        "frame_index": 510,
+        "image": "data/evidence/camera1_offline_2/frame_17.jpg"
+      },
+      {
+        "offset_seconds": 18.0,
+        "frame_index": 540,
+        "image": "data/evidence/camera1_offline_2/frame_18.jpg"
+      },
+      {
+        "offset_seconds": 19.0,
+        "frame_index": 570,
+        "image": "data/evidence/camera1_offline_2/frame_19.jpg"
+      }
+    ]
+  },
+  {
+    "name": "camera2_offline_1.mp4",
+    "camera_id": "CAM-02",
+    "split": "baseline",
+    "original": "src/video_mock/TrafficVideos/camera2/offline/camera2_offline_1.mp4",
+    "path": "data/camera2_offline_1.mp4",
+    "sha256": "b02b453cbee35b6000d55bf41f811345ca476fd258381fde58be3a282359b46a",
+    "fps": 30.0,
+    "frame_count": 600,
+    "decoded_frame_count": 600,
+    "duration_seconds": 20.0,
+    "frames": [
+      {
+        "offset_seconds": 0.0,
+        "frame_index": 0,
+        "image": "data/evidence/camera2_offline_1/frame_00.jpg"
+      },
+      {
+        "offset_seconds": 1.0,
+        "frame_index": 30,
+        "image": "data/evidence/camera2_offline_1/frame_01.jpg"
+      },
+      {
+        "offset_seconds": 2.0,
+        "frame_index": 60,
+        "image": "data/evidence/camera2_offline_1/frame_02.jpg"
+      },
+      {
+        "offset_seconds": 3.0,
+        "frame_index": 90,
+        "image": "data/evidence/camera2_offline_1/frame_03.jpg"
+      },
+      {
+        "offset_seconds": 4.0,
+        "frame_index": 120,
+        "image": "data/evidence/camera2_offline_1/frame_04.jpg"
+      },
+      {
+        "offset_seconds": 5.0,
+        "frame_index": 150,
+        "image": "data/evidence/camera2_offline_1/frame_05.jpg"
+      },
+      {
+        "offset_seconds": 6.0,
+        "frame_index": 180,
+        "image": "data/evidence/camera2_offline_1/frame_06.jpg"
+      },
+      {
+        "offset_seconds": 7.0,
+        "frame_index": 210,
+        "image": "data/evidence/camera2_offline_1/frame_07.jpg"
+      },
+      {
+        "offset_seconds": 8.0,
+        "frame_index": 240,
+        "image": "data/evidence/camera2_offline_1/frame_08.jpg"
+      },
+      {
+        "offset_seconds": 9.0,
+        "frame_index": 270,
+        "image": "data/evidence/camera2_offline_1/frame_09.jpg"
+      },
+      {
+        "offset_seconds": 10.0,
+        "frame_index": 300,
+        "image": "data/evidence/camera2_offline_1/frame_10.jpg"
+      },
+      {
+        "offset_seconds": 11.0,
+        "frame_index": 330,
+        "image": "data/evidence/camera2_offline_1/frame_11.jpg"
+      },
+      {
+        "offset_seconds": 12.0,
+        "frame_index": 360,
+        "image": "data/evidence/camera2_offline_1/frame_12.jpg"
+      },
+      {
+        "offset_seconds": 13.0,
+        "frame_index": 390,
+        "image": "data/evidence/camera2_offline_1/frame_13.jpg"
+      },
+      {
+        "offset_seconds": 14.0,
+        "frame_index": 420,
+        "image": "data/evidence/camera2_offline_1/frame_14.jpg"
+      },
+      {
+        "offset_seconds": 15.0,
+        "frame_index": 450,
+        "image": "data/evidence/camera2_offline_1/frame_15.jpg"
+      },
+      {
+        "offset_seconds": 16.0,
+        "frame_index": 480,
+        "image": "data/evidence/camera2_offline_1/frame_16.jpg"
+      },
+      {
+        "offset_seconds": 17.0,
+        "frame_index": 510,
+        "image": "data/evidence/camera2_offline_1/frame_17.jpg"
+      },
+      {
+        "offset_seconds": 18.0,
+        "frame_index": 540,
+        "image": "data/evidence/camera2_offline_1/frame_18.jpg"
+      },
+      {
+        "offset_seconds": 19.0,
+        "frame_index": 570,
+        "image": "data/evidence/camera2_offline_1/frame_19.jpg"
+      }
+    ]
+  },
+  {
+    "name": "camera2_offline_2.mp4",
+    "camera_id": "CAM-02",
+    "split": "extended",
+    "original": "src/video_mock/TrafficVideos/camera2/offline/camera2_offline_2.mp4",
+    "path": "data/camera2_offline_2.mp4",
+    "sha256": "065b32228a793345853b45b080219d3da3e3219fcbfe696fad5a5c3ae5bfab29",
+    "fps": 30.0,
+    "frame_count": 600,
+    "decoded_frame_count": 600,
+    "duration_seconds": 20.0,
+    "frames": [
+      {
+        "offset_seconds": 0.0,
+        "frame_index": 0,
+        "image": "data/evidence/camera2_offline_2/frame_00.jpg"
+      },
+      {
+        "offset_seconds": 1.0,
+        "frame_index": 30,
+        "image": "data/evidence/camera2_offline_2/frame_01.jpg"
+      },
+      {
+        "offset_seconds": 2.0,
+        "frame_index": 60,
+        "image": "data/evidence/camera2_offline_2/frame_02.jpg"
+      },
+      {
+        "offset_seconds": 3.0,
+        "frame_index": 90,
+        "image": "data/evidence/camera2_offline_2/frame_03.jpg"
+      },
+      {
+        "offset_seconds": 4.0,
+        "frame_index": 120,
+        "image": "data/evidence/camera2_offline_2/frame_04.jpg"
+      },
+      {
+        "offset_seconds": 5.0,
+        "frame_index": 150,
+        "image": "data/evidence/camera2_offline_2/frame_05.jpg"
+      },
+      {
+        "offset_seconds": 6.0,
+        "frame_index": 180,
+        "image": "data/evidence/camera2_offline_2/frame_06.jpg"
+      },
+      {
+        "offset_seconds": 7.0,
+        "frame_index": 210,
+        "image": "data/evidence/camera2_offline_2/frame_07.jpg"
+      },
+      {
+        "offset_seconds": 8.0,
+        "frame_index": 240,
+        "image": "data/evidence/camera2_offline_2/frame_08.jpg"
+      },
+      {
+        "offset_seconds": 9.0,
+        "frame_index": 270,
+        "image": "data/evidence/camera2_offline_2/frame_09.jpg"
+      },
+      {
+        "offset_seconds": 10.0,
+        "frame_index": 300,
+        "image": "data/evidence/camera2_offline_2/frame_10.jpg"
+      },
+      {
+        "offset_seconds": 11.0,
+        "frame_index": 330,
+        "image": "data/evidence/camera2_offline_2/frame_11.jpg"
+      },
+      {
+        "offset_seconds": 12.0,
+        "frame_index": 360,
+        "image": "data/evidence/camera2_offline_2/frame_12.jpg"
+      },
+      {
+        "offset_seconds": 13.0,
+        "frame_index": 390,
+        "image": "data/evidence/camera2_offline_2/frame_13.jpg"
+      },
+      {
+        "offset_seconds": 14.0,
+        "frame_index": 420,
+        "image": "data/evidence/camera2_offline_2/frame_14.jpg"
+      },
+      {
+        "offset_seconds": 15.0,
+        "frame_index": 450,
+        "image": "data/evidence/camera2_offline_2/frame_15.jpg"
+      },
+      {
+        "offset_seconds": 16.0,
+        "frame_index": 480,
+        "image": "data/evidence/camera2_offline_2/frame_16.jpg"
+      },
+      {
+        "offset_seconds": 17.0,
+        "frame_index": 510,
+        "image": "data/evidence/camera2_offline_2/frame_17.jpg"
+      },
+      {
+        "offset_seconds": 18.0,
+        "frame_index": 540,
+        "image": "data/evidence/camera2_offline_2/frame_18.jpg"
+      },
+      {
+        "offset_seconds": 19.0,
+        "frame_index": 570,
+        "image": "data/evidence/camera2_offline_2/frame_19.jpg"
+      }
+    ]
+  },
+  {
+    "name": "camera3_offline_1.mp4",
+    "camera_id": "CAM-03",
+    "split": "baseline",
+    "original": "src/video_mock/TrafficVideos/camera3/offline/camera3_offline_1.mp4",
+    "path": "data/camera3_offline_1.mp4",
+    "sha256": "83c52775e5bdee86726dba4efeb521f963cfaae4cce85253d9a85caf7fa0d25a",
+    "fps": 30.0,
+    "frame_count": 600,
+    "decoded_frame_count": 600,
+    "duration_seconds": 20.0,
+    "frames": [
+      {
+        "offset_seconds": 0.0,
+        "frame_index": 0,
+        "image": "data/evidence/camera3_offline_1/frame_00.jpg"
+      },
+      {
+        "offset_seconds": 1.0,
+        "frame_index": 30,
+        "image": "data/evidence/camera3_offline_1/frame_01.jpg"
+      },
+      {
+        "offset_seconds": 2.0,
+        "frame_index": 60,
+        "image": "data/evidence/camera3_offline_1/frame_02.jpg"
+      },
+      {
+        "offset_seconds": 3.0,
+        "frame_index": 90,
+        "image": "data/evidence/camera3_offline_1/frame_03.jpg"
+      },
+      {
+        "offset_seconds": 4.0,
+        "frame_index": 120,
+        "image": "data/evidence/camera3_offline_1/frame_04.jpg"
+      },
+      {
+        "offset_seconds": 5.0,
+        "frame_index": 150,
+        "image": "data/evidence/camera3_offline_1/frame_05.jpg"
+      },
+      {
+        "offset_seconds": 6.0,
+        "frame_index": 180,
+        "image": "data/evidence/camera3_offline_1/frame_06.jpg"
+      },
+      {
+        "offset_seconds": 7.0,
+        "frame_index": 210,
+        "image": "data/evidence/camera3_offline_1/frame_07.jpg"
+      },
+      {
+        "offset_seconds": 8.0,
+        "frame_index": 240,
+        "image": "data/evidence/camera3_offline_1/frame_08.jpg"
+      },
+      {
+        "offset_seconds": 9.0,
+        "frame_index": 270,
+        "image": "data/evidence/camera3_offline_1/frame_09.jpg"
+      },
+      {
+        "offset_seconds": 10.0,
+        "frame_index": 300,
+        "image": "data/evidence/camera3_offline_1/frame_10.jpg"
+      },
+      {
+        "offset_seconds": 11.0,
+        "frame_index": 330,
+        "image": "data/evidence/camera3_offline_1/frame_11.jpg"
+      },
+      {
+        "offset_seconds": 12.0,
+        "frame_index": 360,
+        "image": "data/evidence/camera3_offline_1/frame_12.jpg"
+      },
+      {
+        "offset_seconds": 13.0,
+        "frame_index": 390,
+        "image": "data/evidence/camera3_offline_1/frame_13.jpg"
+      },
+      {
+        "offset_seconds": 14.0,
+        "frame_index": 420,
+        "image": "data/evidence/camera3_offline_1/frame_14.jpg"
+      },
+      {
+        "offset_seconds": 15.0,
+        "frame_index": 450,
+        "image": "data/evidence/camera3_offline_1/frame_15.jpg"
+      },
+      {
+        "offset_seconds": 16.0,
+        "frame_index": 480,
+        "image": "data/evidence/camera3_offline_1/frame_16.jpg"
+      },
+      {
+        "offset_seconds": 17.0,
+        "frame_index": 510,
+        "image": "data/evidence/camera3_offline_1/frame_17.jpg"
+      },
+      {
+        "offset_seconds": 18.0,
+        "frame_index": 540,
+        "image": "data/evidence/camera3_offline_1/frame_18.jpg"
+      },
+      {
+        "offset_seconds": 19.0,
+        "frame_index": 570,
+        "image": "data/evidence/camera3_offline_1/frame_19.jpg"
+      }
+    ]
+  },
+  {
+    "name": "camera3_offline_2.mp4",
+    "camera_id": "CAM-03",
+    "split": "extended",
+    "original": "src/video_mock/TrafficVideos/camera3/offline/camera3_offline_2.mp4",
+    "path": "data/camera3_offline_2.mp4",
+    "sha256": "c7945414c2b9243fe0d288b43ac82a85c56b568fa7b044ec9ca39034d1e1abd0",
+    "fps": 30.0,
+    "frame_count": 600,
+    "decoded_frame_count": 600,
+    "duration_seconds": 20.0,
+    "frames": [
+      {
+        "offset_seconds": 0.0,
+        "frame_index": 0,
+        "image": "data/evidence/camera3_offline_2/frame_00.jpg"
+      },
+      {
+        "offset_seconds": 1.0,
+        "frame_index": 30,
+        "image": "data/evidence/camera3_offline_2/frame_01.jpg"
+      },
+      {
+        "offset_seconds": 2.0,
+        "frame_index": 60,
+        "image": "data/evidence/camera3_offline_2/frame_02.jpg"
+      },
+      {
+        "offset_seconds": 3.0,
+        "frame_index": 90,
+        "image": "data/evidence/camera3_offline_2/frame_03.jpg"
+      },
+      {
+        "offset_seconds": 4.0,
+        "frame_index": 120,
+        "image": "data/evidence/camera3_offline_2/frame_04.jpg"
+      },
+      {
+        "offset_seconds": 5.0,
+        "frame_index": 150,
+        "image": "data/evidence/camera3_offline_2/frame_05.jpg"
+      },
+      {
+        "offset_seconds": 6.0,
+        "frame_index": 180,
+        "image": "data/evidence/camera3_offline_2/frame_06.jpg"
+      },
+      {
+        "offset_seconds": 7.0,
+        "frame_index": 210,
+        "image": "data/evidence/camera3_offline_2/frame_07.jpg"
+      },
+      {
+        "offset_seconds": 8.0,
+        "frame_index": 240,
+        "image": "data/evidence/camera3_offline_2/frame_08.jpg"
+      },
+      {
+        "offset_seconds": 9.0,
+        "frame_index": 270,
+        "image": "data/evidence/camera3_offline_2/frame_09.jpg"
+      },
+      {
+        "offset_seconds": 10.0,
+        "frame_index": 300,
+        "image": "data/evidence/camera3_offline_2/frame_10.jpg"
+      },
+      {
+        "offset_seconds": 11.0,
+        "frame_index": 330,
+        "image": "data/evidence/camera3_offline_2/frame_11.jpg"
+      },
+      {
+        "offset_seconds": 12.0,
+        "frame_index": 360,
+        "image": "data/evidence/camera3_offline_2/frame_12.jpg"
+      },
+      {
+        "offset_seconds": 13.0,
+        "frame_index": 390,
+        "image": "data/evidence/camera3_offline_2/frame_13.jpg"
+      },
+      {
+        "offset_seconds": 14.0,
+        "frame_index": 420,
+        "image": "data/evidence/camera3_offline_2/frame_14.jpg"
+      },
+      {
+        "offset_seconds": 15.0,
+        "frame_index": 450,
+        "image": "data/evidence/camera3_offline_2/frame_15.jpg"
+      },
+      {
+        "offset_seconds": 16.0,
+        "frame_index": 480,
+        "image": "data/evidence/camera3_offline_2/frame_16.jpg"
+      },
+      {
+        "offset_seconds": 17.0,
+        "frame_index": 510,
+        "image": "data/evidence/camera3_offline_2/frame_17.jpg"
+      },
+      {
+        "offset_seconds": 18.0,
+        "frame_index": 540,
+        "image": "data/evidence/camera3_offline_2/frame_18.jpg"
+      },
+      {
+        "offset_seconds": 19.0,
+        "frame_index": 570,
+        "image": "data/evidence/camera3_offline_2/frame_19.jpg"
+      }
+    ]
+  }
+]

@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "id": "test_19",
+  "title": "Tìm xe tương tự từ đối tượng tham chiếu",
+  "split": "extended",
+  "group": "similarity",
+  "status": "NOT_RUN",
+  "input": {
+    "mode": "image",
+    "reference_object_id": "e3_black_suv",
+    "reference_observation": {
+      "object_id": "e3_black_suv",
+      "vehicle_type": "car",
+      "color": "black",
+      "description": "SUV đen thân cao đi từ phải sang trái, mất một phần sau thân cây.",
+      "camera_id": "CAM-03",
+      "video": "camera3_offline_2.mp4",
+      "appearance_seconds": [
+        0,
+        5
+      ],
+      "boundary_precision": "observed_seconds_not_frame_exact",
+      "evidence": [
+        {
+          "image": "evidence/e3_black_suv_at_05s.jpg",
+          "offset_seconds": 5,
+          "bbox_xyxy": [
+            0,
+            490,
+            254,
+            655
+          ],
+          "bbox_note": "Hộp quan sát thủ công trên ảnh 1280x720; không lấy từ AI."
+        }
+      ]
+    },
+    "binding": "bindings.json: references[reference_object_id]; phải duyệt ảnh, thời gian và nguồn trước khi gắn result_id"
+  },
+  "filters": {
+    "camera": "CAM-03",
+    "date": "",
+    "start": "",
+    "end": ""
+  },
+  "scope": {
+    "videos": [
+      {
+        "name": "camera3_offline_2.mp4",
+        "path": "../data/camera3_offline_2.mp4",
+        "camera_id": "CAM-03"
+      }
+    ],
+    "offset_seconds": [
+      0,
+      20
+    ],
+    "end_exclusive": true,
+    "restriction": "Một video/run tra cứu được trên camera; runner chặn nếu camera còn run khác. Không lọc hậu kỳ."
+  },
+  "relevance_definition": "Xe con đen đang di chuyển, chấp nhận SUV/sedan; loại SUV tham chiếu, ô tô đỗ tiền cảnh, xe máy và xe khác màu. Tập ứng viên dự kiến: sedan đen e3_black_sedan.",
+  "pass_criteria": {
+    "min_precision": 0.8,
+    "min_recall": 0.8,
+    "empty_result_required": false,
+    "gates": [
+      "Ground Truth VERIFIED và exhaustive",
+      "Đúng video/camera/run, media SHA-256 khớp",
+      "Mọi kết quả được đối chiếu ảnh/thời gian/đặc điểm; không dùng duy nhất AI ID"
+    ],
+    "not_fail_when": [
+      "MISSING_DATA",
+      "NEEDS_MANUAL_VERIFICATION",
+      "NOT_RUN",
+      "ERROR"
+    ]
+  }
+}

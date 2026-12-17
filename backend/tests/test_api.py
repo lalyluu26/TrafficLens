@@ -64,7 +64,17 @@ def test_upload_validation_and_range_streaming(client, tmp_path):
     assert client.get(url, headers={"Range": f"bytes={10**9}-"}).status_code == 416
 
 
-def test_image_upload_search_is_explained(client):
+def test_image_upload_requires_actual_image(client):
     client.post("/api/commands", json={"type": "search.update", "patch": {"mode": "image", "imageName": "a.png"}})
     response = client.post("/api/commands", json={"type": "search.execute", "history": True})
-    assert response.status_code == 400 and "Tìm cảnh tương tự" in response.json()["detail"]
+    assert response.status_code == 400 and "Chọn lại ảnh" in response.json()["detail"]
+
+
+def test_invalid_image_upload_is_rejected(client):
+    import base64
+
+    client.post("/api/commands", json={"type": "search.update", "patch": {"mode": "image", "imageName": "a.png"}})
+    for image in ("not base64!", "", base64.b64encode(b"not an image").decode()):
+        response = client.post("/api/commands", json={"type": "search.execute", "imageB64": image})
+        assert response.status_code == 400
+    assert not client.get("/api/state").json()["search"]["executed"]

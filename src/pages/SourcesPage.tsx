@@ -4,7 +4,7 @@ import { service } from "../services";
 import { bytes, date, norm, time } from "../utils/format";
 import { useCameraDialogs } from "../components/camera/CameraDialogs";
 import { Button, Empty, Icon, Tag } from "../components/ui/primitives";
-import { Scene } from "../components/Scene";
+import { SourceThumbnail } from "../components/camera/SourceThumbnail";
 export default function SourcesPage() {
   const s = useTrafficLens(),
     d = useCameraDialogs(),
@@ -75,7 +75,7 @@ export default function SourcesPage() {
                     <td>
                       <div className="source-cell">
                         <div className="source-thumb">
-                          <Scene scene={v.scene} />
+                          <SourceThumbnail source={v} />
                         </div>
                         <div className="source-meta">
                           <strong>{v.name}</strong>

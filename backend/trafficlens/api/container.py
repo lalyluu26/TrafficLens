@@ -124,13 +124,29 @@ class Container:
         s = self.ctx.settings
         worker = threading.Thread(
             target=self.ctx.bus.consume,
-            args=([s.topic_progress, s.topic_events], "trafficlens-api", self.handle_message, self._stop),
+            args=([s.topic_progress, s.topic_events], f"{s.consumer_group_prefix}-api", self.handle_message, self._stop),
+            kwargs={"on_recovered": self.recover_consumer},
             name="progress-consumer",
             daemon=True,
         )
         worker.start()
         self._threads.append(worker)
+        def cleanup_loop():
+            from ..services.orchestration import OfflineCoordinator
+            while not self._stop.is_set():
+                try:
+                    OfflineCoordinator(self).cleanup()
+                except Exception:
+                    logger.exception("Artifact cleanup will be retried")
+                self._stop.wait(10)
+        janitor = threading.Thread(target=cleanup_loop, name="artifact-cleanup", daemon=True)
+        janitor.start()
+        self._threads.append(janitor)
         log_buffer.add("API", "info", "Backend TrafficLens đã khởi động.", utcnow())
+
+    def recover_consumer(self) -> None:
+        self.controller.reconcile()
+        self.controller.resend_active()
 
     def handle_message(self, topic: str, payload: dict[str, Any]) -> None:
         s = self.ctx.settings

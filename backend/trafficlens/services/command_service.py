@@ -6,11 +6,13 @@ import logging
 from typing import Any
 
 from sqlalchemy.orm import Session
+from sqlalchemy import select, delete
 
 from ..core.errors import DomainError, NotFoundError
 from ..core.logging import log_buffer
 from ..core.util import as_utc, norm, uid, utcnow
-from ..db.models import CameraRow, CollectionRow, RunRow, SavedRow
+from ..db.models import CameraRow, CollectionRow, RunRow, SavedRow, CleanupRow, PipelineStateRow, TrackRow
+from ..db.locking import pipeline_lock
 from ..domain import rules
 from ..domain.rules import MSG
 from ..pipeline.messages import ControlMessage
@@ -42,18 +44,22 @@ class CommandService:
     def execute(self, command: Any) -> None:
         outbox: list[ControlMessage] = []
         cleanup: list[str] = []  # run ids whose vectors/thumbnails must go once the transaction commits
-        # Slow calls (LLM, text embedding by the AI service) happen BEFORE taking the global lock.
-        prepared = self.search.prepare() if command.type == "search.execute" else None
+        # Slow calls (LLM, text/image embedding by the AI service) happen BEFORE taking the global lock.
+        prepared = self.search.prepare(command.image_b64) if command.type == "search.execute" else None
         with self.ctx.lock:
             with self.ctx.db.session() as session:
+                # Playback control must not wait for an in-flight AI batch.
+                if command.type != "camera.control":
+                    pipeline_lock(session)
                 if prepared is not None:
                     self._search_execute(session, command, outbox, cleanup, prepared=prepared)
                 else:
                     handler = getattr(self, "_" + command.type.replace(".", "_"))
                     handler(session, command, outbox, cleanup)
+                self.ctx.stage_control(session, outbox)
+            self.ctx.publish_control(outbox)
             for run_id in cleanup:
                 self._purge_run_artifacts(run_id)
-            self.ctx.publish_control(outbox)
         logger.info("Command %s executed", command.type)
 
     # ------------------------------------------------------------------ UI
@@ -98,6 +104,8 @@ class CommandService:
         if camera is None:
             raise NotFoundError(MSG["camera_not_found"])
         run = rules.active_run(camera)
+        if camera.state == "pausing":
+            raise DomainError("Đang chờ Simulator xác nhận tạm dừng.")
         if camera.state == "playing":
             self.controller.pause(camera, run, outbox)  # type: ignore[arg-type]
             return
@@ -137,6 +145,7 @@ class CommandService:
             status="waiting",
             elapsed=0,
             indexed=0,
+            progress={"committed": {"value": 0, "frames": 0, "finished": False}},
             start_at=None,
             seq=seq,
         )
@@ -147,10 +156,9 @@ class CommandService:
             raise DomainError(MSG["camera_missing"])
         sources = SourceRepository(s)
         for source_id in dict.fromkeys(cmd.source_ids):
+            self._assert_unassigned(s, source_id)
             if sources.get(source_id) is None:
                 raise DomainError(MSG["source_not_ready"])
-            if any(r.source_id == source_id and r.mode != "offline" for r in camera.runs):
-                raise DomainError(MSG["source_has_stream"])
             camera.runs.append(self._new_run(camera.id, source_id, _next_seq(camera)))
         if camera.state == "finished":
             camera.state = "ready"
@@ -167,28 +175,42 @@ class CommandService:
             other = waiting[target]
             run.seq, other.seq = other.seq, run.seq  # type: ignore[union-attr]
 
-    def _queue_remove(self, s: Session, cmd: c.QueueRemove, *_: Any) -> None:
+    def _queue_remove(self, s: Session, cmd: c.QueueRemove, outbox: list[ControlMessage], cleanup: list[str]) -> None:
         camera = CameraRepository(s).get(cmd.camera_id, lock=True)
         run = next((r for r in camera.runs if r.id == cmd.run_id), None) if camera else None
-        if camera is None or run is None or run.status != "waiting":
+        if camera is None or run is None:
             raise DomainError(MSG["remove_waiting_only"])
+        self.controller.stop(camera.id, run, outbox)
+        s.merge(CleanupRow(run_id=run.id, source_id=run.source_id))
+        prefix = f"r_{run.id}_"
+        s.execute(delete(SavedRow).where(SavedRow.id.startswith(prefix, autoescape=True)))
+        for history in HistoryRepository(s).list():
+            if (history.payload.get("referenceId") or "").startswith(prefix):
+                history.payload = {**history.payload, "referenceId": None, "imageName": ""}
+        TrackRepository(s).delete_run(run.id)
+        s.execute(delete(PipelineStateRow).where(PipelineStateRow.run_id == run.id))
+        self.search.forget_run(s, run.id)
+        self.trace.forget_run(s, run.id)
+        cleanup.append(run.id)
         camera.runs.remove(run)
+        if run.status in ("playing", "pausing", "paused"):
+            camera.state = "ready"
 
     def _offline_process(self, s: Session, cmd: c.OfflineProcess, outbox: list[ControlMessage], _c: list[str]) -> None:
+        self._assert_unassigned(s, cmd.source_id)
         camera = CameraRepository(s).get(cmd.camera_id, lock=True)
         source = SourceRepository(s).get(cmd.source_id)
         if camera is None or source is None:
             raise DomainError(MSG["offline_invalid"])
-        if any(r.source_id == cmd.source_id and r.mode == "offline" for r in camera.runs):
-            raise DomainError(MSG["offline_exists"])
         run = self._new_run(camera.id, source.id, _next_seq(camera))
         run.id = uid("offline")
         run.mode = "offline"
-        run.status = "processing"
+        run.status = "waiting" if self.ctx.settings.airflow_enabled else "processing"
         run.start_at = as_utc(source.recorded_at) if source.recorded_at else utcnow()
         camera.runs.append(run)
         s.flush()
-        self.controller.start_offline(s, camera, run, outbox)
+        if not self.ctx.settings.airflow_enabled:
+            self.controller.start_offline(s, camera, run, outbox)
         log_buffer.add("Video Ingestion", "info", f"Bắt đầu xử lý Offline {source.name} tại {camera.id}.")
 
     def _offline_reprocess(
@@ -210,16 +232,18 @@ class CommandService:
         self.search.forget_run(s, run.id)
         self.trace.forget_run(s, run.id)
         self.controller.stop(camera.id, run, outbox)
+        s.merge(CleanupRow(run_id=run.id, source_id=run.source_id))
         camera.runs.remove(run)
         s.flush()
         fresh = self._new_run(camera.id, run.source_id, run.seq)
         fresh.id = uid("offline")
         fresh.mode = "offline"
-        fresh.status = "processing"
+        fresh.status = "waiting" if self.ctx.settings.airflow_enabled else "processing"
         fresh.start_at = as_utc(source.recorded_at) if source.recorded_at else utcnow()
         camera.runs.append(fresh)
         s.flush()
-        self.controller.start_offline(s, camera, fresh, outbox)
+        if not self.ctx.settings.airflow_enabled:
+            self.controller.start_offline(s, camera, fresh, outbox)
         cleanup.append(run.id)
         log_buffer.add(
             "Video Ingestion", "info", f"Xử lý lại Offline {source.name} tại {camera.id}; đã xóa chỉ mục của lượt {run.id}."
@@ -239,6 +263,7 @@ class CommandService:
         self.search.forget_run(s, run.id)
         self.trace.forget_run(s, run.id)
         self.controller.stop(camera.id, run, outbox)
+        s.merge(CleanupRow(run_id=run.id, source_id=run.source_id))
         camera.runs.remove(run)
         s.flush()
         camera.runs.append(self._new_run(camera.id, run.source_id, _next_seq(camera)))
@@ -249,11 +274,43 @@ class CommandService:
 
     def _purge_run_artifacts(self, run_id: str) -> None:
         try:
+            with self.ctx.db.session() as s:
+                tombstone = s.get(CleanupRow, run_id)
+                already_clean = tombstone is not None and tombstone.completed_at is not None
             self.ctx.vectors.delete_run(run_id)
             self.ctx.store.delete_prefix(f"thumbnails/{run_id}/")
-            self.ctx.ai.release_run(run_id)
-        except Exception:
+            from ..infra.ai_client import HttpAiClient
+            if not already_clean and isinstance(self.ctx.ai, HttpAiClient):
+                urls = {self.ctx.settings.ai_service_url, *self.ctx.settings.ai_worker_urls}
+                for url in urls:
+                    HttpAiClient(url, min(5, self.ctx.settings.ai_timeout_seconds)).release_run(run_id)
+            elif not already_clean:
+                self.ctx.ai.release_run(run_id)
+            with self.ctx.db.session() as s:
+                # Reconcile a late writer that lost its DB lease during a database restart.
+                TrackRepository(s).delete_run(run_id)
+                s.execute(delete(SavedRow).where(SavedRow.id.startswith(f"r_{run_id}_", autoescape=True)))
+                s.execute(delete(PipelineStateRow).where(PipelineStateRow.run_id == run_id))
+                DocumentRepository(s).put(f"offline_dispatch_{run_id}", None)
+                DocumentRepository(s).put(f"worker_checkpoint_{run_id}", None)
+                row = s.get(CleanupRow, run_id)
+                if row:
+                    row.completed_at = row.completed_at or utcnow()
+                    row.error = None
+        except Exception as exc:
+            with self.ctx.db.session() as s:
+                row = s.get(CleanupRow, run_id)
+                if row:
+                    row.error = str(exc)
             logger.exception("Could not purge artifacts of run %s", run_id)
+
+    @staticmethod
+    def _assert_unassigned(s: Session, source_id: str) -> None:
+        s.flush()
+        if s.scalar(select(RunRow.id).where(RunRow.source_id == source_id)) or s.scalar(
+            select(CleanupRow.run_id).where(CleanupRow.source_id == source_id, CleanupRow.completed_at.is_(None))
+        ):
+            raise DomainError("Video đã được gán cho camera hoặc đang dọn dữ liệu. Hãy gỡ video trước khi dùng lại.")
 
     # ------------------------------------------------------------------ search
     def _search_update(self, s: Session, cmd: c.SearchUpdate, *_: Any) -> None:

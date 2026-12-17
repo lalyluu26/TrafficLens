@@ -63,7 +63,7 @@ class VideoService:
     def __init__(self, ctx: AppContext) -> None:
         self.ctx = ctx
 
-    def upload(self, files: list[IncomingFile]) -> list[str]:
+    def upload(self, files: list[IncomingFile], *, source_ids: list[str] | None = None) -> list[str]:
         if not files:
             raise DomainError(MSG["upload_empty"])
         for f in files:
@@ -84,7 +84,7 @@ class VideoService:
                             "error",
                             f"{incoming.filename}: codec {probe.fourcc} có thể không phát được trên trình duyệt (nên dùng H.264).",
                         )
-                    source_id = uid("src")
+                    source_id = source_ids[index] if source_ids else uid("src")
                     key = f"videos/{source_id}.mp4"
                     self.ctx.store.put_file(key, path, "video/mp4")
                     stored.append(key)

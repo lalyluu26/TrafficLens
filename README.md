@@ -23,6 +23,16 @@ Dữ liệu mẫu nằm trong `src/data/seed.ts`. Nếu thư mục gốc có fil
 
 ### B. Hệ thống đầy đủ (backend + AI)
 
+Sau khi cài thư viện bằng `npm install`, mở Docker Desktop rồi chạy một lệnh từ thư mục gốc:
+
+```bash
+npm run dev:all
+```
+
+Lệnh này build/khởi động toàn bộ backend bằng Docker Compose, bật giao diện ở chế độ API thật và tự mở trình duyệt tại `http://localhost:5173`. Không cần tạo `.env.local` khi dùng lệnh này. Lần đầu có thể lâu do build image và tải mô hình. Cổng 5173 cần trống để khớp cấu hình CORS của backend. Nhấn `Ctrl+C` để dừng giao diện; chạy `docker compose stop` để dừng backend và giữ dữ liệu.
+
+Các bước tương đương khi muốn chạy riêng từng phần:
+
 1. Khởi động backend, từ thư mục gốc của repo:
 
    ```bash
@@ -42,9 +52,136 @@ Dữ liệu mẫu nằm trong `src/data/seed.ts`. Nếu thư mục gốc có fil
 5. Theo dõi: `docker compose logs -f api simulator spark-stream ai`, trang Giám sát trong giao diện, Spark UI `http://localhost:8080`, tài liệu API `http://localhost:8000/docs`.
 6. Dừng: `docker compose down` (giữ dữ liệu) hoặc `docker compose down -v` (xóa cả CSDL, video đã tải và chỉ mục).
 
-Lượt **Offline** chỉ hoàn tất khi đủ chuỗi `simulator` → Kafka `tl.frames` → `spark-stream` → `ai` → `tl.progress` → `api`. Thiếu `simulator`, `spark-stream` hoặc `ai` thì lượt đứng ở "Đang xử lý" với `indexed = 0` mãi, vì không có hạn chờ. Khi bật đủ các dịch vụ, lượt tự chạy lại từ đầu (simulator báo `simulator.ready`, API gửi lại lệnh `start`). Nếu vẫn đứng yên, bấm **Xử lý lại** ở dòng đó trong Camera → Dữ liệu lịch sử (Offline), hoặc chạy `docker compose restart simulator`.
+Lượt **Offline** được Airflow điều phối qua pipeline `simulator` → Kafka `tl.frames` → Spark executor → AI Worker → PostgreSQL/Qdrant/Object Storage. Airflow chỉ đánh dấu hoàn tất sau khi checkpoint cuối, embedding, metadata và ảnh minh chứng đã được xác minh. Yêu cầu Offline mới nằm ở trạng thái chờ khi Streaming đang phát hoặc tạm dừng. DAG có retry và timeout; lỗi AI/lưu trữ không được chuyển thành thành công. Worker khởi động lại sẽ nạp checkpoint và ghi tiếp các kết quả đang chờ, không tự tạo tracker mới giữa lượt phát.
 
 **Xử lý lại** cũng dùng để AI chạy lại một video đã xử lý Offline xong, chẳng hạn sau khi cập nhật mô hình hay thêm nhận dạng người và chuyển động. Lệnh xóa chỉ mục cũ của lượt (PostgreSQL, Qdrant, ảnh, liên kết vết) rồi tạo một lượt mới ở đúng vị trí trong lịch sử. AI xử lý lại từ giây 0, và kết quả chỉ tìm được khi lượt mới hoàn tất. Nút bị khóa khi Kho cá nhân hoặc Bộ sưu tập đang giữ kết quả của lượt đó, hoặc khi thiếu file nguồn. Lượt Streaming thì dùng Reset rồi phát lại.
+
+### Airflow, dataset Offline và phục hồi
+
+Compose bổ sung Airflow **2.10.5**, `LocalExecutor`, scheduler, webserver, metadata PostgreSQL riêng, bước migration/admin idempotent và volume `airflow-db-data`, `airflow-logs`. Cấp ít nhất 10–12 GiB cho Docker trước khi chạy cả stack; mỗi AI replica cần thêm RAM cho bộ model riêng. File `docker-compose.override.yml` hiện có vẫn giữ cấu hình FPS/tài nguyên local của dự án.
+
+```bash
+docker compose config --quiet
+docker compose up -d --build
+docker compose logs -f airflow-init airflow-scheduler
+docker compose exec airflow-scheduler airflow dags list-import-errors
+docker compose exec airflow-scheduler airflow dags trigger trafficlens_offline
+```
+
+Airflow UI: **http://localhost:8082**, tài khoản local mặc định `admin` / `trafficlens-local`. Cấu hình `AIRFLOW_ADMIN_USER`, `AIRFLOW_ADMIN_PASSWORD`, `AIRFLOW_SECRET_KEY` trong `.env` trước khi tạo metadata lần đầu. Đổi mật khẩu tài khoản đã tồn tại bằng `airflow users reset-password`; `airflow-init` không ghi đè mật khẩu cũ. Port 8080 tiếp tục dành cho Spark.
+
+DAG `trafficlens_offline` tự bật và kiểm tra hàng đợi mỗi phút, chỉ một DAG run hoạt động. Chuỗi task: `check_dataset → wait_dependencies → analyze_ai → index_results → verify_results`. Sensor dùng `reschedule`, chờ tối đa 12 giờ; task retry 3 lần với exponential backoff, giới hạn DAG run 24 giờ. Khi dependency hồi phục, retry/clear **task lỗi** trong UI để tiếp tục bằng checkpoint. Không cần xóa checkpoint hoặc chạy lại toàn bộ dataset. DAG không quản lý từng frame và không khởi tạo Spark streaming job mới.
+
+Để tự chuẩn bị dữ liệu lần đầu, đặt MP4 vào `backend/dataset/` (hoặc đặt `TL_DATASET_DIR`), khai báo thêm trong `backend/config/dataset.yaml`:
+
+```yaml
+offline:
+  - {file: camera-a.mp4, camera_id: CAM-01}
+  - {file: camera-b.mp4, camera_id: CAM-02}
+videos:
+  - {file: camera-a.mp4, recorded_at: "2026-11-29T08:00:00+07:00"}
+  - {file: camera-b.mp4, recorded_at: "2026-11-29T08:00:40+07:00"}
+```
+
+Giữ nguyên các mục `cameras`, `edges` hiện có. Bản manifest mặc định không có video: DAG hoàn tất một dataset rỗng và chờ yêu cầu từ ứng dụng. Source dataset có ID ổn định theo SHA-256 và marker import trong PostgreSQL; restart không upload/phân tích lại video đã hoàn tất. Gỡ video chủ động không làm bootstrap tự gán lại video đó. Khi cần phân tích mới, tải video và chọn **Xử lý Offline** trong ứng dụng; lệnh tạo hàng đợi, Airflow nhận ở lượt kiểm tra tiếp theo. Để xử lý lại cùng source đã gán, dùng **Xử lý lại** hoặc gỡ video trước.
+
+Mỗi source chỉ có một hàng `runs`, được unique index `uq_runs_source_assignment` bảo vệ cả khi có request đồng thời. Source hoàn tất vẫn bị giữ chỗ. **Gỡ video** dừng producer, xóa track/saved references/checkpoint, dọn Qdrant và ảnh; video MP4 gốc được giữ. Nếu storage/worker tạm mất kết nối, `pipeline_cleanup` lưu tác vụ dọn dẹp và lỗi; API retry mỗi 10 giây, source chỉ được gán lại sau khi dọn xong. Khóa PostgreSQL chặn ghi cũ trong lúc xóa; frame đến sau khi run bị xóa được bỏ theo danh tính run đã hủy.
+
+Cleanup hoàn tất giữ tombstone tối thiểu (`completed_at`) và tiếp tục đối soát trong cửa sổ timeout để dọn write bên ngoài đến muộn khi mất connection giữ khóa. FK bảo vệ track/checkpoint mới; worker kiểm tra connection giữ lease trước khi ghi. Tính nhất quán giữa ba kho dựa trên output intent, ghi idempotent và đối soát; các kho không dùng chung một transaction. Lịch sử hoàn tất trước nâng cấp được giữ nguyên nhưng không được chứng nhận lại độ phủ frame nếu thiếu checkpoint.
+
+Streaming đang pause vẫn giữ quyền xử lý cho đến khi hoàn tất hoặc gỡ. Khi Offline đang xử lý, FE và BE chặn bắt đầu Streaming. Các camera trong cùng một chế độ vẫn xử lý đồng thời.
+
+### Worker, Spark và checkpoint
+
+Spark `repartitionAndSortWithinPartitions` và stable hashing theo `run_id` phân phối các chunk có thứ tự đến `/v1/pipeline` trên AI Worker; frame Base64 và FPS mẫu giữ nguyên. Driver chỉ nhận offset tổng hợp theo partition sau khi **mọi** executor thành công. PostgreSQL giữ checkpoint tracker/aggregator theo run và output intent trước khi worker ghi Qdrant/ảnh/metadata. Retry drain output intent cũ bằng cùng track ID trước khi nhận frame mới; không chạy ByteTrack lần hai cho frame đã checkpoint. YOLO, ByteTrack, CLIP, OCR, quality score và thuật toán embedding giữ nguyên.
+
+```bash
+# Nhiều replica, cổng host được Docker cấp động để không xung đột:
+docker compose up -d --scale ai=2
+docker compose port --index 1 ai 8100
+docker compose port --index 2 ai 8100
+docker compose up -d --scale spark-worker=2
+```
+
+`TL_AI_WORKER_URLS` là JSON array URL worker, mặc định `["http://ai:8100"]`; Docker DNS phân phối replica phía sau service `ai`. Nếu triển khai các worker có địa chỉ riêng, khai báo tất cả URL, ví dụ `["http://worker-a:8100","http://worker-b:8100"]`. Spark hash `run_id` để chọn URL; khóa hàng run và checkpoint trong PostgreSQL giữ đúng thứ tự cả khi request đến replica khác. Mỗi process AI nạp một bộ model và xử lý một chunk tại một thời điểm. Dùng `TL_AI_CPUS` (mặc định 2), `TL_AI_MEMORY` (3g), `TL_AI_BATCH_SIZE`, `TL_AI_TIMEOUT_SECONDS`, `TL_AI_RETRIES` để giới hạn tài nguyên. Replica tự restart khi process lỗi; health check `/health` hiển thị worker ID, run hiện tại và lỗi gần nhất.
+
+Object Store phải dùng chung giữa API/AI Worker; Spark executor chỉ gửi HTTP và không ghi ảnh. PostgreSQL/Qdrant/Kafka phải truy cập được từ các executor và worker. Cấu hình checkpoint Spark tiếp tục dùng volume `spark-checkpoints`. Không xóa volume này để sửa lỗi xử lý; nếu Kafka mất offset do retention hoặc checkpoint tracker mất/không tương thích phiên bản, pipeline dừng với lỗi rõ ràng. Phục hồi bằng **Xử lý lại** Offline hoặc **gỡ/gán lại** source để tạo run ID mới và replay riêng video đó từ đầu. Không tiếp tục một tracker rỗng với nửa sau video.
+
+Checkpoint Python chỉ được đọc từ PostgreSQL tin cậy, không nhận từ HTTP. Giữ nguyên phiên bản `trackers`, `supervision`, NumPy và cấu hình model/FPS khi phục hồi; fingerprint khác yêu cầu xử lý lại run. Khi nâng cấp từ bản cũ, hoàn tất/dừng các lượt đang chạy trước. Run cũ không có checkpoint cần xử lý lại riêng khi muốn tiếp tục. Kiểm tra gán trùng trước khi nâng cấp:
+
+```sql
+SELECT source_id, count(*) FROM runs GROUP BY source_id HAVING count(*) > 1;
+SELECT run_id, source_id, error FROM pipeline_cleanup WHERE completed_at IS NULL;
+```
+
+Migration sẽ dừng nếu tồn tại gán trùng, giữ nguyên dữ liệu để người vận hành chọn lượt cần gỡ. Kafka ở bản cũ chưa có volume: cần drain các lượt đang chạy trước lần recreate Kafka đầu tiên; volume mới không chứa log cũ trong container.
+
+### Timestamp và giám sát
+
+| Trường | Ý nghĩa |
+| --- | --- |
+| `offset_ms` | Vị trí trong video, dùng thứ tự và replay; không phải thời gian xử lý |
+| `event_time` | `recorded_at` (hoặc thời điểm bắt đầu run) + offset; không đổi khi pause/resume |
+| `produced_at` | UTC epoch khi simulator thực sự tạo message |
+| `indexed_at` | UTC khi track được ghi vào PostgreSQL sau khi storage/Qdrant xác nhận |
+
+Latency được đo từ `produced_at` đến lúc worker ghi xong các kho, áp dụng cả Offline và Streaming; không lấy `event_time` lịch sử để tính latency. Các máy chạy service cần đồng bộ đồng hồ UTC. `recorded_at` trong manifest giữ quan hệ thời gian giữa camera; nếu không khai báo thì run dùng thời điểm phát, không thể suy ra thời gian ghi hình gốc.
+
+Kafka có volume `kafka-data`, mặc định 3 partition cho frame, retention 48 giờ **hoặc** 2 GiB/partition (ngưỡng đến trước), segment 256 MiB. Điều chỉnh `TL_KAFKA_PARTITIONS`, `TL_KAFKA_RETENTION_BYTES` theo tải và thời gian outage cần chịu được. Một broker dùng replication factor/min ISR = 1; không có khả năng chịu mất broker/disk. Muốn HA cần nhiều broker và tăng replication/min ISR cùng tài nguyên tương ứng. Giữ số partition ổn định khi có run đang hoạt động; `--if-not-exists` không thay partition của topic đã tồn tại.
+
+Trang Giám sát hiển thị lag từng partition = Kafka end offset − offset Spark đã xử lý thành công trong `pipeline_offsets`, throughput, latency và trạng thái endpoint worker. Lag có thể vượt 0 trong lúc micro-batch còn chờ; không lấy committed offset của consumer group làm offset Spark. Cờ `dataLoss` báo offset cần đọc đã nằm trước retention low watermark.
+
+```bash
+curl http://localhost:8000/api/pipeline/health
+docker compose logs --tail=100 spark-stream ai airflow-scheduler
+docker compose exec airflow-scheduler airflow dags list-runs -d trafficlens_offline
+docker compose restart ai
+docker compose restart spark-stream simulator
+```
+
+`/api/pipeline/health` kiểm tra Kafka thực, PostgreSQL, Qdrant, Object Store, worker HTTP và heartbeat Spark/simulator. Airflow chờ các dependency này trước khi bắt đầu Offline. Metadata task timeout/lỗi nằm trong UI Airflow; lỗi worker đi vào log pipeline. Với replica dùng chung một Docker DNS URL, health probe phản ánh endpoint được DNS chọn; muốn quan sát từng replica riêng cần khai báo URL riêng cho từng worker.
+
+Thiết kế tham khảo [Airflow Docker 2.10.5](https://airflow.apache.org/docs/apache-airflow/2.10.5/howto/docker-compose/index.html) và ngữ nghĩa retry của [Spark Structured Streaming foreachBatch](https://spark.apache.org/docs/3.5.8/structured-streaming-programming-guide.html#using-foreach-and-foreachbatch).
+
+### Kiểm thử chấp nhận bằng service thật
+
+Các script `backend/tests/live_stack.py`, `live_workers.py`, `live_cluster.py`, `live_kafka.py` là **opt-in**, không được pytest chạy tự động. Chúng dùng cổng API 18000, database `trafficlens_validation_20261206`, collection `validation_20261206`, topic `validation.*` và object volume riêng. Script gây lỗi worker chỉ chấp nhận container có tiền tố `trafficlens-validation-`. Dùng MP4 thử nghiệm có xe/người thực sự được model nhận diện. Không dùng database triển khai cho các script này.
+
+Với Kafka/PostgreSQL/Qdrant của stack gốc đang chạy, tạo database kiểm thử một lần rồi khởi động validation:
+
+```bash
+docker exec trafficlens-postgres-1 psql -U trafficlens -d postgres -c "CREATE DATABASE trafficlens_validation_20261206"
+docker exec trafficlens-postgres-1 psql -U trafficlens -d postgres -c "CREATE DATABASE airflow_validation_20261206"
+docker volume create trafficlens-validation-objects
+docker compose -f docker-compose.validation.yml --profile airflow up -d
+# Tạo topic validation.frames (3 partition), validation.control/progress/events (1 partition), RF=1:
+docker exec trafficlens-kafka-1 /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic validation.frames --partitions 3 --replication-factor 1 --config max.message.bytes=8388608
+docker exec trafficlens-kafka-1 /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic validation.control --partitions 1 --replication-factor 1
+docker exec trafficlens-kafka-1 /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic validation.progress --partitions 1 --replication-factor 1
+docker exec trafficlens-kafka-1 /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists --topic validation.events --partitions 1 --replication-factor 1
+# Chờ /api/pipeline/health báo ready.
+python backend/tests/live_stack.py --video path/to/traffic.mp4 --fault-worker trafficlens-validation-ai
+```
+
+Script kiểm tra request gán nguồn đồng thời, chặn hai chế độ, kill/start worker giữa run, hai camera qua DAG thật, replay Kafka, idempotency của track, xóa saved references và chặn frame cũ ghi lại kết quả. `--resume` tiếp tục phần xác minh khi database validation đang có đúng hai run Offline của lần thử bị gián đoạn. Báo cáo JSON được ghi vào `backend/data/live-validation.json` (đã ignore bởi Git).
+
+Để thử hai worker, dừng scheduler validation trong lúc chọn hai run có bucket routing khác nhau, cấu hình `TL_VALIDATION_AI_WORKER_URLS` thành `["http://trafficlens-validation-ai:8100","http://trafficlens-validation-ai2:8100"]`, rồi recreate API/Spark và bật profile `multiworker`. Worker thứ hai dùng model cache đã được worker thứ nhất chuẩn bị:
+
+```bash
+docker stop trafficlens-validation-validation-airflow-1
+docker compose -f docker-compose.validation.yml --profile multiworker up -d validation-ai2 validation-api validation-spark
+python backend/tests/live_workers.py --video path/to/traffic.mp4
+```
+
+`live_workers.py` bật lại scheduler sau khi tạo run và yêu cầu quan sát **hai worker ID đang xử lý đồng thời**, rồi chờ DAG xác minh cả hai. Với máy ít RAM, chạy các giai đoạn lần lượt. Dừng scheduler/worker thứ hai sau giai đoạn này, sau đó thử executor container riêng:
+
+```bash
+docker compose -f docker-compose.validation.yml -f docker-compose.validation-cluster.yml --profile cluster up -d validation-spark
+python backend/tests/live_cluster.py
+python backend/tests/live_kafka.py
+```
+
+`live_cluster.py` replay một record của run đã hoàn tất, kiểm tra offset thành công và Spark REST xác nhận executor ngoài Driver có task đã chạy. `live_kafka.py` tự tạo broker/volume riêng tại cổng 19093, ghi message, **recreate container**, xác nhận message vẫn còn rồi dừng broker, giữ volume. Các báo cáo nằm trong `backend/data/live-*.json`. Xem [báo cáo triển khai và kiểm thử](backend/VALIDATION.md) để biết các lần chạy thực tế và giới hạn chưa được kiểm chứng.
 
 ### C. Dữ liệu UA-DETRAC
 
@@ -59,7 +196,7 @@ Spark UI của stack này ở `http://localhost:18080`. Hai stack dùng chung c�
 ### Kiểm thử
 
 ```bash
-npm test                     # 21 kiểm thử nghiệp vụ frontend
+npm test                     # 24 kiểm thử nghiệp vụ frontend
 npm run build                # TypeScript strict + build production
 
 cd backend

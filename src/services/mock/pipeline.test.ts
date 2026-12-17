@@ -126,20 +126,21 @@ describe("TrafficLens domain contract", () => {
     await service.command({
       type: "offline.process",
       cameraId: "CAM-01",
-      sourceId: "s1",
+      sourceId: "s2",
     });
     const run = await add(service);
+    await expect(play(service)).rejects.toThrow("Offline");
+    vi.advanceTimersByTime(5000);
     await play(service);
     vi.advanceTimersByTime(11000);
-    expect(databaseFrames(service.getSnapshot())).toBe(16);
-    await add(service, ["s2"]);
+    expect(databaseFrames(service.getSnapshot())).toBe(13);
     await service.command({
       type: "stream.reset",
       cameraId: "CAM-01",
       runId: run.id,
     });
     const s = service.getSnapshot();
-    expect(databaseFrames(s)).toBe(8);
+    expect(databaseFrames(s)).toBe(5);
     expect(s.cameras[0].playlist[0].mode).toBe("offline");
     expect(s.cameras[0].playlist.at(-1)?.sourceId).toBe("s1");
     expect(s.cameras[0].state).toBe("ready");
@@ -190,7 +191,7 @@ describe("TrafficLens domain contract", () => {
     await service.command({
       type: "offline.process",
       cameraId: "CAM-01",
-      sourceId: "s1",
+      sourceId: "s2",
     });
     const offline = service.getSnapshot().cameras[0].playlist.at(-1)!;
     expect(resetReason(service.getSnapshot(), offline)).toContain(

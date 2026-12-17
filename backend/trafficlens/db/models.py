@@ -12,6 +12,8 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    Index,
+    LargeBinary,
     String,
     Text,
 )
@@ -78,6 +80,7 @@ class CameraRow(Base):
 
 class RunRow(Base):
     __tablename__ = "runs"
+    __table_args__ = (Index("uq_runs_source_assignment", "source_id", unique=True),)
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     camera_id: Mapped[str] = mapped_column(ForeignKey("cameras.id"), index=True)
@@ -89,6 +92,7 @@ class RunRow(Base):
     kafka: Mapped[int | None] = mapped_column(Integer, nullable=True)
     spark: Mapped[int | None] = mapped_column(Integer, nullable=True)
     ai: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    progress: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     start_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     seq: Mapped[int] = mapped_column(Integer, default=0)
@@ -166,12 +170,18 @@ class TrackRow(Base):
     global_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     link_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     path: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    indexed_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime())
 
 
 # Columns added to existing tables after the first release. ``create_all`` never alters a table that
 # already exists, so Database.create_schema adds them (nullable, no data rewrite) on older databases.
-ADDED_COLUMNS: dict[str, tuple[str, ...]] = {"tracks": ("motion", "stop_seconds", "activity")}
+ADDED_COLUMNS: dict[str, tuple[str, ...]] = {
+    "runs": ("progress",),
+    "pipeline_states": ("summary",),
+    "tracks": ("motion", "stop_seconds", "activity", "indexed_at"),
+    "pipeline_cleanup": ("completed_at",),
+}
 
 
 class EventLogRow(Base):
@@ -182,3 +192,75 @@ class EventLogRow(Base):
     component: Mapped[str] = mapped_column(String(64))
     level: Mapped[str] = mapped_column(String(16))
     message: Mapped[str] = mapped_column(Text)
+
+
+class PipelineStateRow(Base):
+    """Trusted, versioned Python checkpoint; never accept checkpoint bytes from clients."""
+    __tablename__ = "pipeline_states"
+    run_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    state: Mapped[bytes] = mapped_column(LargeBinary)
+    last_frame: Mapped[int] = mapped_column(Integer, default=-1)
+    summary: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    finished: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime())
+
+
+class CleanupRow(Base):
+    __tablename__ = "pipeline_cleanup"
+    run_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    source_id: Mapped[str] = mapped_column(String(64), index=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True, index=True)
+
+
+class PipelineOffsetRow(Base):
+    __tablename__ = "pipeline_offsets"
+    partition: Mapped[int] = mapped_column(Integer, primary_key=True)
+    next_offset: Mapped[int] = mapped_column(BigInteger)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime())
+
+
+class ControlOutboxRow(Base):
+    __tablename__ = "control_outbox"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+    issued_at: Mapped[float] = mapped_column(Float, index=True)
+
+
+class ProducerStateRow(Base):
+    __tablename__ = "producer_states"
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), primary_key=True)
+    next_frame: Mapped[int] = mapped_column(Integer, default=0)
+    generated_frames: Mapped[int] = mapped_column(Integer, default=0)
+    eof: Mapped[int] = mapped_column(Integer, default=0)
+    command_at: Mapped[float] = mapped_column(Float, default=0)
+
+
+class ProducerDeliveryRow(Base):
+    """One application send intent; a repeated delivery callback never creates a second send."""
+    __tablename__ = "producer_deliveries"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), index=True)
+    frame_no: Mapped[int] = mapped_column(Integer)
+    final: Mapped[int] = mapped_column(Integer, default=0)
+    replay: Mapped[int] = mapped_column(Integer, default=0)
+    confirmed: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class SparkReceiptRow(Base):
+    """Kafka identity makes a retried micro-batch idempotent without hiding actual duplicate records."""
+    __tablename__ = "spark_receipts"
+    partition: Mapped[int] = mapped_column(Integer, primary_key=True)
+    offset: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), index=True)
+    frame_no: Mapped[int] = mapped_column(Integer)
+    final: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class SparkCommitRow(Base):
+    """Progress intent, published only after Spark's commits/<batch> file exists."""
+    __tablename__ = "spark_commits"
+    batch_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), primary_key=True)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+    delivered: Mapped[int] = mapped_column(Integer, default=0)

@@ -209,8 +209,9 @@ export default function SearchPage() {
             </div>
           ) : (
             <p className="section-note">
-              Bản mẫu minh họa luồng tìm bằng ảnh; các kết quả mẫu chưa được so
-              khớp bằng AI.
+              {s.results
+                ? "Tìm cảnh tương tự bằng ảnh đã chọn; bộ lọc được áp dụng cùng lúc."
+                : "Bản mẫu minh họa luồng tìm bằng ảnh; các kết quả mẫu chưa được so khớp bằng AI."}
             </p>
           )}
           <div className="search-filters">

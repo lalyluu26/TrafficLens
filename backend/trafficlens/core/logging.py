@@ -44,6 +44,8 @@ log_buffer = LogBuffer()
 
 
 def configure_logging(level: str = "INFO") -> None:
+    from .performance import recorder
+    recorder()  # optional writer/config snapshot; failures are contained by the module
     root = logging.getLogger()
     if getattr(root, "_trafficlens_configured", False):
         return

@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "test_id": "test_04",
+  "status": "NEEDS_MANUAL_VERIFICATION",
+  "exhaustive": false,
+  "absence_verified": false,
+  "provenance": "Quan sát trực tiếp ảnh trích từ 6 video gốc, không đọc kết quả AI hoặc dữ liệu track hiện tại.",
+  "review_method": "Contact sheet từng giây 0–19 và ảnh gốc có đánh dấu mốc thời gian; mọi video được giải mã đủ frame.",
+  "verification_notes": "NEEDS_MANUAL_VERIFICATION: đã quan sát video qua ảnh trích mỗi giây; chưa khẳng định danh sách đầy đủ, chưa chốt ranh giới từng track/xe bị che khuất. Không được dùng danh sách tạm này làm tổng số đối tượng để tính Recall.",
+  "reviewer": null,
+  "objects": [
+    {
+      "object_id": "b2_red_sedan",
+      "vehicle_type": "car",
+      "color": "red",
+      "description": "Sedan đỏ phía trên chiếc hatchback đỏ, đi từ trái sang phải.",
+      "camera_id": "CAM-02",
+      "video": "camera2_offline_1.mp4",
+      "appearance_seconds": [
+        9,
+        14
+      ],
+      "boundary_precision": "observed_seconds_not_frame_exact",
+      "evidence": [
+        {
+          "image": "evidence/b2_red_sedan_at_10s.jpg",
+          "offset_seconds": 10,
+          "bbox_xyxy": [
+            287,
+            343,
+            461,
+            422
+          ],
+          "bbox_note": "Hộp quan sát thủ công trên ảnh 1280x720; không lấy từ AI."
+        }
+      ]
+    },
+    {
+      "object_id": "b2_red_hatch",
+      "vehicle_type": "car",
+      "color": "red",
+      "description": "Hatchback đỏ gần máy quay hơn sedan, phần đuôi tròn/cao.",
+      "camera_id": "CAM-02",
+      "video": "camera2_offline_1.mp4",
+      "appearance_seconds": [
+        9,
+        14
+      ],
+      "boundary_precision": "observed_seconds_not_frame_exact",
+      "evidence": [
+        {
+          "image": "evidence/b2_red_hatch_at_10s.jpg",
+          "offset_seconds": 10,
+          "bbox_xyxy": [
+            258,
+            393,
+            478,
+            493
+          ],
+          "bbox_note": "Hộp quan sát thủ công trên ảnh 1280x720; không lấy từ AI."
+        }
+      ]
+    }
+  ],
+  "relevance_definition": "Mọi đối tượng thực tế phù hợp truy vấn trong đúng video/camera; không dựa vào nhãn AI. Danh sách hiện tại có thể mới là các đối tượng đã nhìn rõ.",
+  "pass_criteria": {
+    "min_precision": 0.8,
+    "min_recall": 0.8,
+    "empty_result_required": false,
+    "gates": [
+      "Ground Truth VERIFIED và exhaustive",
+      "Đúng video/camera/run, media SHA-256 khớp",
+      "Mọi kết quả được đối chiếu ảnh/thời gian/đặc điểm; không dùng duy nhất AI ID"
+    ],
+    "not_fail_when": [
+      "MISSING_DATA",
+      "NEEDS_MANUAL_VERIFICATION",
+      "NOT_RUN",
+      "ERROR"
+    ]
+  },
+  "evidence_index": "../data/evidence/camera2_offline_1/contact_sheet.jpg",
+  "manual_checklist": [
+    "Duyệt video chậm/toàn bộ frame, thêm mọi đối tượng còn thiếu và tách các xe trong nhóm.",
+    "Ghi khoảng xuất hiện và bbox/ảnh cho từng đối tượng, chốt loại và màu xe.",
+    "Với ảnh/tương tự: rà tập phù hợp và loại đối tượng tham chiếu nếu cần.",
+    "Với test_20: xác minh vắng mặt trên toàn bộ phạm vi trước absence_verified=true.",
+    "Ghi người duyệt, đổi status=VERIFIED và exhaustive=true chỉ sau khi hoàn tất."
+  ]
+}

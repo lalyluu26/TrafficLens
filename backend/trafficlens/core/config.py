@@ -16,6 +16,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="TL_", env_file=".env", extra="ignore")
 
+    # Optional host-persisted performance events. No business operation depends on this writer.
+    perf_enabled: bool = False
+    experiment_id: str = ""
+    perf_dir: Path = Path("performance_logs")
+    perf_service: str = "local"
+
     # --- API -------------------------------------------------------------------------------
     api_prefix: str = "/api"
     public_api_url: str = "http://localhost:8000/api"
@@ -43,6 +49,7 @@ class Settings(BaseSettings):
     # --- Streaming -----------------------------------------------------------------------------
     bus_backend: str = "kafka"  # "kafka" or "memory" (tests / single-process)
     kafka_bootstrap: str = "localhost:9092"
+    consumer_group_prefix: str = "trafficlens"
     topic_control: str = "tl.control"
     topic_frames: str = "tl.frames"
     topic_progress: str = "tl.progress"
@@ -55,9 +62,12 @@ class Settings(BaseSettings):
     spark_max_offsets_per_trigger: int = 32
     spark_trigger_seconds: float = 1.0
     spark_checkpoint_dir: str = "/tmp/trafficlens-checkpoints/frames"
+    spark_run_partitions: int = Field(default=4, ge=1)
 
     # --- AI ----------------------------------------------------------------------------------
     ai_service_url: str = "http://localhost:8100"
+    ai_worker_urls: list[str] = Field(default_factory=list)
+    airflow_enabled: bool = False
     ai_timeout_seconds: float = 180.0
     ai_batch_size: int = 16  # frames per /v1/detect request
     ai_retries: int = 3  # attempts per request before the chunk is reported as failed
@@ -88,6 +98,7 @@ class Settings(BaseSettings):
 
     # --- Natural language queries ------------------------------------------------------------
     dataset_config: Path = Path("config/dataset.yaml")
+    dataset_root: Path = Path("/dataset")
     llm_base_url: str = ""
     llm_api_key: str = ""
     llm_model: str = ""

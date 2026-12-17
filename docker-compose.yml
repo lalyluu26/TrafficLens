@@ -18,13 +18,86 @@ x-backend-env: &backend-env
   TL_S3_SECRET_KEY: trafficlens-secret
   TL_S3_BUCKET: trafficlens
   TL_AI_SERVICE_URL: http://ai:8100
+  TL_AI_WORKER_URLS: ${TL_AI_WORKER_URLS:-["http://ai:8100"]}
+  TL_AIRFLOW_ENABLED: "true"
   TL_DATASET_CONFIG: /app/config/dataset.yaml
+  TL_PERF_ENABLED: ${TL_PERF_ENABLED:-false}
+  TL_EXPERIMENT_ID: ${TL_EXPERIMENT_ID:-}
+  TL_PERF_DIR: /performance_logs
+  TL_AI_BATCH_SIZE: ${TL_AI_BATCH_SIZE:-16}
+  TL_DETECTOR_WEIGHTS: ${TL_DETECTOR_WEIGHTS:-yolov8n.pt}
+  TL_IMAGE_EMBED_MODEL: ${TL_IMAGE_EMBED_MODEL:-clip-ViT-B-32}
+  TL_TEXT_EMBED_MODEL: ${TL_TEXT_EMBED_MODEL:-sentence-transformers/clip-ViT-B-32-multilingual-v1}
   TL_SAMPLE_FPS: ${TL_SAMPLE_FPS:-2}
+  TL_SPARK_RUN_PARTITIONS: ${TL_SPARK_RUN_PARTITIONS:-4}
   TL_TIMEZONE: Asia/Ho_Chi_Minh
 
+x-airflow: &airflow
+  image: apache/airflow:2.10.5-python3.11
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__PARALLELISM: ${AIRFLOW_PARALLELISM:-1}
+    AIRFLOW__WEBSERVER__WORKERS: ${AIRFLOW_WEB_WORKERS:-1}
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-db:5432/airflow
+    AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY:-trafficlens-local-airflow-key}
+    TL_API_URL: http://api:8000/api
+  volumes:
+    - ./backend/airflow/dags:/opt/airflow/dags:ro
+    - ./backend/airflow/init.py:/opt/airflow/init.py:ro
+    - airflow-logs:/opt/airflow/logs
+  restart: unless-stopped
+
 services:
+  airflow-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes: [airflow-db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow"]
+      interval: 5s
+      retries: 20
+
+  airflow-init:
+    <<: *airflow
+    command: ["python", "/opt/airflow/init.py"]
+    environment:
+      <<: *airflow-env
+      AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER:-admin}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-trafficlens-local}
+    depends_on:
+      airflow-db: {condition: service_healthy}
+    restart: "no"
+
+  airflow-scheduler:
+    <<: *airflow
+    command: scheduler
+    depends_on:
+      airflow-init: {condition: service_completed_successfully}
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8974/health"]
+      interval: 30s
+      retries: 5
+
+  airflow-webserver:
+    <<: *airflow
+    command: webserver
+    ports: ["8082:8080"]
+    depends_on:
+      airflow-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 30s
+      retries: 5
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: trafficlens
       POSTGRES_PASSWORD: trafficlens
@@ -38,6 +111,7 @@ services:
 
   qdrant:
     image: qdrant/qdrant:v1.15.4
+    restart: unless-stopped
     volumes: [qdrant-data:/qdrant/storage]
     ports: ["6333:6333"]
 
@@ -51,6 +125,7 @@ services:
 
   minio:
     image: cgr.dev/chainguard/minio:latest
+    restart: unless-stopped
     profiles: [s3]
     command: server /data --console-address ":9001"
     environment:
@@ -63,6 +138,7 @@ services:
 
   kafka:
     image: apache/kafka:3.8.0
+    restart: unless-stopped
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
@@ -80,6 +156,11 @@ services:
       KAFKA_MESSAGE_MAX_BYTES: 8388608
       KAFKA_REPLICA_FETCH_MAX_BYTES: 8388608
       KAFKA_LOG_RETENTION_HOURS: 48
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_NUM_PARTITIONS: ${TL_KAFKA_PARTITIONS:-3}
+      KAFKA_LOG_RETENTION_BYTES: ${TL_KAFKA_RETENTION_BYTES:-2147483648}
+      KAFKA_LOG_SEGMENT_BYTES: 268435456
+    volumes: [kafka-data:/var/lib/kafka/data]
     ports: ["9092:9092"]
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --list"]
@@ -93,7 +174,7 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        for spec in tl.frames:3 tl.control:1 tl.progress:3 tl.events:1; do
+        for spec in tl.frames:${TL_KAFKA_PARTITIONS:-3} tl.control:1 tl.progress:3 tl.events:1; do
           topic=$${spec%%:*}; parts=$${spec##*:}
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
             --topic $$topic --partitions $$parts --replication-factor 1 --config max.message.bytes=8388608
@@ -108,10 +189,19 @@ services:
         WITH_OCR: ${TL_WITH_OCR:-false}
     environment:
       <<: *backend-env
+      TL_PERF_SERVICE: ai
       TL_ENABLE_OCR: ${TL_WITH_OCR:-false}
       TL_DEVICE: ${TL_DEVICE:-cpu}
-    volumes: [model-cache:/models]
-    ports: ["8100:8100"]
+      TL_DETECTOR_WEIGHTS: ${TL_DETECTOR_WEIGHTS:-/models/yolov8n.pt}
+    volumes: [model-cache:/models, object-store:/objects, ./performance_logs:/performance_logs]
+    ports: ["8100"]
+    cpus: ${TL_AI_CPUS:-2}
+    mem_limit: ${TL_AI_MEMORY:-3g}
+    restart: unless-stopped
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+      qdrant: {condition: service_started}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8100/health')"]
       interval: 15s
@@ -120,8 +210,10 @@ services:
 
   api:
     build: ./backend
+    restart: unless-stopped
     environment:
       <<: *backend-env
+      TL_PERF_SERVICE: api
       TL_PUBLIC_API_URL: ${TL_PUBLIC_API_URL:-http://localhost:8000/api}
       TL_CORS_ORIGINS: '["http://localhost:5173","http://127.0.0.1:5173"]'
       TL_LLM_BASE_URL: ${TL_LLM_BASE_URL:-}
@@ -131,7 +223,11 @@ services:
       postgres: {condition: service_healthy}
       kafka-init: {condition: service_completed_successfully}
       qdrant: {condition: service_started}
-    volumes: [object-store:/objects]
+    volumes:
+      - object-store:/objects
+      - ${TL_DATASET_DIR:-./backend/dataset}:/dataset:ro
+      - ./backend/config:/app/config:ro
+      - ./performance_logs:/performance_logs
     ports: ["8000:8000"]
     healthcheck:  # /api/health checks PostgreSQL and Qdrant for real
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
@@ -141,30 +237,36 @@ services:
 
   simulator:
     build: ./backend
+    restart: unless-stopped
     command: ["python", "-m", "trafficlens.simulator.main"]
     environment:
       <<: *backend-env
+      TL_PERF_SERVICE: simulator
       TL_CACHE_DIR: /cache
-    volumes: [video-cache:/cache, object-store:/objects]
+    volumes: [video-cache:/cache, object-store:/objects, ./performance_logs:/performance_logs]
     depends_on:
       api: {condition: service_started}
       kafka-init: {condition: service_completed_successfully}
 
   spark-master:
     build: {context: ./backend, dockerfile: Dockerfile.spark}
+    restart: unless-stopped
     init: true
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-master"]
     ports: ["8080:8080", "7077:7077"]
 
   spark-worker:
     build: {context: ./backend, dockerfile: Dockerfile.spark}
+    restart: unless-stopped
     init: true
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
     environment:
+      <<: *backend-env
       SPARK_WORKER_CORES: ${SPARK_WORKER_CORES:-2}
       SPARK_WORKER_MEMORY: ${SPARK_WORKER_MEMORY:-2g}
     depends_on: [spark-master]
-    ports: ["8081:8081"]
+    ports: ["8081"]
+    volumes: [object-store:/objects]
 
   spark-stream:
     build: {context: ./backend, dockerfile: Dockerfile.spark}
@@ -185,8 +287,9 @@ services:
       - /app/spark/stream_job.py
     environment:
       <<: *backend-env
+      TL_PERF_SERVICE: spark-stream
       TL_SPARK_CHECKPOINT_DIR: /checkpoints/frames
-    volumes: [spark-checkpoints:/checkpoints, ivy-cache:/tmp/ivy, object-store:/objects]
+    volumes: [spark-checkpoints:/checkpoints, ivy-cache:/tmp/ivy, object-store:/objects, ./performance_logs:/performance_logs]
     depends_on:
       spark-worker: {condition: service_started}
       kafka-init: {condition: service_completed_successfully}
@@ -195,6 +298,9 @@ services:
     restart: on-failure
 
 volumes:
+  airflow-db-data:
+  airflow-logs:
+  kafka-data:
   object-store:
   postgres-data:
   qdrant-data:

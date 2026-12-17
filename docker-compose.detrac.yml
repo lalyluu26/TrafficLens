@@ -40,6 +40,18 @@ services:
   # --- AI pipeline: opt-in (docker compose ... --profile ai-pipeline up -d --build)
   ai:
     profiles: [ai-pipeline]
+    environment:
+      TL_DATASET_CONFIG: /app/config/dataset.detrac.yaml
+    volumes:
+      - ./backend/config:/app/config:ro
+  airflow-db:
+    profiles: [ai-pipeline]
+  airflow-init:
+    profiles: [ai-pipeline]
+  airflow-scheduler:
+    profiles: [ai-pipeline]
+  airflow-webserver:
+    profiles: [ai-pipeline]
   simulator:
     profiles: [ai-pipeline]
   spark-master:
