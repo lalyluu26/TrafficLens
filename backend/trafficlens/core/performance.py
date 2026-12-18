@@ -230,7 +230,8 @@ def emit(**fields):
 @contextmanager
 def measure(component, operation, **fields):
     if not enabled():
-        yield {}
+        # Callers may mutate the yielded fields (e.g. input_count += 1); keep the same shape, emit nothing.
+        yield {"component": component, "operation": operation, "status": "ok", **fields}
         return
     start = time.perf_counter()
     values = {"component": component, "operation": operation, "status": "ok", **fields}
