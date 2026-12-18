@@ -1,0 +1,14 @@
+# Evaluation overlay (SE363, backend/scripts/eval): a Compose override, no existing file is modified.
+#
+#   docker compose --env-file performance_logs/<id>/compose.env \
+#     -f docker-compose.yml -f docker-compose.detrac.yml -f docker-compose.eval.yml --profile ai-pipeline up -d --build
+#
+# It only forwards to the ai service the TL_* settings that docker-compose.yml does not pass (x-backend-env lists
+# TL_SAMPLE_FPS, TL_DETECTOR_WEIGHTS, ... but not these). The fallbacks are the defaults of
+# backend/trafficlens/core/config.py, so with nothing exported the stack behaves exactly as without this file.
+# No "name:": the project stays the one of the files before it (trafficlens-detrac).
+services:
+  ai:
+    environment:
+      TL_DETECTOR_CONFIDENCE: ${TL_DETECTOR_CONFIDENCE:-0.35}
+      TL_TRACK_MIN_FRAMES: ${TL_TRACK_MIN_FRAMES:-2}
