@@ -559,7 +559,7 @@ Dừng: `docker compose -f docker-compose.yml -f docker-compose.detrac.yml down`
 
 ## Dùng Milvus làm cơ sở dữ liệu vector
 
-Overlay `backend/scripts/milvus/` + `docker-compose.milvus.yml` đặt chỉ mục vector của **sự kiện giao thông** trong Milvus thay cho Qdrant. Không file gốc nào bị sửa (`trafficlens/`, `spark/`, `docker-compose.yml`, các Dockerfile, `config/`): overlay đưa một `MilvusVectorIndex` (cùng các phương thức với `VectorIndex` của Qdrant) vào đúng hai chỗ mà code gốc đã cho phép tiêm phụ thuộc, là `Container.build(vectors=...)` của API và chỉ mục mà `spark/stream_job.py` kết nối.
+Overlay `backend/scripts/milvus/` + `docker-compose.milvus.yml` đặt chỉ mục vector của **sự kiện giao thông** trong Milvus thay cho Qdrant. Không file gốc nào bị sửa (`trafficlens/`, `spark/`, `docker-compose.yml`, các Dockerfile, `config/`): overlay đưa một `MilvusVectorIndex` (cùng các phương thức với `VectorIndex` của Qdrant) vào đúng hai chỗ mà code gốc đã cho phép tiêm phụ thuộc, là `Container.build(vectors=...)` của API và hàm `build_worker_vectors` mà dịch vụ AI gốc (`trafficlens/ai/main.py`) gọi để tạo chỉ mục cho worker.
 
 **Milvus làm gì trong hệ thống tra cứu.** Mỗi entity là một sự kiện: một track, tức một phương tiện (hoặc người) xuất hiện trước một camera trong một lượt chạy, gồm embedding CLIP và các thuộc tính của sự kiện. Mọi lượt tra cứu là truy vấn lai, gồm tìm láng giềng gần (ANN) trên embedding và biểu thức lọc trên các trường vô hướng:
 
@@ -567,7 +567,7 @@ Overlay `backend/scripts/milvus/` + `docker-compose.milvus.yml` đặt chỉ m�
 | --- | --- | --- |
 | Mô tả bằng lời, ví dụ "xe tải màu trắng ở ngã tư Hàng Xanh" | `SearchService`: lọc thuộc tính trong PostgreSQL, rồi xếp hạng ngữ nghĩa | vector CLIP của câu truy vấn + `track_id in [...]` (các sự kiện đã qua bộ lọc) |
 | Tìm theo ảnh, "tìm xe giống khung hình này" | `SearchService._similar_candidates` | vector của track tham chiếu + `run_id in [...] and camera_id in [...] and track_id not in [...]` |
-| Liên kết liên camera (Spark, trực tuyến) và truy vết "... rồi đi đâu?" | `CrossCameraLinker` | Re-ID + `camera_id in [camera trước/sau] and last_ts / first_ts` nằm trong cửa sổ thời gian di chuyển của đồ thị camera |
+| Liên kết liên camera (worker AI, trực tuyến) và truy vết "... rồi đi đâu?" | `CrossCameraLinker` | Re-ID + `camera_id in [camera trước/sau] and last_ts / first_ts` nằm trong cửa sổ thời gian di chuyển của đồ thị camera |
 | Reset, Xóa, Xử lý lại một lượt | `delete_run` | `delete run_id == ...` |
 
 Điểm trả về là độ tương đồng cosine, giống Qdrant, nên các ngưỡng `TL_SEMANTIC_MIN_SCORE`, `TL_LINK_THRESHOLD`, `TL_TRACE_THRESHOLD` giữ nguyên.
@@ -583,7 +583,7 @@ Overlay `backend/scripts/milvus/` + `docker-compose.milvus.yml` đặt chỉ m�
 | `first_ts`, `last_ts` | DOUBLE (giây epoch) | STL_SORT, dùng cho cửa sổ thời gian |
 | `motion`, `activity`, `plate`, `plate_conf`, `best_ts`... | trường động (JSON) | giữ nguyên payload của pipeline |
 
-Mức nhất quán mặc định là `Strong`: sự kiện Spark vừa ghi thấy được ngay ở lần đọc kế tiếp, như `upsert(wait=True)` của Qdrant. Điều này cần cho liên kết trực tuyến và cho Reset.
+Mức nhất quán mặc định là `Strong`: sự kiện worker AI vừa ghi thấy được ngay ở lần đọc kế tiếp, như `upsert(wait=True)` của Qdrant. Điều này cần cho liên kết trực tuyến và cho Reset.
 
 **Chạy** (từ thư mục gốc của repo; dừng stack gốc trước vì hai stack dùng chung cổng):
 
@@ -618,6 +618,6 @@ TL_MILVUS_TEST_URI=http://localhost:19530 pytest scripts/milvus/tests
 **Cần biết:**
 
 - Stack Milvus là project Compose riêng (`trafficlens-milvus`), với PostgreSQL, volume và image riêng. Video đã xử lý ở stack gốc (vector nằm trong Qdrant) không có ở đây: tải lên và xử lý lại.
-- `scripts/milvus/Dockerfile.api` và `Dockerfile.spark` lặp lại các bước của `backend/Dockerfile` và `backend/Dockerfile.spark`, rồi thêm pymilvus và overlay. Khi sửa Dockerfile gốc thì sửa theo ở đây.
-- `spark_milvus_job.py` chạy nguyên `spark/stream_job.py`: nó chỉ gán lại tên `VectorIndex` trong module đó (tên mà `main()` gọi `connect()`) trước khi gọi `main()`. Test `test_wiring.py` kiểm tra lời gọi gốc vẫn còn đúng như vậy.
-- Khác biệt có chủ đích duy nhất với Qdrant: `set_payload` trên một sự kiện không còn trong chỉ mục (ví dụ lượt vừa bị xóa) chỉ ghi cảnh báo, không làm hỏng micro-batch Spark.
+- `scripts/milvus/Dockerfile.api` và `Dockerfile.ai` lặp lại các bước của `backend/Dockerfile` và `backend/Dockerfile.ai`, rồi thêm pymilvus và overlay. Khi sửa Dockerfile gốc thì sửa theo ở đây.
+- `milvus_overlay/ai.py` chạy nguyên dịch vụ AI gốc (`trafficlens/ai/main.py`): nó chỉ gán lại hàm `build_worker_vectors` trong module đó (hàm mà `lifespan` gọi để tạo chỉ mục cho worker) để worker ghi sự kiện vào Milvus. Test `test_wiring.py` kiểm tra lời gọi gốc `build_worker_vectors(s)` vẫn còn đúng như vậy.
+- Khác biệt có chủ đích duy nhất với Qdrant: `set_payload` trên một sự kiện không còn trong chỉ mục (ví dụ lượt vừa bị xóa) chỉ ghi cảnh báo, không làm hỏng lô khung hình mà worker AI đang xử lý.

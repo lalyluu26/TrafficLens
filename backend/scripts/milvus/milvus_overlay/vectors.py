@@ -32,6 +32,8 @@ Behaviour kept identical to the Qdrant index, so services and thresholds need no
 
 from __future__ import annotations
 
+from trafficlens.core.performance import timed
+
 import dataclasses
 import logging
 import time
@@ -244,9 +246,11 @@ class MilvusVectorIndex:
             )
 
     # ------------------------------------------------------------------ VectorIndex interface
+    @timed("vector_database", "index")
     def upsert(self, track_id: str, vector: list[float], payload: dict[str, Any]) -> None:
         self.client.upsert(self.collection, data=[self._entity(track_id, vector, payload)], timeout=self.timeout)
 
+    @timed("vector_database", "update_payload")
     def set_payload(self, track_id: str, payload: dict[str, Any]) -> None:
         """Merge ``payload`` into the stored event (Qdrant set_payload): read the entity, update, upsert it back.
 
@@ -267,6 +271,7 @@ class MilvusVectorIndex:
         row.update(payload)
         self.upsert(track_id, vector, row)
 
+    @timed("vector_database", "search")
     def search(self, vector: list[float], flt: VectorFilter | None, limit: int) -> list[VectorHit]:
         limit = min(int(limit), MAX_TOP_K)
         if limit < 1:
@@ -295,6 +300,7 @@ class MilvusVectorIndex:
             hits.append(VectorHit(track_id, float(hit["distance"]), payload))
         return hits
 
+    @timed("vector_database", "read_vector")
     def vector_of(self, track_id: str) -> list[float] | None:
         rows = self.client.get(
             self.collection,

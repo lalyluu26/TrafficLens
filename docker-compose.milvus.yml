@@ -12,9 +12,10 @@
 #     health/metrics on :9091; data in the volume milvus-data. qdrant does not start (profile "qdrant");
 #   • api: backend/scripts/milvus/Dockerfile.api (backend/Dockerfile + pymilvus + milvus_overlay), started as
 #     milvus_overlay.app:app = the original FastAPI app with a Milvus index; /api/health checks Milvus;
-#   • spark-stream: backend/scripts/milvus/Dockerfile.spark, runs scripts/milvus/spark_milvus_job.py = the original
-#     spark/stream_job.py with a Milvus index;
-#   • ai, simulator, spark-master, spark-worker, postgres, kafka: unchanged.
+#   • ai: backend/scripts/milvus/Dockerfile.ai (the AI image + pymilvus + milvus_overlay), started as
+#     milvus_overlay.ai:app = the original AI service whose durable worker indexes traffic events in Milvus;
+#   • spark-stream, simulator, spark-master, spark-worker, postgres, kafka: unchanged (the Spark driver hands frames
+#     to the AI workers and no longer touches the vector index).
 # Collection: TL_MILVUS_COLLECTION (default traffic_events), created on first start; TL_MILVUS_TOKEN if Milvus
 # authorization is turned on (or a Zilliz Cloud endpoint: TL_MILVUS_URI, then the milvus service is not needed).
 name: trafficlens-milvus
@@ -25,6 +26,19 @@ x-milvus-env: &milvus-env
   TL_MILVUS_COLLECTION: ${TL_MILVUS_COLLECTION:-traffic_events}
 
 services:
+  ai:
+    build:
+      context: ./backend
+      dockerfile: scripts/milvus/Dockerfile.ai
+      args:
+        WITH_OCR: ${TL_WITH_OCR:-false}
+    environment:
+      <<: *milvus-env
+    depends_on: !override
+      postgres: {condition: service_healthy}
+      kafka-init: {condition: service_completed_successfully}
+      milvus: {condition: service_healthy}
+
   qdrant:
     profiles: [qdrant]  # not used by this stack
 
@@ -55,26 +69,6 @@ services:
     depends_on: !override
       postgres: {condition: service_healthy}
       kafka-init: {condition: service_completed_successfully}
-      milvus: {condition: service_healthy}
-
-  spark-stream:
-    build: {context: ./backend, dockerfile: scripts/milvus/Dockerfile.spark}
-    command: !override
-      - /opt/spark/bin/spark-submit
-      - --master
-      - spark://spark-master:7077
-      - --conf
-      - spark.driver.host=spark-stream
-      - --conf
-      - spark.jars.ivy=/tmp/ivy
-      - --conf
-      - spark.executor.memory=1g
-      - --packages
-      - org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.3
-      - /opt/overlay/spark_milvus_job.py
-    environment:
-      <<: *milvus-env
-    depends_on:
       milvus: {condition: service_healthy}
 
 volumes:
