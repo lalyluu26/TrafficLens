@@ -14,6 +14,12 @@
 #   TL_EVAL_PROJECT=trafficlens-eval-fps2 TL_EVAL_FRESH=1 bash backend/scripts/eval/run_experiment.sh e1-fps2 TL_SAMPLE_FPS=2
 # TL_EVAL_FRESH=1 = first run on a new project: model cache copied (read-only) from trafficlens-eval, README DETRAC
 # steps 5-6 (alembic upgrade head, ingest_detrac_events.py), then "Xử lý" instead of "Xử lý lại".
+# Việc 3 (ViCLIP-OT, docker-compose.viclip.yml), one project; the first run fresh, the next ones "Xử lý lại":
+#   TL_EVAL_PROJECT=trafficlens-viclip TL_EVAL_FRESH=1 bash backend/scripts/eval/run_experiment.sh v1-viclip-replace \
+#       TL_SAMPLE_FPS=2 TL_DETECTOR_CONFIDENCE=0.15 TL_VICLIP_MODE=replace
+#   TL_EVAL_PROJECT=trafficlens-viclip bash backend/scripts/eval/run_experiment.sh v2-viclip-rerank \
+#       TL_SAMPLE_FPS=2 TL_DETECTOR_CONFIDENCE=0.15 TL_VICLIP_MODE=rerank
+# AI fixes (docker-compose.aifix.yml), alone or with TL_VICLIP_MODE: ... run_experiment.sh f1-aifix ... TL_AIFIX=1
 # Every unset key keeps the baseline value (1 fps, conf 0.35, /models/yolov8n.pt, min frames 2, no overlay).
 # Steps = README "Quy trình một thí nghiệm" + the Re-ID / class × stage diagnosis, in the order of the streaming
 # Re-ID pipeline: ingestion (dump_frames) → processing ("Xử lý lại" both Offline runs) → detection / tracking
@@ -27,14 +33,25 @@ set -euo pipefail
 label=$1; shift
 TL_SAMPLE_FPS=1 TL_DETECTOR_CONFIDENCE=0.35 TL_DETECTOR_WEIGHTS=/models/yolov8n.pt TL_TRACK_MIN_FRAMES=2
 TL_EVAL_DETECTOR_IMGSZ='' TL_EVAL_TRACK_HIGH_CONF=''
+TL_VICLIP_MODE='' TL_VICLIP_COLOR=clip TL_SEMANTIC_MIN_SCORE=0.18 TL_VICLIP_RERANK_TOP_N=50 TL_AIFIX=0
 for kv in "$@"; do
   case "${kv%%=*}" in
-    TL_SAMPLE_FPS|TL_DETECTOR_CONFIDENCE|TL_DETECTOR_WEIGHTS|TL_TRACK_MIN_FRAMES|TL_EVAL_DETECTOR_IMGSZ|TL_EVAL_TRACK_HIGH_CONF)
+    TL_SAMPLE_FPS|TL_DETECTOR_CONFIDENCE|TL_DETECTOR_WEIGHTS|TL_TRACK_MIN_FRAMES|TL_EVAL_DETECTOR_IMGSZ|TL_EVAL_TRACK_HIGH_CONF\
+    |TL_VICLIP_MODE|TL_VICLIP_COLOR|TL_SEMANTIC_MIN_SCORE|TL_VICLIP_RERANK_TOP_N|TL_AIFIX)
       printf -v "${kv%%=*}" '%s' "${kv#*=}" ;;
     *) echo "không hỗ trợ: $kv" >&2; exit 2 ;;
   esac
 done
 export TL_SAMPLE_FPS TL_DETECTOR_CONFIDENCE TL_DETECTOR_WEIGHTS TL_TRACK_MIN_FRAMES TL_EVAL_DETECTOR_IMGSZ TL_EVAL_TRACK_HIGH_CONF
+# Việc 3 (backend/scripts/viclip): TL_VICLIP_MODE=replace → 768-D collection tracks_viclip; rerank → CLIP index "tracks"
+# + side collection. TL_SEMANTIC_MIN_SCORE is passed to the API (default = core/config.py).
+case "$TL_VICLIP_MODE" in
+  '') TL_VECTOR_DIM=512 TL_QDRANT_COLLECTION=tracks ;;
+  replace) TL_VECTOR_DIM=768 TL_QDRANT_COLLECTION=tracks_viclip ;;
+  rerank) TL_VECTOR_DIM=512 TL_QDRANT_COLLECTION=tracks ;;
+  *) echo "TL_VICLIP_MODE=replace|rerank" >&2; exit 2 ;;
+esac
+export TL_VICLIP_MODE TL_VICLIP_COLOR TL_SEMANTIC_MIN_SCORE TL_VICLIP_RERANK_TOP_N TL_VECTOR_DIM TL_QDRANT_COLLECTION
 export MSYS_NO_PATHCONV=1  # /models/... and container paths must reach docker / the checker unchanged
 
 PY=backend/.venv/Scripts/python
@@ -45,6 +62,12 @@ if [ -n "$TL_EVAL_DETECTOR_IMGSZ$TL_EVAL_TRACK_HIGH_CONF" ]; then
   FILES="$FILES -f docker-compose.eval-overlay.yml"
   [ -n "$TL_EVAL_DETECTOR_IMGSZ" ] && OVERLAY_EXPECT+=(--expect-overlay "detector_imgsz=$TL_EVAL_DETECTOR_IMGSZ")
   [ -n "$TL_EVAL_TRACK_HIGH_CONF" ] && OVERLAY_EXPECT+=(--expect-overlay "track_high_conf=$TL_EVAL_TRACK_HIGH_CONF")
+fi
+[ -n "$TL_VICLIP_MODE" ] && FILES="$FILES -f docker-compose.viclip.yml"
+if [ "$TL_AIFIX" = 1 ]; then  # backend/scripts/aifix (lỗi 1, 2, 5, 6), on top of the API / AI overlays of this stack
+  FILES="$FILES -f docker-compose.aifix.yml"
+  if [ -n "$TL_VICLIP_MODE" ]; then export TL_AIFIX_AI_BASE=viclip_overlay.ai TL_AIFIX_API_BASE=viclip_overlay.app
+  else export TL_AIFIX_AI_BASE=trafficlens.ai.main TL_AIFIX_API_BASE=detrac_overlay.app; fi
 fi
 PROJECT=${TL_EVAL_PROJECT:-trafficlens-eval}
 FRESH=${TL_EVAL_FRESH:-0}
@@ -61,7 +84,9 @@ OUT=backend/data/eval/$EXP
 mkdir -p "$OUT"
 step() { echo "== $*"; echo "$(date -u +%FT%TZ) HEAD=$(git rev-parse HEAD) \$ $*" >> "$OUT/commands.log"; }
 step "settings: TL_SAMPLE_FPS=$TL_SAMPLE_FPS TL_DETECTOR_CONFIDENCE=$TL_DETECTOR_CONFIDENCE TL_DETECTOR_WEIGHTS=$TL_DETECTOR_WEIGHTS" \
-     "TL_TRACK_MIN_FRAMES=$TL_TRACK_MIN_FRAMES TL_EVAL_DETECTOR_IMGSZ=$TL_EVAL_DETECTOR_IMGSZ TL_EVAL_TRACK_HIGH_CONF=$TL_EVAL_TRACK_HIGH_CONF"
+     "TL_TRACK_MIN_FRAMES=$TL_TRACK_MIN_FRAMES TL_EVAL_DETECTOR_IMGSZ=$TL_EVAL_DETECTOR_IMGSZ TL_EVAL_TRACK_HIGH_CONF=$TL_EVAL_TRACK_HIGH_CONF" \
+     "TL_VICLIP_MODE=$TL_VICLIP_MODE TL_VICLIP_COLOR=$TL_VICLIP_COLOR TL_VECTOR_DIM=$TL_VECTOR_DIM TL_AIFIX=$TL_AIFIX" \
+     "TL_QDRANT_COLLECTION=$TL_QDRANT_COLLECTION TL_SEMANTIC_MIN_SCORE=$TL_SEMANTIC_MIN_SCORE TL_VICLIP_RERANK_TOP_N=$TL_VICLIP_RERANK_TOP_N"
 printf '%s\t%s\t%s\n' "$label" "$EXP" "$*" >> backend/data/eval/experiments.tsv
 
 if [ "$FRESH" = 1 ] && [ "$PROJECT" != trafficlens-eval ] && ! docker volume inspect "${PROJECT}_model-cache" >/dev/null 2>&1; then
@@ -69,6 +94,14 @@ if [ "$FRESH" = 1 ] && [ "$PROJECT" != trafficlens-eval ] && ! docker volume ins
   docker volume create --label com.docker.compose.project="$PROJECT" --label com.docker.compose.volume=model-cache \
     --label com.docker.compose.version="$(docker compose version --short)" "${PROJECT}_model-cache" >/dev/null
   docker run --rm -v trafficlens-eval_model-cache:/from:ro -v "${PROJECT}_model-cache:/to" alpine cp -a /from/. /to/
+fi
+if [ -n "$TL_VICLIP_MODE" ]; then  # ViCLIP-OT + its text model from the host HF cache (no 885 MB download)
+  HF_HOST=$(cygpath -m "${HF_HUB_CACHE:-$HOME/.cache/huggingface/hub}")
+  step "copy ViCLIP-OT + vietnamese-sbert from $HF_HOST (read-only) → ${PROJECT}_model-cache:/huggingface/hub"
+  docker volume inspect "${PROJECT}_model-cache" >/dev/null 2>&1 || { echo "[LỖI] chưa có ${PROJECT}_model-cache (TL_EVAL_FRESH=1)" >&2; exit 5; }
+  docker run --rm -v "$HF_HOST:/from:ro" -v "${PROJECT}_model-cache:/to" alpine sh -c \
+    'mkdir -p /to/huggingface/hub && for m in models--minhnguyent546--ViCLIP-OT models--keepitreal--vietnamese-sbert; do
+       [ -d /to/huggingface/hub/$m ] || cp -a /from/$m /to/huggingface/hub/; done; ls /to/huggingface/hub'
 fi
 step "$C --env-file performance_logs/$EXP/compose.env up -d --build"
 $C --env-file "performance_logs/$EXP/compose.env" up -d --build 2>&1 | tail -3
@@ -110,6 +143,7 @@ kill $SAMPLER 2>/dev/null || true
 AI_URL=http://localhost:$($C port ai 8100 | cut -d: -f2)
 step "export_tracks_mot.py / eval_detection.py / eval_tracking.py / eval_reid.py ($AI_URL)"
 $PY -X utf8 backend/scripts/eval/export_tracks_mot.py --experiment "$EXP" --sample-fps "$TL_SAMPLE_FPS" --ai-url "$AI_URL" \
+  --qdrant-collection "$TL_QDRANT_COLLECTION" \
   || echo "[CẢNH BÁO] replay chưa khớp hoàn toàn (agreement.json)"
 $PY -X utf8 backend/scripts/eval/eval_detection.py --experiment "$EXP"
 $TE -X utf8 backend/scripts/eval/eval_tracking.py --experiment "$EXP"

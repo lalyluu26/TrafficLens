@@ -1,0 +1,37 @@
+# AI-fix overlay (backend/scripts/aifix): fixes of "Báo cáo lỗi TrafficLens" (lỗi 1, 2, 5, 6) as a Compose override,
+# no existing file is modified. Added AFTER the files of the stack it changes (and after docker-compose.viclip.yml
+# when combined with ViCLIP-OT):
+#
+#   main stack     docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.aifix.yml up -d --build
+#   UA-DETRAC eval  ... -f docker-compose.eval.yml -f docker-compose.aifix.yml   with TL_AIFIX_API_BASE=detrac_overlay.app
+#   + ViCLIP-OT     ... -f docker-compose.viclip.yml -f docker-compose.aifix.yml with TL_AIFIX_AI_BASE=viclip_overlay.ai
+#                                                                               and TL_AIFIX_API_BASE=viclip_overlay.app
+#
+# Each patch can be switched off (TL_AIFIX_COLOR_FIX / _CLASS_CONSISTENT / _STRICT_CLASS_LINK=false, _STOPWORDS="").
+# TL_TRACE_THRESHOLD defaults to 0.72 here (= TL_LINK_THRESHOLD, report lỗi 6); the code default 0.62 is unchanged.
+# After changing these values: rebuild/restart, then "Xử lý lại" the Offline runs (README).
+services:
+  ai:
+    command: ["uvicorn", "aifix_overlay.ai:app", "--host", "0.0.0.0", "--port", "8100", "--workers", "1"]
+    environment:
+      PYTHONPATH: /opt/overlay
+      TL_AIFIX_AI_BASE: ${TL_AIFIX_AI_BASE:-trafficlens.ai.main}
+      TL_AIFIX_COLOR_FIX: ${TL_AIFIX_COLOR_FIX:-true}
+      TL_AIFIX_COLOR_MARGIN: ${TL_AIFIX_COLOR_MARGIN:-0.15}
+      TL_AIFIX_COLOR_MIN_CONF: ${TL_AIFIX_COLOR_MIN_CONF:-0.5}
+      TL_AIFIX_CLASS_CONSISTENT: ${TL_AIFIX_CLASS_CONSISTENT:-true}
+      TL_AIFIX_STRICT_CLASS_LINK: ${TL_AIFIX_STRICT_CLASS_LINK:-true}
+      TL_LINK_THRESHOLD: ${TL_LINK_THRESHOLD:-0.72}
+    volumes:
+      - ./backend/scripts/aifix/aifix_overlay:/opt/overlay/aifix_overlay:ro
+
+  api:
+    command: ["uvicorn", "aifix_overlay.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    environment:
+      PYTHONPATH: /opt/overlay
+      TL_AIFIX_API_BASE: ${TL_AIFIX_API_BASE:-trafficlens.api.main}
+      TL_AIFIX_STRICT_CLASS_LINK: ${TL_AIFIX_STRICT_CLASS_LINK:-true}
+      TL_AIFIX_STOPWORDS: ${TL_AIFIX_STOPWORDS:-con}
+      TL_TRACE_THRESHOLD: ${TL_TRACE_THRESHOLD:-0.72}
+    volumes:
+      - ./backend/scripts/aifix/aifix_overlay:/opt/overlay/aifix_overlay:ro
