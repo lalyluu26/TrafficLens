@@ -1,0 +1,27 @@
+# syntax=docker/dockerfile:1.7
+# AI inference service with ViCLIP-OT (Việc 3): backend/Dockerfile.ai with the library versions of ViCLIP-OT's
+# uv.lock (torch 2.9.1, transformers 4.57.3, timm 1.0.24, sentence-transformers 5.1.0) + the viclip_overlay package.
+# Build context: ./backend (docker-compose.viclip.yml).
+FROM python:3.11-slim
+ARG TORCH_INDEX=https://download.pytorch.org/whl/cpu
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DEFAULT_TIMEOUT=180 PIP_RETRIES=10 \
+    HF_HOME=/models/huggingface YOLO_CONFIG_DIR=/models/ultralytics
+ARG DEBIAN_MIRROR=https://deb.debian.org
+RUN sed -i "s|http://deb.debian.org|${DEBIAN_MIRROR}|g" /etc/apt/sources.list.d/debian.sources \
+    && apt-get -o Acquire::Retries=5 update \
+    && apt-get -o Acquire::Retries=5 install -y --no-install-recommends libglib2.0-0 libgl1 libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install torch==2.9.1 torchvision==0.24.1 --index-url ${TORCH_INDEX}
+COPY requirements requirements
+COPY scripts/viclip/requirements-viclip.txt /tmp/requirements-viclip.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r requirements/ai.txt -r /tmp/requirements-viclip.txt -c /tmp/requirements-viclip.txt \
+        torch==2.9.1 torchvision==0.24.1
+COPY trafficlens trafficlens
+COPY config config
+COPY scripts/viclip/viclip_overlay /opt/overlay/viclip_overlay
+ENV PYTHONPATH=/opt/overlay
+EXPOSE 8100
+CMD ["uvicorn", "viclip_overlay.ai:app", "--host", "0.0.0.0", "--port", "8100", "--workers", "1"]

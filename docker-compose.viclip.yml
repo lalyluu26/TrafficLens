@@ -1,0 +1,52 @@
+# ViCLIP-OT overlay (Việc 3, backend/scripts/viclip): a Compose override, no existing file is modified.
+# Added AFTER the files of the stack it changes, on a project of its own (TL_VECTOR_DIM differs from the base stack):
+#
+#   docker compose -p trafficlens-viclip -f docker-compose.yml -f docker-compose.detrac.yml -f docker-compose.eval.yml \
+#       -f docker-compose.viclip.yml --profile ai-pipeline up -d --build
+#   (backend/scripts/eval/run_experiment.sh does this with TL_VICLIP_MODE=replace|rerank, see the viclip README)
+#
+#   TL_VICLIP_MODE=replace  ViCLIP-OT replaces CLIP for track embeddings, image search and text queries:
+#                           TL_VECTOR_DIM=768, TL_QDRANT_COLLECTION=tracks_viclip (the defaults below)
+#   TL_VICLIP_MODE=rerank   CLIP stays the index (export TL_VECTOR_DIM=512 TL_QDRANT_COLLECTION=tracks); ViCLIP-OT
+#                           re-ranks the top-N semantic hits by RRF (k=60), side collection TL_VICLIP_SIDE_COLLECTION
+#   TL_VICLIP_COLOR=clip|viclip   replace mode: colour by CLIP, or by ViCLIP-OT with Vietnamese prompts
+#
+# The model (minhnguyent546/ViCLIP-OT, GPL-3.0) is read from the model-cache volume (HF_HOME=/models/huggingface;
+# run_experiment.sh copies it there from the host cache). HF_HUB_OFFLINE stays 0: transformers 4.57.3 asks the Hub
+# for model metadata when it loads the CLIP multilingual tokenizer (_patch_mistral_regex) and fails offline. No "name:".
+services:
+  ai:
+    image: trafficlens-viclip-ai:local  # one image for every project that uses the overlay
+    build:
+      context: ./backend
+      dockerfile: scripts/viclip/Dockerfile.ai
+    command: ["uvicorn", "viclip_overlay.ai:app", "--host", "0.0.0.0", "--port", "8100", "--workers", "1"]
+    environment:
+      PYTHONPATH: /opt/overlay
+      HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-0}
+      TL_VECTOR_DIM: ${TL_VECTOR_DIM:-768}
+      TL_QDRANT_COLLECTION: ${TL_QDRANT_COLLECTION:-tracks_viclip}
+      TL_VICLIP_MODE: ${TL_VICLIP_MODE:-replace}
+      TL_VICLIP_COLOR: ${TL_VICLIP_COLOR:-clip}
+      TL_VICLIP_REVISION: ${TL_VICLIP_REVISION:-5a4b59089007fc4943811c368dd44c12cf780988}
+      TL_VICLIP_SIDE_COLLECTION: ${TL_VICLIP_SIDE_COLLECTION:-tracks_viclip_rr}
+      TL_LINK_THRESHOLD: ${TL_LINK_THRESHOLD:-0.72}  # cross-camera linking runs in the AI worker
+    volumes:
+      - ./backend/scripts/viclip/viclip_overlay:/opt/overlay/viclip_overlay:ro
+    mem_limit: ${TL_AI_MEMORY:-4g}  # CLIP + ViCLIP-OT (+ YOLO) in one process
+
+  api:
+    command: ["uvicorn", "viclip_overlay.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    environment:
+      PYTHONPATH: /opt/overlay
+      TL_VECTOR_DIM: ${TL_VECTOR_DIM:-768}
+      TL_QDRANT_COLLECTION: ${TL_QDRANT_COLLECTION:-tracks_viclip}
+      TL_VICLIP_MODE: ${TL_VICLIP_MODE:-replace}
+      TL_VICLIP_SIDE_COLLECTION: ${TL_VICLIP_SIDE_COLLECTION:-tracks_viclip_rr}
+      TL_VICLIP_RERANK_TOP_N: ${TL_VICLIP_RERANK_TOP_N:-50}
+      TL_VICLIP_RRF_K: ${TL_VICLIP_RRF_K:-60}
+      TL_SEMANTIC_MIN_SCORE: ${TL_SEMANTIC_MIN_SCORE:-0.18}
+      TL_LINK_THRESHOLD: ${TL_LINK_THRESHOLD:-0.72}
+      TL_TRACE_THRESHOLD: ${TL_TRACE_THRESHOLD:-0.62}
+    volumes:
+      - ./backend/scripts/viclip/viclip_overlay:/opt/overlay/viclip_overlay:ro

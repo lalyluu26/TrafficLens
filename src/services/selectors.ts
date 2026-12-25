@@ -21,8 +21,12 @@ export const isComplete = (s: AppState, p: PlaybackRun) =>
     (s.sources.find((v) => v.id === p.sourceId)?.duration || Infinity);
 export const historyRuns = (s: AppState, c: Camera) =>
   c.playlist.filter((p) => p.mode === "offline" || isComplete(s, p));
-export const databaseFrames = (s: AppState) =>
-  s.cameras.reduce(
+/** The Streaming run that finished last on this camera (shown when nothing is playing or waiting). */
+export const lastStreamingRun = (c: Camera) =>
+  [...c.playlist].reverse().find((p) => p.mode === "streaming" && p.status === "played");
+/** Frames confirmed by the database: every camera, or only `cameraId`. */
+export const databaseFrames = (s: AppState, cameraId?: string) =>
+  s.cameras.filter((c) => !cameraId || c.id === cameraId).reduce(
     (n, c) =>
       n + c.playlist.reduce((m, p) => m + (stageFrames(p, "indexed", c.fps) ?? 0), 0),
     0,

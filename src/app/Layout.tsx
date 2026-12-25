@@ -9,6 +9,8 @@ import {
 import { useTrafficLens } from "../hooks/useTrafficLens";
 import { Button, Icon, Tag } from "../components/ui/primitives";
 import type { IconName } from "../components/ui/primitives";
+import { demoMode } from "../services";
+import { today } from "../utils/format";
 const nav: [string, string, IconName][] = [
   ["/overview", "Tổng quan", "dashboard"],
   ["/search", "Tra cứu thông minh", "search"],
@@ -118,7 +120,10 @@ export default function Layout() {
             </div>
           </div>
           <div className="topbar-actions">
-            <span className="top-meta">29 tháng 11, 2026 · Dữ liệu mẫu</span>
+            <span className="top-meta">
+              {today()}
+              {demoMode && " · Dữ liệu mẫu"}
+            </span>
             <Button
               variant="secondary small"
               aria-label="Hướng dẫn giao diện"
@@ -129,13 +134,15 @@ export default function Layout() {
             </Button>
           </div>
         </header>
-        <div className="demo-banner">
-          <Icon name="info" />
-          <span>
-            <strong>Bản mẫu tương tác</strong> · Dữ liệu minh họa; chưa kết nối
-            AI, Kafka hoặc Spark.
-          </span>
-        </div>
+        {demoMode && (
+          <div className="demo-banner">
+            <Icon name="info" />
+            <span>
+              <strong>Bản mẫu tương tác</strong> · Dữ liệu minh họa; chưa kết
+              nối AI, Kafka hoặc Spark.
+            </span>
+          </div>
+        )}
         <main id="main">
           <Outlet />
         </main>

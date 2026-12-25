@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTrafficLens } from "../hooks/useTrafficLens";
-import { service } from "../services";
+import { demoMode, service } from "../services";
 import { bytes, date, norm, time } from "../utils/format";
 import { useCameraDialogs } from "../components/camera/CameraDialogs";
 import { Button, Empty, Icon, Tag } from "../components/ui/primitives";
@@ -42,8 +42,9 @@ export default function SourcesPage() {
         </span>
         <p>
           Một file nguồn dùng chung cho Offline và Streaming. Offline xử lý toàn
-          bộ trước khi tra cứu; Streaming chỉ tra cứu phần đã lập chỉ mục. Mọi
-          tiến độ và kết quả AI trong bản mẫu đều là mô phỏng.
+          bộ trước khi tra cứu; Streaming chỉ tra cứu phần đã lập chỉ mục.
+          {demoMode &&
+            " Mọi tiến độ và kết quả AI trong bản mẫu đều là mô phỏng."}
         </p>
       </div>
       {list.length ? (
