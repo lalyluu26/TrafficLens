@@ -1,6 +1,6 @@
 import { useTrafficLens } from "../../hooks/useTrafficLens";
 import type { Camera } from "../../types";
-import { activeRun, databaseFrames, queue, stageFrames } from "../../services/selectors";
+import { activeRun, databaseFrames, lastStreamingRun, queue, stageFrames } from "../../services/selectors";
 import { date, time } from "../../utils/format";
 import { Button, Icon, Tag, Progress } from "../ui/primitives";
 import { CameraBadge, CameraControl } from "./CameraControls";
@@ -46,7 +46,11 @@ export function StreamingPanel({ camera: c }: { camera: Camera }) {
     p = activeRun(c),
     display = p || queue(c)[0],
     v = display && s.sources.find((v) => v.id === display.sourceId),
-    duration = v?.duration || 0;
+    previous = display ? undefined : lastStreamingRun(c),
+    run = p || previous,
+    duration =
+      (previous ? s.sources.find((x) => x.id === previous.sourceId) : v)
+        ?.duration || 0;
   return (
     <>
       <div className="camera-detail-grid">
@@ -115,12 +119,13 @@ export function StreamingPanel({ camera: c }: { camera: Camera }) {
         <aside className="panel camera-progress-panel">
           <div className="panel-head">
             <h2>Tiến độ Streaming</h2>
+            {previous && <Tag>Lượt trước</Tag>}
           </div>
           <div className="panel-body">
             <div className="camera-progress-grid">
               {[
-                ["Tiến độ phát video", p?.elapsed || 0],
-                ["Tiến độ xử lý AI", p?.ai ?? p?.indexed ?? 0],
+                ["Tiến độ phát video", run?.elapsed || 0],
+                ["Tiến độ xử lý AI", run?.ai ?? run?.indexed ?? 0],
               ].map(([label, value]) => (
                 <div key={label}>
                   <div className="small muted">{label}</div>
@@ -138,16 +143,16 @@ export function StreamingPanel({ camera: c }: { camera: Camera }) {
               <div>
                 <dt>Khung hình đã xử lý</dt>
                 <dd>
-                  {stageFrames(p, "ai", c.fps)?.toLocaleString("vi-VN") ?? "—"}
+                  {stageFrames(run, "ai", c.fps)?.toLocaleString("vi-VN") ?? "—"}
                 </dd>
               </div>
               <div>
                 <dt>Bắt đầu streaming</dt>
-                <dd>{p?.startAt ? date(p.startAt, true) : "Chưa bắt đầu"}</dd>
+                <dd>{run?.startAt ? date(run.startAt, true) : "Chưa bắt đầu"}</dd>
               </div>
               <div>
-                <dt>Khung hình đã xác nhận xử lý</dt>
-                <dd>{databaseFrames(s).toLocaleString("vi-VN")}</dd>
+                <dt>Khung hình đã xác nhận xử lý (mọi lượt của camera)</dt>
+                <dd>{databaseFrames(s, c.id).toLocaleString("vi-VN")}</dd>
               </div>
               <div>
                 <dt>Lấy mẫu cho AI</dt>

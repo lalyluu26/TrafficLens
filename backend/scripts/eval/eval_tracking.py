@@ -7,7 +7,8 @@ What is scored (class-agnostic "vehicle", the UA-DETRAC protocol):
 - GT: scripts/detrac_xml_to_mot.py output, restricted to the sampled frames, renumbered 1..N (one TrackEval
   timestep per sampled frame), class set to 1 because TrackEval's MotChallenge2DBox only knows "pedestrian" (=1)
   and treats class 8 as a distractor; DO_PREPROC=False so no MOT17 pedestrian rules are applied.
-- predictions: car/bus/truck boxes of pred_<level>.csv; motorcycle/bicycle/person are left out (no UA-DETRAC label).
+- predictions: car/bus/truck boxes of pred_<level>.csv (+ "other", a truck relabelled by the aifix overlay);
+  motorcycle/bicycle/person are left out (no UA-DETRAC label).
 - ignored regions: "symmetric" (GT and predictions ≥ 50 % inside are both removed) and "none", as eval_detection.py.
 """
 
@@ -23,7 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from eval_common import SEQUENCES, VEHICLE_CLASSES, experiment_dir, in_ignored, load_gt, log_command, write_json  # noqa: E402
+from eval_common import SEQUENCES, TRACK_CLASSES, experiment_dir, in_ignored, load_gt, log_command, write_json  # noqa: E402
 
 METRICS = {"HOTA": ("HOTA", "DetA", "AssA", "LocA"), "CLEAR": ("MOTA", "MOTP", "IDSW", "Frag", "MT", "ML", "CLR_FP", "CLR_FN"),
            "Identity": ("IDF1", "IDP", "IDR"), "Count": ("Dets", "GT_Dets", "IDs", "GT_IDs")}
@@ -73,8 +74,8 @@ def write_inputs(out: Path, levels: list[str], ignore_mode: str) -> tuple[Path, 
                 w = csv.writer(fh)
                 for r in rows[seq]:
                     box = tuple(float(r[k]) for k in ("x1", "y1", "x2", "y2"))
-                    if r["cls"] not in VEHICLE_CLASSES or in_ignored(box, ignored):
-                        dropped[f"{level}:{r['cls'] if r['cls'] not in VEHICLE_CLASSES else 'ignored_region'}"] += 1
+                    if r["cls"] not in TRACK_CLASSES or in_ignored(box, ignored):
+                        dropped[f"{level}:{r['cls'] if r['cls'] not in TRACK_CLASSES else 'ignored_region'}"] += 1
                         continue
                     tid = ids.setdefault(f"{seq}:{r['track']}", len(ids) + 1)
                     w.writerow([int(r["k"]), tid, round(box[0], 2), round(box[1], 2), round(box[2] - box[0], 2),

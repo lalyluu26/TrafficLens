@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isComplete, stageFrames, pipelineStatus, activeRun } from "./selectors";
+import { isComplete, stageFrames, pipelineStatus, activeRun, databaseFrames, lastStreamingRun } from "./selectors";
+import { today } from "../utils/format";
 import type { AppState, PlaybackRun, Camera } from "../types";
 
 const run: PlaybackRun = {
@@ -19,6 +20,28 @@ describe("successful pipeline progress", () => {
   it("does not show completion while an error remains", () => {
     expect(isComplete(state, { ...run, progress: { indexed: { error: "failed" } } })).toBe(false);
     expect(isComplete(state, { ...run, database: { saved: 1, aggregating: 0, pending: 0, failed: 1, error: "failed" } })).toBe(false);
+  });
+});
+
+describe("camera page after the last video", () => {
+  const played = (id: string, frames: number, mode: PlaybackRun["mode"] = "streaming") =>
+    ({ ...run, id, mode, progress: { indexed: { frames, finished: true } } }) as PlaybackRun;
+  const a = { id: "CAM-01", fps: 2, playlist: [played("a1", 24), played("a2", 25), played("a3", 5, "offline")] } as Camera;
+  const b = { id: "CAM-02", fps: 2, playlist: [played("b1", 44)] } as Camera;
+  it("counts the frames of the camera being viewed, or of every camera", () => {
+    const s = { cameras: [a, b] } as AppState;
+    expect(databaseFrames(s, "CAM-01")).toBe(54);
+    expect(databaseFrames(s, "CAM-02")).toBe(44);
+    expect(databaseFrames(s)).toBe(98);
+  });
+  it("falls back to the last finished Streaming run, never to an Offline or waiting one", () => {
+    expect(lastStreamingRun(a)?.id).toBe("a2");
+    const waiting = { ...played("a4", 0), status: "waiting" as const };
+    expect(lastStreamingRun({ ...a, playlist: [...a.playlist, waiting] })?.id).toBe("a2");
+    expect(lastStreamingRun({ ...a, playlist: [waiting] })).toBeUndefined();
+  });
+  it("shows today's date in Vietnam time", () => {
+    expect(today(new Date("2026-12-20T18:00:00Z"))).toBe("21 tháng 12, 2026");
   });
 });
 

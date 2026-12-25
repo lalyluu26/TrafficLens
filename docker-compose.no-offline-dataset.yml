@@ -1,0 +1,10 @@
+# Main stack without the demo videos declared in backend/config/dataset.yaml (backend/dataset is empty here).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.aifix.yml -f docker-compose.no-offline-dataset.yml up -d
+#   npm run dev        # not dev:all: it starts the backend again without these files and without aifix
+#
+# To import those videos instead: put them into backend/dataset and leave this file out.
+services:
+  api:
+    environment:
+      TL_DATASET_CONFIG: /app/config/dataset.no-offline.yaml

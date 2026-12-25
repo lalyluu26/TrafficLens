@@ -7,7 +7,8 @@ Bản source frontend độc lập để nhóm SE363 chạy local và tiếp t�
 Có ba cách chạy, chọn theo mục đích:
 
 | Cách                     | Dùng khi                                                                                       | Cần cài                                                                                    |
-| ------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| ------------------------ | ---------------------------------------------------------------------------------------------- | 
+------------------------------------------------------------------------------------------ |
 | A. Chỉ giao diện (mock)  | Xem giao diện, thử các luồng thao tác; không có AI thật                                         | Node.js ≥ 20.19 (khuyến nghị 22 hoặc 24) và npm                                             |
 | B. Hệ thống đầy đủ       | Demo đồ án: tải video, camera ảo, Kafka → Spark → AI → PostgreSQL/Qdrant, tra cứu bằng AI thật | A + Docker Desktop (Compose v2), khoảng 10–12 GB RAM trống, Internet ở lần chạy đầu        |
 | C. Dữ liệu UA-DETRAC     | Chạy 3 video UA-DETRAC và API sự kiện GeoJSON (PostGIS)                                        | B + Python 3.11, ffmpeg/ffprobe, Git Bash (Windows)                                        |
@@ -621,3 +622,13 @@ TL_MILVUS_TEST_URI=http://localhost:19530 pytest scripts/milvus/tests
 - `scripts/milvus/Dockerfile.api` và `Dockerfile.ai` lặp lại các bước của `backend/Dockerfile` và `backend/Dockerfile.ai`, rồi thêm pymilvus và overlay. Khi sửa Dockerfile gốc thì sửa theo ở đây.
 - `milvus_overlay/ai.py` chạy nguyên dịch vụ AI gốc (`trafficlens/ai/main.py`): nó chỉ gán lại hàm `build_worker_vectors` trong module đó (hàm mà `lifespan` gọi để tạo chỉ mục cho worker) để worker ghi sự kiện vào Milvus. Test `test_wiring.py` kiểm tra lời gọi gốc `build_worker_vectors(s)` vẫn còn đúng như vậy.
 - Khác biệt có chủ đích duy nhất với Qdrant: `set_payload` trên một sự kiện không còn trong chỉ mục (ví dụ lượt vừa bị xóa) chỉ ghi cảnh báo, không làm hỏng lô khung hình mà worker AI đang xử lý.
+
+## Tìm cặp đối tượng và hai nhánh ô tô / xe máy (overlay `dualbranch`)
+
+Trả lời câu hỏi về hai đối tượng như "xe máy đỏ cạnh ô tô xanh" (quan hệ: cạnh, gần, trước, sau), kèm ảnh minh chứng khoanh cả hai vật. Overlay này nằm trong `backend/scripts/dualbranch`, chạy chồng lên stack chính có `aifix`, không sửa file gốc nào:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.aifix.yml -f docker-compose.dualbranch.yml up -d --build
+```
+
+Sau khi bật, bấm "Xử lý lại" cho các lượt Offline. Cách hoạt động, cách huấn luyện hai bộ mã hoá trên Kaggle, số đo và phần chưa đo: xem [backend/scripts/dualbranch/README.md](backend/scripts/dualbranch/README.md).

@@ -74,6 +74,7 @@ from eval_common import (  # noqa: E402
 STAGES = [("S0", "ingestion"), ("S1", "detection_raw"), ("S2", "detection_system"), ("S3", "rider_filter"),
           ("S4", "tracking_local_id"), ("S5", "reid_feature"), ("S6", "index")]
 SYSTEM_CLASSES = ("car", "bus", "truck", "motorcycle", "bicycle", "person")  # COCO_VEHICLES values
+TRACK_TYPES = (*SYSTEM_CLASSES, "other")  # persisted tracks: + "other" (aifix overlay, lỗi 3)
 OTHER = "other_coco"
 FOCUS = ("motorcycle", "bicycle", "person")
 CONF_BINS = (0.05, 0.15, 0.25, 0.35, 0.5, 1.01)
@@ -219,6 +220,19 @@ def conf_bin(conf: float) -> str:
 
 
 # ------------------------------------------------------------------------------------------ model stages (ai image)
+def apply_aifix(factory):
+    """docker-compose.aifix.yml (TL_AIFIX_AI_BASE set): the worker tracks with LowFpsTrackerFactory, so does S4."""
+    if not os.environ.get("TL_AIFIX_AI_BASE"):
+        return factory, {}
+    from aifix_overlay.config import AifixSettings
+    from aifix_overlay.patches import CURRENT_FRAME, LowFpsTrackerFactory
+
+    a = AifixSettings()
+    if a.tracker_fix:
+        factory = LowFpsTrackerFactory(factory, a.tracker_iou_buffer, a.tracker_high_conf, a.tracker_activation, a.tracker_split)
+    return factory, CURRENT_FRAME
+
+
 def run_models(seq: str, frames: list[dict], raw_conf: float, overlay: dict):
     from trafficlens.ai.engine import TrackerFactory, decode, update_tracker, without_riders
     from trafficlens.ai.models import YoloDetector
@@ -231,10 +245,11 @@ def run_models(seq: str, frames: list[dict], raw_conf: float, overlay: dict):
     detector = run_models.detector = getattr(run_models, "detector", None) or overrides.apply_detector_imgsz(
         YoloDetector(s.detector_weights, s.detector_confidence, s.device), overlay["detector_imgsz"])
     factory = overrides.apply_tracker_high_conf(TrackerFactory(s.sample_fps, s.track_timeout_seconds), overlay["track_high_conf"])
+    factory, current = apply_aifix(factory)  # current: the frame being tracked, read by SplittingTracker
     tracker = factory.create()  # one fresh tracker per run, as InferenceEngine._state does
     stages = {"S1": [], "S2": [], "S3": [], "S4": []}
     for k, f in enumerate(frames, start=1):
-        image = decode(f["jpeg"])
+        image = current["image"] = decode(f["jpeg"])
         raw = detector.model.predict(image, conf=raw_conf, device=s.device, verbose=False)[0]
         for xyxy, conf, cls in zip(raw.boxes.xyxy.tolist(), raw.boxes.conf.tolist(), raw.boxes.cls.tolist()):
             name = detector.names[int(cls)]
@@ -325,7 +340,7 @@ def main(argv=None) -> int:
             check["s4_boxes_per_class"] = dict(mine)
             check["replay_boxes_per_class"] = dict(theirs)
             check["s4_matches_replay"] = mine == theirs
-            rows += stage_rows(seq, "S5", "reid_feature", s5, gt, frames, SYSTEM_CLASSES, True)
+            rows += stage_rows(seq, "S5", "reid_feature", s5, gt, frames, TRACK_TYPES, True)
         else:
             check["s4_matches_replay"] = None
             check["note"] = "chưa có replay_<seq>.json (export_tracks_mot.py): S5 chưa đo"
@@ -344,7 +359,7 @@ def main(argv=None) -> int:
             if vectors_path.exists():
                 run_id = agreement.get(seq, {}).get("run_id")
                 qdrant = Counter(v.get("vehicle_type") for v in read_jsonl(vectors_path) if v.get("run_id") == run_id)
-            s6_rows = stage_rows(seq, "S6", "index", s6, gt, frames, SYSTEM_CLASSES, True, qdrant)
+            s6_rows = stage_rows(seq, "S6", "index", s6, gt, frames, TRACK_TYPES, True, qdrant)
             db_count = Counter(types.values())
             for r in s6_rows:  # tracks of S6 = PostgreSQL rows (a track with no replayed box would be missed otherwise)
                 r["tracks"] = sum(db_count.values()) if r["cls"] == "all" else db_count.get(r["cls"], 0)

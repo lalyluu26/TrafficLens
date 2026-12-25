@@ -35,6 +35,7 @@ SEQUENCES: dict[str, str] = {"MVI_20011": "DETRAC-20011", "MVI_20032": "DETRAC-2
 VIDEO_FPS = 25.0  # UA-DETRAC / detrac_to_mp4.py
 GT_CLASS_NAMES = {3: "car", 6: "bus", 8: "truck"}  # CLASS_ID of scripts/detrac_xml_to_mot.py, inverted
 VEHICLE_CLASSES = ("car", "bus", "truck")  # what UA-DETRAC labels (van → car, others → truck)
+TRACK_CLASSES = (*VEHICLE_CLASSES, "other")  # + "other": a truck track the aifix overlay relabelled (lỗi 3)
 NON_GT_CLASSES = ("motorcycle", "bicycle", "person")  # detected by TrafficLens, never labelled in UA-DETRAC
 
 Box = tuple[float, float, float, float]  # x1, y1, x2, y2

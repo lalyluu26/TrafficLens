@@ -25,7 +25,15 @@ _base_build_engine = original.build_engine
 def build_engine():
     engine = _base_build_engine()
     if settings.color_fix:
-        patches.install_colour_fix(engine, settings.color_margin, settings.color_min_conf)
+        patches.install_colour_fix(engine, settings.color_margin, settings.color_min_conf, settings.color_class_prompts)
+    if settings.tracker_fix:
+        patches.install_tracker_fix(engine, settings.tracker_iou_buffer, settings.tracker_high_conf, settings.tracker_activation,
+                                    settings.tracker_split)
+    if settings.rider_fix:
+        patches.install_rider_fix(engine)
+    patches.install_detector_imgsz(engine, settings.detector_imgsz)
+    if settings.other_vehicle:
+        patches.install_other_vehicle(engine, settings.other_min_conf)
     record()
     return engine
 
@@ -46,7 +54,10 @@ def record() -> None:
 
 if settings.class_consistent:
     patches.install_class_consistent_aggregator()
+elif settings.other_vehicle:
+    patches.install_other_vehicle_aggregator()
 if settings.strict_class_link:
     patches.install_strict_class_link()
+patches.install_link_margin(settings.link_margin)  # online links of the pipeline (processor.py)
 original.build_engine = build_engine
 app = base.app

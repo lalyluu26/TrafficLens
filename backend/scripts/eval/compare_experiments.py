@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from eval_common import EVAL_ROOT, REPO, git_head, log_command  # noqa: E402
 
-FOCUS = ("car", "person", "bicycle", "motorcycle", "bus", "truck")
+FOCUS = ("car", "person", "bicycle", "motorcycle", "bus", "truck", "other")
 
 
 def _json(path: Path):
@@ -167,7 +167,8 @@ BLOCKS = [
      [("S2_gt_veh", "xe GT S2", 0), ("S4_gt_veh", "xe GT S4", 0), ("S6_gt_veh", "xe GT S6", 0), ("gt_veh_total", "/ tổng", 0),
       ("S6_gt_box", "box GT S6", 0), ("gt_box_total", "/ tổng", 0), ("S6_trk_all", "track S6", 0),
       ("S6_trk_car", "car", 0), ("S6_trk_person", "person", 0), ("S6_trk_bicycle", "bicycle", 0),
-      ("S6_trk_motorcycle", "motorcycle", 0), ("S6_trk_bus", "bus", 0), ("S6_trk_truck", "truck", 0)]),
+      ("S6_trk_motorcycle", "motorcycle", 0), ("S6_trk_bus", "bus", 0), ("S6_trk_truck", "truck", 0),
+      ("S6_trk_other", "other", 0)]),
     ("Đếm tay (khung đã gán, ngoài vùng bỏ qua) so với box S2 / S6",
      [("man_motorcycle", "xe máy tay", 0), ("man_motorcycle_S2", "S2", 0), ("man_motorcycle_S6", "S6", 0),
       ("man_bicycle", "xe đạp tay", 0), ("man_bicycle_S2", "S2", 0), ("man_bicycle_S6", "S6", 0),

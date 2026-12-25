@@ -33,6 +33,14 @@ export const date = (value: string, full = false) =>
     minute: "2-digit",
     second: "2-digit",
   }).format(new Date(value));
+/** "21 tháng 12, 2026" */
+export const today = (now: Date = new Date()) =>
+  new Intl.DateTimeFormat("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(now);
 export const cameraStatus: Record<CameraStatus, string> = {
   pausing: "Đang tạm dừng",
   ready: "Chưa phát",
