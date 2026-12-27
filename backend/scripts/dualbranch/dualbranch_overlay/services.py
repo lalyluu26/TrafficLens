@@ -7,6 +7,7 @@ import functools
 from datetime import datetime
 from typing import Any
 
+import numpy as np
 from sqlalchemy import select
 
 from trafficlens.core.util import norm, parse_iso
@@ -20,6 +21,8 @@ from .config import DualSettings
 from .evidence import Evidence
 from .relation import TURN_LABELS_VI, DualParsedQuery, parse_relation, take_turn
 from .search import Answer, PairSearch, Scope
+from .branches import branch_of
+from .store import CLIP, REID
 
 DOCUMENT = "dual_pairs"  # the pairs behind the results that the UI is showing
 
@@ -79,6 +82,38 @@ def install_search() -> None:
     from trafficlens.services.search_service import SearchService
 
     prepare, text_candidates, execute = SearchService.prepare, SearchService._text_candidates, SearchService.execute
+    rerank_images = SearchService._rerank_image_candidates
+
+    def _rerank_image_candidates(self, session, q, tracks, scores, prepared):
+        reference = TrackRepository(session).get(q.reference_id or "")
+        kind = reference.vehicle_type if reference else prepared.image_vehicle_type
+        branch = branch_of(kind)
+        index = getattr(self.ctx.vectors, "dual", None)
+        enriched = dict(scores)
+        if branch and index and tracks:
+            query = prepared.image_description.get("dual") or {}
+            query_vectors = query.get("vectors") or {}
+            for name in (CLIP, REID):
+                if reference:
+                    features, encoder, _ = index.reid_features(branch, reference.id, name)
+                else:
+                    features = [query_vectors[name]] if name in query_vectors else []
+                    encoder = query.get("encoder")
+                # Re-ID spaces are checkpoint-specific. A vector from another
+                # checkpoint must never be treated as compatible appearance evidence.
+                if len(features) == 0 or (name == REID and not encoder):
+                    continue
+                similarities = index.similarities(branch, name, features, [t.id for t in tracks],
+                                                  encoder=encoder if name == REID else None)
+                if name == REID and similarities:
+                    # Use the same baseline for legacy candidates and candidates
+                    # with a compatible checkpoint; do not mix two CLIP crop spaces.
+                    enriched = dict(scores)
+                for track_id, matrix in similarities.items():
+                    similarity = float(np.mean(np.max(matrix, axis=1)))
+                    weight = self.ctx.settings.image_reid_weight if name == REID else 1.0
+                    enriched[track_id] = (1 - weight) * enriched.get(track_id, 0.0) + weight * similarity
+        return rerank_images(self, session, q, tracks, enriched, prepared)
 
     def find(self, q: SearchState, parsed: DualParsedQuery, runs: list[str]) -> Answer:
         return self.dual.run(parsed._relation, scope_of(self, q, parsed, runs))
@@ -123,6 +158,7 @@ def install_search() -> None:
         return parsed
 
     SearchService.prepare, SearchService._text_candidates, SearchService.execute = _prepare, _text_candidates, _execute
+    SearchService._rerank_image_candidates = _rerank_image_candidates
 
 
 def payload(search: PairSearch, answer: Answer, limit: int, shown: set[str] | None = None) -> dict[str, Any]:

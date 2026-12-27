@@ -48,7 +48,7 @@ export function ResultCard({
           <span>{date(r.time)}</span>
           <span
             className="score"
-            title="Điểm mẫu, không phải xác suất sự kiện đúng"
+            title="Điểm xếp hạng, không phải xác suất đúng đối tượng"
           >
             {r.score.toFixed(2)}
           </span>

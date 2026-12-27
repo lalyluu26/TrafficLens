@@ -33,6 +33,8 @@ class ResultMapper:
             boxes_url=self.ctx.boxes_url(track.id),
             vehicle_type=track.vehicle_type,
             color=track.color,
+            color_confidence=round(track.color_conf, 4),
+            color_evidence=track.color_evidence,
             plate=track.plate,
             track_id=track.id,
             global_id=track.global_id,

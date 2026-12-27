@@ -62,6 +62,8 @@ def build_engine() -> InferenceEngine:
         text_embedder=MultilingualTextEmbedder(s.text_embed_model, s.device),
         tracker_factory=TrackerFactory(s.sample_fps, s.track_timeout_seconds),
         plate_reader=plate_reader,
+        foreground_color=s.foreground_color,
+        color_min_conf=s.color_min_conf,
     )
 
 
@@ -143,6 +145,16 @@ def embed_image(body: ImageRequest, request: Request) -> dict:
         return {"vector": _engine(request).embed_image(body.image_b64)}
     except (ValueError, cv2.error) as exc:
         raise HTTPException(status_code=400, detail="Ảnh tải lên không hợp lệ hoặc không đọc được.") from exc
+
+
+@app.post("/v1/search/image")
+def describe_image(body: ImageRequest, request: Request) -> dict:
+    try:
+        return _engine(request).describe_image(body.image_b64)
+    except cv2.error as exc:
+        raise HTTPException(status_code=400, detail="Ảnh tải lên không hợp lệ hoặc không đọc được.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/v1/runs/release")

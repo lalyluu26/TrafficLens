@@ -13,6 +13,7 @@ import math
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 
 from ..domain.vocabulary import activity_of
 
@@ -33,6 +34,7 @@ class Observation:
     plate: str | None = None
     plate_conf: float = 0.0
     thumbnail_b64: str | None = None
+    color_evidence: dict[str, Any] | None = None
 
 
 @dataclass
@@ -47,6 +49,7 @@ class _TrackState:
     type_votes: Counter = field(default_factory=Counter)
     color_votes: Counter = field(default_factory=Counter)
     color_weight: float = 0.0
+    color_samples: dict[str, list[Observation]] = field(default_factory=dict)
     plates: list[tuple[str, float]] = field(default_factory=list)
     embeddings: list[tuple[float, list[float]]] = field(default_factory=list)
     best: Observation | None = None
@@ -85,6 +88,7 @@ class FinalTrack:
     stop_seconds: float = 0.0
     activity: str | None = None
     boxes: list[list[float]] = field(default_factory=list)
+    color_evidence: dict[str, Any] | None = None
 
     @property
     def track_id(self) -> str:
@@ -120,6 +124,12 @@ class TrackAggregator:
         if obs.color:
             state.color_votes[obs.color] += obs.color_conf
             state.color_weight += obs.color_conf
+        if obs.embedding or obs.color_evidence:
+            samples = state.__dict__.setdefault("color_samples", {}).setdefault(obs.vehicle_type, [])
+            samples.append(obs)
+            # A long run of blurry/occluded frames must not outvote a few clear views.
+            samples.sort(key=lambda item: -item.quality)
+            del samples[self.max_embeddings:]
         if obs.plate:
             state.plates.append((obs.plate, obs.plate_conf))
         if obs.embedding:
@@ -180,6 +190,29 @@ class TrackAggregator:
         if st.color_votes:
             color, weight = st.color_votes.most_common(1)[0]
             color_conf = weight / max(st.color_weight, 1e-6)
+        evidence = None
+        samples = st.__dict__.get("color_samples", {}).get(vehicle_type, [])
+        if samples:
+            votes: Counter = Counter()
+            for sample in samples:
+                if sample.color:
+                    votes[sample.color] += sample.color_conf * max(sample.quality, 0.001)
+            total = sum(votes.values())
+            top = votes.most_common(2)
+            color, color_conf = (top[0][0], top[0][1] / total) if top else (None, 0.0)
+            # A tie between good views is uncertainty, not an arbitrary winning label.
+            if color_conf < 0.6:
+                color = None
+            supporting = [s for s in samples if s.color == color] if color else samples
+            chosen = max(supporting, key=lambda s: s.quality)
+            evidence = dict(chosen.color_evidence or {})
+            evidence.update({"samples": len(samples), "acceptedSamples": sum(s.color is not None for s in samples),
+                             "consensus": round(color_conf, 4),
+                             "reason": None if color else ("conflicting_views" if top else evidence.get("reason") or "low_confidence")})
+            # Retain absolute model confidence; agreement alone is not 100% certainty.
+            if color:
+                weights = [max(s.quality, 0.001) for s in supporting]
+                color_conf *= sum(s.color_conf * w for s, w in zip(supporting, weights)) / sum(weights)
         plate, plate_conf = vote_plate(st.plates)
         motion, stop_seconds, speed = motion_of(st.motion, self.still_speed, self.min_stop_seconds)
         visible_seconds = (st.last.offset_ms - st.first.offset_ms) / 1000.0
@@ -207,6 +240,7 @@ class TrackAggregator:
             thumbnail_b64=best.thumbnail_b64,
             path=st.path[-200:],
             boxes=getattr(st, "boxes", []),
+            color_evidence=evidence,
             motion=motion,
             stop_seconds=stop_seconds,
             activity=activity_of(vehicle_type, motion, speed, stop_seconds / max(visible_seconds, 1e-6)),

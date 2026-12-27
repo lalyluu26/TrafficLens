@@ -38,7 +38,8 @@ def hooked_attributes():
         (engine, "without_riders"), (engine, "update_tracker"), (engine, "crop_box"), (engine, "decode"),
         (processor.BatchProcessor, "_observe"), (processor.TrackSink, "_write_one"), (aggregation.TrackAggregator, "_build"),
         (CrossCameraLinker, "_best"), (QueryUnderstanding, "parse"), (SearchService, "prepare"),
-        (SearchService, "_text_candidates"), (SearchService, "execute"), (ResultMapper, "load"), (ResultMapper, "boxes"), (Container, "build"),
+        (SearchService, "_text_candidates"), (SearchService, "execute"), (SearchService, "_rerank_image_candidates"),
+        (ResultMapper, "load"), (ResultMapper, "boxes"), (Container, "build"),
     ]
 
 

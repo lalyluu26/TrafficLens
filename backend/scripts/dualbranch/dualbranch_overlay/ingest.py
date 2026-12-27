@@ -86,6 +86,26 @@ def install_engine_hooks(settings: DualSettings) -> None:
 def install_encoders(engine: Any, encoders: BranchEncoders) -> Any:
     describe = engine._describe
 
+    def describe_query(det, crop, image, box, union=None):
+        # A query has no tracker update. Its origin must be explicit, never inherited
+        # from _RIDDEN (which belongs to the last video frame).
+        describe([(det, crop)])
+        encoders.describe([(det, View(image, tuple(box), union))])
+
+    image_query = engine.describe_image
+
+    @functools.wraps(image_query)
+    def query_without_pipeline_state(image_b64):
+        with _DETECT:
+            previous = list(_RIDDEN), list(_IMAGE), dict(_VIEWS)
+            try:
+                _RIDDEN.clear()
+                return image_query(image_b64)
+            finally:
+                _RIDDEN[:], _IMAGE[:] = previous[0], previous[1]
+                _VIEWS.clear()
+                _VIEWS.update(previous[2])
+
     def _describe(pending):
         try:
             describe(pending)
@@ -107,6 +127,7 @@ def install_encoders(engine: Any, encoders: BranchEncoders) -> Any:
             return results
 
     engine._describe, engine.detect = _describe, with_camera  # instance attributes, shadow the methods
+    engine._describe_query, engine.describe_image = describe_query, query_without_pipeline_state
     return engine
 
 

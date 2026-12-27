@@ -68,7 +68,7 @@ def test_tracks_keep_boxes_turn_and_branch_vectors(street):
     assert ridden == {tracks["red motorcycle left"].id}  # the crop shows the rider too
 
 
-def test_pair_question(street, client):
+def test_pair_question(street, client, monkeypatch):
     tracks = tracks_of(street)
     found = ask(street, "xe máy đỏ cạnh ô tô xanh")
     assert [r["id"] for r in found["results"]] == [tracks["red motorcycle left"].id]
@@ -92,7 +92,23 @@ def test_pair_question(street, client):
     boxes = client.get(card["boxesUrl"].replace("http://testserver", ""))
     assert boxes.status_code == 200
     samples = np.asarray(boxes.json()["samples"])
-    assert np.array_equal(samples[:, 0], times) and np.allclose(samples[:, 1:], coords)
+    # Visual continuation adds later observations while retaining every stored detector anchor.
+    assert np.array_equal(samples[:len(times), 0], times)
+    assert np.allclose(samples[:len(times), 1:], coords)
+    assert np.all(samples[len(times):, 0] > times[-1])
+    duration = next(v["duration"] for v in state(street)["sources"] if v["id"] == card["sourceId"])
+    assert np.all(samples[:, 0] < duration * 1000)
+    assert np.all((samples[:, 1:] >= 0) & (samples[:, 1:] <= 1))
+
+    from dualbranch_overlay import continuity
+
+    def unexpected_decode(*args, **kwargs):
+        raise AssertionError("An unchanged trajectory should reuse its completed video analysis")
+
+    with monkeypatch.context() as cache_check:
+        cache_check.setattr(continuity, "extend_boxes", unexpected_decode)
+        repeated = client.get(card["boxesUrl"].replace("http://testserver", ""))
+        assert repeated.json() == boxes.json()
 
     image = client.get(card["thumbnailUrl"].replace("http://testserver", ""))
     assert image.status_code == 200 and image.headers["content-type"] == "image/jpeg"

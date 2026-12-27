@@ -19,6 +19,13 @@ import {
   motionLabels,
   vehicleLabels,
 } from "../data/labels";
+
+const colorReasons: Record<string, string> = {
+  too_small: "ảnh đối tượng quá nhỏ",
+  occluded: "phần thân xe bị che khuất",
+  conflicting_views: "màu chưa nhất quán giữa các khung hình",
+  low_confidence: "chưa đủ bằng chứng để xác định màu",
+};
 export default function ResultPage() {
   const { id } = useParams(),
     s = useTrafficLens(),
@@ -303,7 +310,16 @@ export default function ResultPage() {
                       ],
                     ]
                   : []),
-                ...(r.color ? [["Màu", colorLabels[r.color] || r.color]] : []),
+                ...(r.vehicleType
+                  ? [
+                      [
+                        "Màu",
+                        r.color
+                          ? colorLabels[r.color] || r.color
+                          : `Không rõ · ${colorReasons[r.colorEvidence?.reason || ""] || "chưa đủ bằng chứng để xác định màu"}`,
+                      ],
+                    ]
+                  : []),
                 ...(r.motion
                   ? [
                       [

@@ -109,6 +109,19 @@ COLOR_LABELS_VI: dict[str, str] = {
 COLOR_PROMPTS: dict[str, str] = {c: f"a photo of a {c} vehicle" for c in COLORS}
 PERSON_COLOR_PROMPTS: dict[str, str] = {c: f"a photo of a person wearing {c} clothes" for c in COLORS}
 
+# Tight reference crops can be missed by YOLO. Include non-object alternatives so a
+# zero-shot fallback can reject an empty scene instead of always choosing a vehicle.
+IMAGE_TYPE_PROMPTS: dict[str, str] = {
+    "car": "a photo of a car",
+    "truck": "a photo of a truck",
+    "bus": "a photo of a bus",
+    "motorcycle": "a photo of a motorcycle",
+    "bicycle": "a photo of a bicycle",
+    "person": "a photo of a person",
+    "background": "a photo of an empty road",
+    "unknown": "a photo of an unrecognizable object",
+}
+
 
 def result_title(
     vehicle_type: str | None,

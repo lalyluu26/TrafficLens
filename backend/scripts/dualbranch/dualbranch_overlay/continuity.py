@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import logging
+from collections import OrderedDict
 from dataclasses import dataclass
-from threading import BoundedSemaphore
+from threading import BoundedSemaphore, RLock
 from typing import Callable
 
 import cv2
@@ -16,6 +17,7 @@ from trafficlens.ai.continuity import (
 from trafficlens.db.models import SourceRow, TrackRow
 from trafficlens.infra.storage import LocalObjectStore
 from trafficlens.simulator.player import VideoCache
+from trafficlens.services.visual_tracking import extend_boxes
 
 from .store import TrackBoxesRow, unpack_boxes
 
@@ -84,27 +86,51 @@ def continued_boxes(ctx, session, track, row) -> list[list[float]]:
         TrackRow.vehicle_type == track.vehicle_type,
     )).all()
     source = session.get(SourceRow, track.source_id)
-    if source is None or len(rows) < 2 or not _decoders.acquire(blocking=False):
+    if source is None:
         return seed.samples
+    cache = ctx.__dict__.setdefault("_continued_box_cache", OrderedDict())
+    cache_lock = ctx.__dict__.setdefault("_continued_box_cache_lock", RLock())
+    key = (track.id, source.object_key, tuple(sorted(
+        (stored.track_id, stored.frame_w, stored.frame_h, hash(stored.boxes)) for stored in rows
+    )))
+
+    def cached():
+        with cache_lock:
+            value = cache.get(key)
+            if value is not None:
+                cache.move_to_end(key)
+                return [list(sample) for sample in value]
+        return None
+
+    ready = cached()
+    if ready is not None:
+        return ready
+    # Duplicate requests (including React development remounts) wait for the full trajectory.
+    # Returning raw samples when a decoder is busy silently makes the box disappear early.
+    _decoders.acquire()
     capture = None
     features = {}
 
-    def feature(part, index):
+    def video():
         nonlocal capture
+        if capture is None:
+            store = ctx.store
+            if isinstance(store, LocalObjectStore):
+                path = store._path(source.object_key)
+            else:
+                cache = ctx.__dict__.setdefault("_continuity_video_cache",
+                    VideoCache(store, ctx.settings.cache_dir / "continuity"))
+                path = cache.path(source.object_key)
+            capture = cv2.VideoCapture(str(path))
+        return capture
+
+    def feature(part, index):
         sample = part.samples[index]
         key = (part.id, sample[0])
         if key not in features:
-            if capture is None:
-                store = ctx.store
-                if isinstance(store, LocalObjectStore):
-                    path = store._path(source.object_key)
-                else:
-                    cache = ctx.__dict__.setdefault("_continuity_video_cache",
-                        VideoCache(store, ctx.settings.cache_dir / "continuity"))
-                    path = cache.path(source.object_key)
-                capture = cv2.VideoCapture(str(path))
-            capture.set(cv2.CAP_PROP_POS_MSEC, sample[0])
-            ok, image = capture.read()
+            reader = video()
+            reader.set(cv2.CAP_PROP_POS_MSEC, sample[0])
+            ok, image = reader.read()
             if not ok:
                 features[key] = None
             else:
@@ -114,7 +140,18 @@ def continued_boxes(ctx, session, track, row) -> list[list[float]]:
         return features[key]
 
     try:
-        return join_fragments(seed, [fragment(stored) for stored in rows], feature)
+        ready = cached()
+        if ready is not None:
+            return ready
+        joined = join_fragments(seed, [fragment(stored) for stored in rows], feature)
+        result = extend_boxes(video(), joined)
+        if capture.isOpened():
+            with cache_lock:
+                cache[key] = [list(sample) for sample in result]
+                cache.move_to_end(key)
+                while len(cache) > 64:
+                    cache.popitem(last=False)
+        return result
     except (OSError, cv2.error):
         logger.warning("Could not read continuation frames for %s", track.id, exc_info=True)
         return seed.samples

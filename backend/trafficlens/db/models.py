@@ -153,6 +153,7 @@ class TrackRow(Base):
     vehicle_conf: Mapped[float] = mapped_column(Float, default=0.0)
     color: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     color_conf: Mapped[float] = mapped_column(Float, default=0.0)
+    color_evidence: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     plate: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     plate_conf: Mapped[float] = mapped_column(Float, default=0.0)
     first_offset_ms: Mapped[int] = mapped_column(Integer)
@@ -182,7 +183,7 @@ class TrackRow(Base):
 ADDED_COLUMNS: dict[str, tuple[str, ...]] = {
     "runs": ("progress", "execution"),
     "pipeline_states": ("summary",),
-    "tracks": ("motion", "stop_seconds", "activity", "indexed_at", "boxes"),
+    "tracks": ("motion", "stop_seconds", "activity", "indexed_at", "boxes", "color_evidence"),
     "pipeline_cleanup": ("completed_at",),
 }
 

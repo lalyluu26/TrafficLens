@@ -472,7 +472,9 @@ def install_rider_fix(engine: Any) -> Any:
 
     @functools.wraps(detect)
     def detect_and_relabel(image):
-        found = without_riders(detect(image))
+        raw = detect(image)
+        engine._frame_people = [d[2] for d in raw if d[0] == "person"]
+        found = without_riders(raw)
         crops = {i: rider_crop(image, det[2]) for i, det in enumerate(found) if det[0] == "person"}
         crops = {i: crop for i, crop in crops.items() if crop.size}
         if not crops:

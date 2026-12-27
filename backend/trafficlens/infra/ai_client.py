@@ -18,6 +18,7 @@ class AiBackend(Protocol):
     def detect(self, frames: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
     def embed_text(self, texts: list[str]) -> list[list[float]]: ...
     def embed_image(self, image_b64: str) -> list[float]: ...
+    def describe_image(self, image_b64: str) -> dict[str, Any]: ...
     def release_run(self, run_id: str) -> None: ...
     def health(self) -> bool: ...
 
@@ -55,6 +56,15 @@ class HttpAiClient:
         except ServiceUnavailableError as exc:
             if isinstance(exc.__cause__, httpx.HTTPStatusError) and exc.__cause__.response.status_code == 400:
                 raise DomainError("Ảnh tải lên không hợp lệ hoặc không đọc được.") from exc
+            raise
+
+    def describe_image(self, image_b64: str) -> dict[str, Any]:
+        try:
+            return self._post("/v1/search/image", {"imageB64": image_b64})
+        except ServiceUnavailableError as exc:
+            if isinstance(exc.__cause__, httpx.HTTPStatusError) and exc.__cause__.response.status_code == 400:
+                detail = exc.__cause__.response.json().get("detail")
+                raise DomainError(detail if isinstance(detail, str) else "Không nhận diện được ảnh mẫu.") from exc
             raise
 
     def release_run(self, run_id: str) -> None:

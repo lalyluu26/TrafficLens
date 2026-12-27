@@ -11,7 +11,7 @@ import threading
 
 import numpy as np
 
-from trafficlens.domain.vocabulary import COLOR_LABELS_VI, COLOR_PROMPTS, COLORS, PERSON_COLOR_PROMPTS
+from trafficlens.domain.vocabulary import COLOR_LABELS_VI, COLOR_PROMPTS, COLORS, IMAGE_TYPE_PROMPTS, PERSON_COLOR_PROMPTS
 
 from .config import ViclipSettings
 
@@ -40,6 +40,11 @@ def load_model(settings: ViclipSettings):
 VI_PROMPTS: dict[str, str] = {
     **{COLOR_PROMPTS[c]: f"một chiếc xe màu {COLOR_LABELS_VI[c]}" for c in COLORS},
     **{PERSON_COLOR_PROMPTS[c]: f"một người mặc quần áo màu {COLOR_LABELS_VI[c]}" for c in COLORS},
+    **{IMAGE_TYPE_PROMPTS[c]: text for c, text in {
+        "car": "một chiếc ô tô", "truck": "một chiếc xe tải", "bus": "một chiếc xe buýt",
+        "motorcycle": "một chiếc xe máy", "bicycle": "một chiếc xe đạp", "person": "một người",
+        "background": "một con đường vắng không có xe và người", "unknown": "một vật thể không nhận dạng được",
+    }.items()},
 }
 
 

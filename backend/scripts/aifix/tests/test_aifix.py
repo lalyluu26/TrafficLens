@@ -195,8 +195,8 @@ def test_colour_is_voted_on_the_winning_class_only():
         b.observe("r", "CAM", "s", 1, o)
     bug, fix = a.flush("r")[0], b.flush("r")[0]
     assert bug.vehicle_type == fix.vehicle_type == "person"
-    assert bug.color == "blue"  # the report's gap: colour of the other object
-    assert fix.color == "white" and fix.color_conf == pytest.approx(1.0)
+    assert bug.color == "white"  # core voting now also restricts samples to the winning class
+    assert fix.color == "white" and fix.color_conf == pytest.approx(0.3)  # agreement retains model uncertainty
 
 
 def test_winning_class_without_any_colour_gets_none():
