@@ -15,7 +15,20 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
 from ..core.util import norm
-from ..schemas.state import ParsedQuery, QueryFilters
+from ..schemas.state import ParsedQuery, QueryFilters, RelationQuery
+
+# "xe đỏ bên cạnh xe trắng" -> spatial relation next_to between two filtered objects.
+RELATION_CUES: tuple[tuple[str, str], ...] = (
+    ("di ben canh", "next_to"),
+    ("ben canh", "next_to"),
+    ("ke ben", "next_to"),
+    ("next to", "next_to"),
+    ("beside", "next_to"),
+    ("alongside", "next_to"),
+    ("di cung", "next_to"),
+    ("di sat", "next_to"),
+    ("sat ben", "next_to"),
+)
 
 TRACE_CUES = (
     "di dau", "roi di", "di tiep", "truy vet", "hanh trinh", "lo trinh", "duong di", "di qua nhung",
@@ -165,7 +178,55 @@ class RuleBasedParser:
         self.aliases = dict(sorted(aliases.items(), key=lambda kv: -len(kv[0])))
         self.camera_ids = camera_ids
 
+    @staticmethod
+    def _has_filters(filters: QueryFilters) -> bool:
+        return bool(
+            filters.vehicle_type or filters.color or filters.plate or filters.cameras
+            or filters.time_range or filters.direction or filters.motion or filters.activity
+        )
+
+    def _parse_relation(self, text: str, now: datetime) -> ParsedQuery | None:
+        """Split around a spatial relation cue and parse both sides as two object descriptions."""
+        toks = _Tokens.build(text)
+        normalised = toks.normalised
+        cues = sorted(
+            ((cue.split(), kind) for cue, kind in RELATION_CUES),
+            key=lambda item: -len(item[0]),
+        )
+        for cue_tokens, kind in cues:
+            if len(cue_tokens) == 0:
+                continue
+            for i in range(0, len(normalised) - len(cue_tokens) + 1):
+                if normalised[i:i + len(cue_tokens)] != cue_tokens:
+                    continue
+                left = " ".join(toks.original[:i]).strip()
+                right = " ".join(toks.original[i + len(cue_tokens):]).strip()
+                if not left or not right:
+                    continue
+                anchor = self.parse(left, now)
+                target = self.parse(right, now)
+                if not self._has_filters(anchor.filters) or not self._has_filters(target.filters):
+                    continue
+                notes = list(dict.fromkeys([
+                    *anchor.notes,
+                    *target.notes,
+                    "Đã lọc theo quan hệ không gian: bên cạnh.",
+                ]))
+                return ParsedQuery(
+                    intent=anchor.intent,
+                    filters=anchor.filters,
+                    semantic_text=anchor.semantic_text,
+                    limit=anchor.limit,
+                    parser="rules",
+                    notes=notes,
+                    relation=RelationQuery(type=kind, anchor=anchor.filters, target=target.filters),
+                )
+        return None
+
     def parse(self, text: str, now: datetime) -> ParsedQuery:
+        relation = self._parse_relation(text, now)
+        if relation is not None:
+            return relation
         toks = _Tokens.build(text)
         notes: list[str] = []
         intent = "search"

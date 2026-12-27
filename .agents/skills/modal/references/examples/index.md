@@ -1,0 +1,74 @@
+# Examples
+
+- Getting started
+  - [Hello, world](./hello_world.md)
+  - [Functions: Run in parallel](./basic_functions.md)
+  - [Images: Install packages](./basic_images.md)
+  - [Volumes: Store files](./basic_volumes.md)
+  - [Secrets: Pass credentials](./basic_secrets.md)
+  - [Schedules: Run on a timer](./basic_schedules.md)
+  - [GPUs: Run code on a GPU](./basic_gpus.md)
+  - [Servers: Serve HTTP requests](./basic_servers.md)
+  - [Sandboxes: Run untrusted code](./basic_sandboxes.md)
+- Large language models (LLMs)
+  - [Get started with LLM inference](./llm_inference_quickstart.md)
+  - [Run LLM inference with Endpoints](./llm_endpoint.md)
+  - [Deploy an OpenAI-compatible LLM service with vLLM](./llm_inference.md)
+  - [Maximize tokens per second in batch processing with vLLM](./vllm_throughput.md)
+  - [Serve an ultra-low-latency chatbot with SGLang](./sglang_low_latency.md)
+  - [Deploy a stateless MCP with FastMCP](./mcp_server_stateless.md)
+- Images, video, & 3D
+  - [Edit images with Flux Kontext](./image_to_image.md)
+  - [Fine-tune Wan2.1 video models on your face](./music-video-gen.md)
+  - [Animate images with LTX-Video](./image_to_video.md)
+  - [Generate video with synchronized audio using LTX-2](./ltx2_two_stage.md)
+  - [Run Stable Diffusion with a CLI, API, and web UI](./text_to_image.md)
+- Audio
+  - [Stream transcripts at the speed of speech using Kyutai STT](./streaming_kyutai_stt.md)
+  - [Make music with ACE-Step](./generate_music.md)
+  - [Generate speech with Chatterbox](./chatterbox_tts.md)
+  - [Stream audio transcriptions with Parakeet](./streaming_parakeet.md)
+  - [Fine-tune Whisper to recognize new words](./fine_tune_asr.md)
+- Real-time communication (WebRTC)
+  - [Serverless WebRTC](./webrtc_yolo.md)
+- Computational biology
+  - [Design protein binders with ESMFold2](./esmfold2_binder_design.md)
+  - [Co-fold and design new biologics with OpenDDE v2](./opendde_predict.md)
+  - [Fold proteins with Chai-1](./chai1.md)
+  - [Build a protein-folding dashboard](./esm3.md)
+  - [Fold proteins with Boltz-2](./boltz_predict.md)
+- Modal Sandboxes
+  - [Run Cursor Cloud Agents on Modal](./cursor.md)
+  - [Build a scalable AI coding platform](./modal-vibe.md)
+  - [Create GIFs from Slack using the Claude Agent SDK](./claude-slack-gif-creator.md)
+  - [Run Claude Code in a Modal Sandbox](./sandbox_agent.md)
+  - [Build a computer-use agent with a Linux desktop in a Sandbox](./computer_use_linux_desktop.md)
+  - [Run massively parallel evals on Modal Sandboxes](./harbor_evals.md)
+  - [Inject Secrets into Harbor agents with a proxy Sidecar](./harbor_sidecar_proxy.md)
+  - [Run Node.js, Ruby, and more in a Sandbox](./safe_code_execution.md)
+  - [Speed up Sandbox starts with warm pools](./sandbox_pool.md)
+  - [Inject secrets into outbound requests](./sandbox_secret_injection.md)
+- Reinforcement Learning
+  - [Paint flowers with code](./paint_flowers.md)
+  - [Train coding agents](./swe_gym.md)
+  - [Make LLMs better at math](./miles_grpo.md)
+- Embeddings
+  - [Serve Liquid AI embeddings with Modal Servers](./liquidai_embeddings_server.md)
+  - [Embed millions of documents with TEI](./amazon_embeddings.md)
+- Parallel processing and job scheduling
+  - [Wrap a web function in a job queue](./web_job_queue_wrapper.md)
+- Training models from scratch
+  - [Train an SLM with early-stopping grid search over hyperparameters](./hp_sweep_gpt.md)
+  - [Run long, resumable training jobs](./long-training.md)
+- Hosting popular libraries
+  - [YOLO: Fine-tune and serve computer vision models](./finetune_yolo.md)
+  - [Blender: Build a 3D render farm](./blender_video.md)
+  - [SQLite: Publish explorable data with Datasette](./cron_datasette.md)
+  - [Algolia: Build docsearch with a crawler](./algolia_indexer.md)
+- Connecting to other APIs
+  - [Tailscale: Add Modal Apps to your VPN](./modal_tailscale.md)
+  - [Prometheus: Publish custom metrics with Pushgateway](./pushgateway.md)
+- Managing data
+  - [Mount S3 buckets in Modal Apps](./s3_bucket_mount.md)
+  - [Build your own data warehouse with DuckDB, dbt, and Modal](./dbt_duckdb.md)
+- [Miscellaneous](./miscellaneous.md)

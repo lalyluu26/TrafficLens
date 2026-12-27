@@ -15,7 +15,9 @@ from __future__ import annotations
 from ..core.performance import emit, timed
 
 import logging
+import math
 import time
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -117,6 +119,8 @@ class SearchService:
             else:
                 parsed = self.understanding.parse(q.query, datetime.now(self.tz), CameraRepository(session).names())
             candidates, scores = self._text_candidates(session, q, parsed, searchable, prepared)
+            if parsed.relation is not None and candidates:
+                candidates, scores = self._apply_relation(session, parsed, candidates, scores, searchable)
         else:
             candidates, scores = self._similar_candidates(session, q, searchable, prepared)
 
@@ -301,6 +305,133 @@ class SearchService:
             tracks = [t for t in tracks if t.id in semantic]
             scores = semantic
         return tracks, scores
+
+    @staticmethod
+    def _relation_points(path: Any) -> list[tuple[int, float, float, float | None, float | None]]:
+        points: list[tuple[int, float, float, float | None, float | None]] = []
+        if not isinstance(path, list):
+            return points
+        for item in path:
+            if isinstance(item, (list, tuple)) and len(item) >= 3:
+                try:
+                    t, x, y = int(item[0]), float(item[1]), float(item[2])
+                    if len(item) >= 5 and float(item[3]) > 0 and float(item[4]) > 0:
+                        points.append((t, x, y, float(item[3]), float(item[4])))
+                    else:
+                        points.append((t, x, y, None, None))
+                except (TypeError, ValueError):
+                    continue
+        points.sort(key=lambda p: p[0])
+        return points
+
+    def _points_next_to(self, a, b) -> bool:
+        """Box-aware proximity for one timestamp pair; falls back to center distance for old paths."""
+        _, ax, ay, aw, ah = a
+        _, bx, by, bw, bh = b
+        if aw is not None and ah is not None and bw is not None and bh is not None:
+            gap_x = max(0.0, abs(ax - bx) - (aw + bw) / 2.0)
+            gap_y = max(0.0, abs(ay - by) - (ah + bh) / 2.0)
+            if math.hypot(gap_x, gap_y) > float(self.ctx.settings.relation_max_gap):
+                return False
+            overlap_y = max(0.0, min(ay + ah / 2, by + bh / 2) - max(ay - ah / 2, by - bh / 2))
+            ratio = overlap_y / max(min(ah, bh), 1e-6)
+            return ratio >= float(self.ctx.settings.relation_min_vertical_overlap)
+        return math.hypot(ax - bx, ay - by) <= float(self.ctx.settings.relation_max_distance)
+
+    def _paths_next_to(self, pa, pb) -> bool:
+        """True if two path sequences are consistently close at overlapping timestamps."""
+        if not pa or not pb:
+            return False
+        tol = int(self.ctx.settings.relation_time_tolerance_ms)
+        need = max(1, int(self.ctx.settings.relation_min_matches))
+        min_ratio = float(self.ctx.settings.relation_min_overlap_ratio)
+        i = j = matches = overlap = 0
+        while i < len(pa) and j < len(pb):
+            ta = pa[i][0]
+            tb = pb[j][0]
+            if ta < tb - tol:
+                i += 1
+                continue
+            if tb < ta - tol:
+                j += 1
+                continue
+            overlap += 1
+            if self._points_next_to(pa[i], pb[j]):
+                matches += 1
+            if ta <= tb:
+                i += 1
+            else:
+                j += 1
+        if matches < need or overlap == 0:
+            return False
+        return (matches / overlap) >= min_ratio - 1e-9
+
+    def _apply_relation(
+        self,
+        session: Session,
+        parsed: ParsedQuery,
+        tracks: list[TrackRow],
+        scores: dict[str, float],
+        searchable: list[str],
+    ) -> tuple[list[TrackRow], dict[str, float]]:
+        """Keep anchor tracks that have a target track in the same run/camera close beside them."""
+        relation = parsed.relation
+        assert relation is not None
+        tf = relation.target
+        plate_like = None
+        if tf.plate and ("*" in tf.plate or len(tf.plate) < 7):
+            plate_like = "%" + tf.plate.replace("*", "%").strip("%") + "%"
+        time_from = time_to = None
+        if tf.time_range:
+            time_from, time_to = (parse_iso(v) for v in tf.time_range)
+        motions, activities = _motion_filters(tf.vehicle_type, tf.motion, tf.activity)
+        target_query = TrackQuery(
+            camera_ids=list(tf.cameras),
+            vehicle_types=list(tf.vehicle_type),
+            colors=list(tf.color),
+            motions=motions,
+            activities=activities,
+            plate_like=plate_like,
+            time_from=time_from,
+            time_to=time_to,
+            run_ids=searchable,
+            limit=5000,
+        )
+        targets = TrackRepository(session).query(target_query)
+        if tf.direction:
+            targets = [t for t in targets if t.direction == tf.direction]
+        if tf.plate and plate_like is None:
+            targets = [t for t in targets if t.plate and plate_distance(t.plate, tf.plate) <= 1]
+        # Precompute path points once (avoids reparsing geometry for every candidate pair).
+        by_run: dict[str, list[tuple[TrackRow, list[tuple[int, float, float, float | None, float | None]]]]] = defaultdict(list)
+        for track in targets:
+            points = self._relation_points(track.path)
+            if points:
+                by_run[track.run_id].append((track, points))
+
+        kept: list[TrackRow] = []
+        pairs = 0
+        for anchor in tracks:
+            anchor_points = self._relation_points(anchor.path)
+            if not anchor_points:
+                continue
+            matched = False
+            for target, target_points in by_run.get(anchor.run_id, []):
+                if target.id == anchor.id:
+                    continue
+                if self._paths_next_to(anchor_points, target_points):
+                    matched = True
+                    pairs += 1
+                    break
+            if matched:
+                kept.append(anchor)
+        if kept:
+            parsed.notes.append(
+                f"Đã lọc theo quan hệ bên cạnh: {len(kept)} đối tượng chính có đối tượng đi kèm gần bên."
+            )
+        else:
+            parsed.notes.append("Không tìm thấy cặp đối tượng nào thỏa quan hệ bên cạnh.")
+        return kept, {t.id: scores.get(t.id, 0.0) for t in kept}
 
     def _similar_candidates(
         self, session: Session, q: SearchState, searchable: list[str], prepared: PreparedQuery | None = None

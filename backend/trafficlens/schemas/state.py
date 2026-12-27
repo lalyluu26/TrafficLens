@@ -115,6 +115,14 @@ class QueryFilters(ApiModel):
     activity: str | None = optional()
 
 
+class RelationQuery(ApiModel):
+    """Spatial relation between the primary object (``anchor``) and another object (``target``)."""
+
+    type: Literal["next_to"] = "next_to"
+    anchor: QueryFilters = Field(default_factory=QueryFilters)
+    target: QueryFilters = Field(default_factory=QueryFilters)
+
+
 class ParsedQuery(ApiModel):
     """Intermediate representation of a natural-language question (thesis section 2.5.3)."""
 
@@ -124,6 +132,8 @@ class ParsedQuery(ApiModel):
     limit: int = 60
     parser: Literal["rules", "llm"] = "rules"
     notes: list[str] = Field(default_factory=list)
+    # e.g. "xe đỏ đi bên cạnh xe trắng": filters = anchor (xe đỏ), relation.target = xe trắng.
+    relation: RelationQuery | None = optional()
 
 
 class SearchStats(ApiModel):

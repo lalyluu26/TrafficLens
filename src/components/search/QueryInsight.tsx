@@ -15,6 +15,12 @@ export function QueryInsight({ state: s }: { state: AppState }) {
   const navigate = useNavigate(),
     parsed = s.search.parsed;
   if (!parsed || !s.search.executed || s.search.mode !== "text") return null;
+  const describeFilters = (f: typeof parsed.filters) =>
+    [
+      ...f.vehicleType.map((v) => vehicleLabels[v] || v),
+      ...f.color.map((c) => `màu ${colorLabels[c] || c}`),
+      ...(f.plate ? [`biển ${f.plate}`] : []),
+    ].join(" ");
   const f = parsed.filters,
     chips: [string, string][] = [
       ["Ý định", intentLabels[parsed.intent] || parsed.intent],
@@ -65,6 +71,14 @@ export function QueryInsight({ state: s }: { state: AppState }) {
               string,
               string,
             ],
+          ]
+        : []),
+      ...(parsed.relation
+        ? [
+            [
+              "Quan hệ",
+              `Bên cạnh: ${describeFilters(parsed.relation.target) || "đối tượng khác"}`,
+            ] as [string, string],
           ]
         : []),
       ...(parsed.semanticText

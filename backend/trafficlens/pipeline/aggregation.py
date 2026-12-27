@@ -126,9 +126,13 @@ class TrackAggregator:
         if obs.thumbnail_b64 and (state.best is None or obs.quality >= state.best.quality):
             state.best = obs
         x1, y1, x2, y2 = obs.bbox
-        state.path.append(
-            [obs.offset_ms, round((x1 + x2) / 2 / max(obs.frame_w, 1), 4), round((y1 + y2) / 2 / max(obs.frame_h, 1), 4)]
-        )
+        state.path.append([
+            obs.offset_ms,
+            round((x1 + x2) / 2 / max(obs.frame_w, 1), 4),
+            round((y1 + y2) / 2 / max(obs.frame_h, 1), 4),
+            round(abs(x2 - x1) / max(obs.frame_w, 1), 4),
+            round(abs(y2 - y1) / max(obs.frame_h, 1), 4),
+        ])
         size = math.sqrt(max(x2 - x1, 1.0) * max(y2 - y1, 1.0))
         state.motion.append((obs.offset_ms, (x1 + x2) / 2, (y1 + y2) / 2, size))
 

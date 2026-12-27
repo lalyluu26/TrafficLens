@@ -1,0 +1,167 @@
+[
+  {
+    "row": {
+      "config": "paper_quadruplet_center",
+      "rank1_bnneck_cosine": 0.7802678327411862,
+      "mAP_bnneck_cosine": 0.8218432122913877,
+      "rank1_raw_euclidean": 0.691445750204974,
+      "mAP_raw_euclidean": 0.7519195765996917,
+      "input_shape": "(256, 256)",
+      "metric_loss": "quadruplet",
+      "distance": "euclidean",
+      "center_weight": 0.001,
+      "pretrained": "IMAGENET1K_V1",
+      "epochs": "120+120",
+      "stage1_last_acc": 1.0,
+      "stage2_last_acc": 1.0
+    },
+    "metrics": {
+      "rank1_bnneck_cosine": 0.7802678327411862,
+      "mAP_bnneck_cosine": 0.8218432122913877,
+      "per_pair_bnneck_cosine": {
+        "pair01": {
+          "rank1": 0.948905109489051,
+          "mAP": 0.9692822384428226,
+          "probes": 137,
+          "gallery": 139
+        },
+        "pair02": {
+          "rank1": 0.8363636363636363,
+          "mAP": 0.8953030303030303,
+          "probes": 55,
+          "gallery": 63
+        },
+        "pair03": {
+          "rank1": 0.9880952380952381,
+          "mAP": 0.9840277777777777,
+          "probes": 84,
+          "gallery": 81
+        },
+        "pair04": {
+          "rank1": 0.8049560351718625,
+          "mAP": 0.8467381791114074,
+          "probes": 1251,
+          "gallery": 1152
+        },
+        "pair05": {
+          "rank1": 0.7611190817790531,
+          "mAP": 0.8134472628951684,
+          "probes": 1394,
+          "gallery": 1292
+        },
+        "pair06": {
+          "rank1": 0.8211382113821138,
+          "mAP": 0.8510468122325455,
+          "probes": 738,
+          "gallery": 723
+        }
+      },
+      "rank1_raw_euclidean": 0.691445750204974,
+      "mAP_raw_euclidean": 0.7519195765996917,
+      "per_pair_raw_euclidean": {
+        "pair01": {
+          "rank1": 0.656934306569343,
+          "mAP": 0.7487865067379179,
+          "probes": 137,
+          "gallery": 139
+        },
+        "pair02": {
+          "rank1": 0.8,
+          "mAP": 0.837886557886558,
+          "probes": 55,
+          "gallery": 63
+        },
+        "pair03": {
+          "rank1": 0.9047619047619048,
+          "mAP": 0.87936241998742,
+          "probes": 84,
+          "gallery": 81
+        },
+        "pair04": {
+          "rank1": 0.7418065547561951,
+          "mAP": 0.7914767890725088,
+          "probes": 1251,
+          "gallery": 1152
+        },
+        "pair05": {
+          "rank1": 0.6857962697274032,
+          "mAP": 0.7499757314584461,
+          "probes": 1394,
+          "gallery": 1292
+        },
+        "pair06": {
+          "rank1": 0.6910569105691057,
+          "mAP": 0.7591033976239969,
+          "probes": 738,
+          "gallery": 723
+        }
+      },
+      "distractors": [
+        {
+          "num_distractors": 0,
+          "rank1_bnneck_cosine": 0.7802678327411862,
+          "mAP_bnneck_cosine": 0.8218432122913877,
+          "rank1_raw_euclidean": 0.691445750204974,
+          "mAP_raw_euclidean": 0.7519195765996917
+        },
+        {
+          "num_distractors": 500,
+          "rank1_bnneck_cosine": 0.7737086635692813,
+          "mAP_bnneck_cosine": 0.8156178117119672,
+          "rank1_raw_euclidean": 0.683793386171085,
+          "mAP_raw_euclidean": 0.7445066867880726
+        },
+        {
+          "num_distractors": 1000,
+          "rank1_bnneck_cosine": 0.7638699098114239,
+          "mAP_bnneck_cosine": 0.8067654736644109,
+          "rank1_raw_euclidean": 0.676141022137196,
+          "mAP_raw_euclidean": 0.7366544569035371
+        },
+        {
+          "num_distractors": 2000,
+          "rank1_bnneck_cosine": 0.7436458048647171,
+          "mAP_bnneck_cosine": 0.7907954197135126,
+          "rank1_raw_euclidean": 0.6572834107679694,
+          "mAP_raw_euclidean": 0.717467191307478
+        },
+        {
+          "num_distractors": 3478,
+          "rank1_bnneck_cosine": 0.7215086089095382,
+          "mAP_bnneck_cosine": 0.7715804051506118,
+          "rank1_raw_euclidean": 0.6302268379338617,
+          "mAP_raw_euclidean": 0.6935191945248674
+        }
+      ]
+    },
+    "config": {
+      "name": "paper_quadruplet_center",
+      "input_shape": [
+        256,
+        256
+      ],
+      "pretrained": "IMAGENET1K_V1",
+      "metric_loss": "quadruplet",
+      "distance": "euclidean",
+      "margin": 0.3,
+      "center_weight": 0.001,
+      "metric_weight": 1.0,
+      "lr": 0.00035,
+      "weight_decay": 0.0,
+      "stage1_epochs": 120,
+      "stage2_epochs": 120,
+      "warmup_epochs": 10,
+      "lr_gamma": 0.1,
+      "label_smoothing": 0.1,
+      "use_last_stride": true,
+      "use_bnneck": true,
+      "classifier_bias": false,
+      "cls_ids": 16,
+      "cls_images_per_id": 2,
+      "metric_ids": 6,
+      "metric_images_per_cam": 2,
+      "seed": 42,
+      "amp": true
+    }
+  }
+]

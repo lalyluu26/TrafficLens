@@ -95,6 +95,15 @@ class Settings(BaseSettings):
     link_weight_spatiotemporal: float = 0.2
     link_weight_plate: float = 0.2
     trace_max_steps: int = 12
+    # Spatial relation search ("xe đỏ đi bên cạnh xe trắng"): bbox-aware proximity using normalized
+    # path boxes (falls back to normalized centers for old tracks without bbox), matched timestamps
+    # within tolerance, minimum close frames and minimum share of overlapping samples.
+    relation_max_distance: float = 0.25          # fallback center distance when no bbox in path
+    relation_max_gap: float = 0.15               # max normalized gap between the two boxes
+    relation_min_vertical_overlap: float = 0.2   # vertical overlap / smaller box height
+    relation_time_tolerance_ms: int = 1000
+    relation_min_matches: int = 1
+    relation_min_overlap_ratio: float = 0.25     # matching samples / overlapping samples
 
     # --- Natural language queries ------------------------------------------------------------
     dataset_config: Path = Path("config/dataset.yaml")
