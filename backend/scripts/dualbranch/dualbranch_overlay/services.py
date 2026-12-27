@@ -145,7 +145,16 @@ def install_results() -> None:
     """The result cards show the pair: its moment, its picture and "… · cạnh ô tô màu xanh dương"."""
     from trafficlens.services.results import ResultMapper
 
-    load = ResultMapper.load
+    load, boxes = ResultMapper.load, ResultMapper.boxes
+
+    @functools.wraps(boxes)
+    def _boxes(self, session, track):
+        # Existing dualbranch results already retain every box, including old runs.
+        row = session.get(store.TrackBoxesRow, track.id)
+        if row is None:
+            return boxes(self, session, track)
+        from .continuity import continued_boxes
+        return continued_boxes(self.ctx, session, track, row)
 
     @functools.wraps(load)
     def _load(self, session, ids, scores):
@@ -160,12 +169,13 @@ def install_results() -> None:
             if pair:
                 title = pair["anchor"]["title"]
                 result.title = f"{result.title} · {relation} {title[:1].lower()}{title[1:]}"
-                result.offset = pair["subject"]["offsetMs"] // 1000
+                result.offset = pair["subject"]["offsetMs"] / 1000
                 result.time = pair["time"]
                 result.thumbnail_url = pair["evidenceUrl"]
         return results
 
     ResultMapper.load = _load
+    ResultMapper.boxes = _boxes
 
 
 # ----------------------------------------------------------------------------------------------------------- container

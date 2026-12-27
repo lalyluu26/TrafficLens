@@ -1,0 +1,3 @@
+interface:
+  display_name: "Codebase Integration"
+  short_description: "Analyze, migrate and verify codebase integrations"

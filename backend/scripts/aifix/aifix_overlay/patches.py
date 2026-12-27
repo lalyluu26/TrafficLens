@@ -11,6 +11,7 @@ from typing import Any
 
 import numpy as np
 
+from trafficlens.ai.continuity import continuation_geometry, continuation_score, unambiguous_match
 from trafficlens.core.performance import measure
 from trafficlens.domain.vocabulary import COLORS, PERSON_COLOR_PROMPTS
 from trafficlens.pipeline import aggregation, linking
@@ -325,7 +326,7 @@ class LowFpsTrackerFactory:
         tracker.iou = BIoU(self.iou_buffer)
         tracker.high_conf_det_threshold = self.high_conf
         tracker.track_activation_threshold = self.activation
-        return SplittingTracker(tracker, self.split) if self.split > 0 else tracker
+        return SplittingTracker(tracker, self.split, self.lost_seconds or 3.0) if self.split > 0 else tracker
 
 
 def colour_histogram(image: np.ndarray, box) -> np.ndarray | None:
@@ -363,10 +364,12 @@ class SplittingTracker:
 
     SAME_PLACE_IOU = 0.3
 
-    def __init__(self, tracker: Any, similarity: float) -> None:
+    def __init__(self, tracker: Any, similarity: float, lost_seconds: float = 3.0) -> None:
         self.tracker, self.similarity = tracker, similarity
+        self.lost_seconds = lost_seconds
         self._public: dict[int, int] = {}
         self._last: dict[int, tuple[Any, np.ndarray | None]] = {}
+        self._seen: dict[int, tuple[float, int | None]] = {}
         self._next = 0
 
     def __getattr__(self, name: str) -> Any:  # iou, tracks, thresholds of the wrapped tracker
@@ -378,19 +381,50 @@ class SplittingTracker:
         result = self.tracker.update(detections, **kwargs)
         if result.tracker_id is None or not len(result):
             return result
+        # Older worker checkpoints have no timestamps yet; populate them as observations arrive.
+        seen = self.__dict__.setdefault("_seen", {})
+        timestamp = kwargs.get("timestamp")
+        if timestamp is not None:
+            timeout = self.__dict__.get("lost_seconds", 3.0)
+            for previous, (last_time, _) in list(seen.items()):
+                if timestamp - last_time > timeout:
+                    seen.pop(previous)
+        present = {int(inner) for inner in result.tracker_id if inner >= 0}
         image, ids = CURRENT_FRAME["image"], []
-        for box, inner in zip(result.xyxy, result.tracker_id, strict=True):
+        for index, (box, inner) in enumerate(zip(result.xyxy, result.tracker_id, strict=True)):
             inner = int(inner)
             if inner < 0:
                 ids.append(inner)
                 continue
             hist = colour_histogram(image, box) if image is not None else None
+            cls = int(result.class_id[index]) if result.class_id is not None else None
             last_box, last_hist = self._last.get(inner, (None, None))
             changed = (hist is not None and last_hist is not None and box_iou(last_box, box) < self.SAME_PLACE_IOU
                        and float(np.sqrt(hist * last_hist).sum()) < self.similarity)
-            if changed or inner not in self._public:
+            if inner not in self._public:
+                candidates = []
+                if timestamp is not None and cls is not None:
+                    for previous, (last_time, last_cls) in seen.items():
+                        if previous in present or last_cls != cls or previous not in self._last:
+                            continue
+                        previous_box, previous_hist = self._last[previous]
+                        proximity = continuation_geometry(previous_box, box, timestamp - last_time,
+                                                          self.__dict__.get("lost_seconds", 3.0))
+                        score = continuation_score(previous_hist, hist, proximity)
+                        if score is not None:
+                            candidates.append((score, previous))
+                previous = unambiguous_match(candidates)
+                if previous is not None:
+                    self._public[inner] = self._public.pop(previous)
+                    self._last.pop(previous)
+                    seen.pop(previous)
+                else:
+                    self._public[inner], self._next = self._next, self._next + 1
+            elif changed:
                 self._public[inner], self._next = self._next, self._next + 1
             self._last[inner] = (np.array(box, dtype=float), hist if hist is not None else last_hist)
+            if timestamp is not None:
+                seen[inner] = (float(timestamp), cls)
             ids.append(self._public[inner])
         result.tracker_id = np.array(ids, dtype=int)
         return result

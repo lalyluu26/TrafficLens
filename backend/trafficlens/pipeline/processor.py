@@ -120,6 +120,7 @@ class TrackSink:
                     global_id=global_id,
                     link_score=link_score,
                     path=t.path,
+                    boxes=getattr(t, "boxes", []),
                     indexed_at=utcnow(),
                     created_at=utcnow(),
                 )

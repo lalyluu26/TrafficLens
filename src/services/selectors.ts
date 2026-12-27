@@ -39,6 +39,15 @@ export function stageFrames(p: PlaybackRun | undefined, stage: "camera" | "kafka
 }
 
 export function pipelineStatus(p: PlaybackRun | undefined): string {
+  if (p?.execution === "direct") {
+    const error = Object.values(p.progress || {}).find(s => s.error)?.error || p.database?.error;
+    if (error) return `Cần xử lý lỗi: ${error}`;
+    if (p.status === "waiting") return "Đang chờ phân tích video";
+    if (p.status === "played") return "Đã phân tích và lưu toàn bộ video";
+    if (!p.progress?.camera?.finished) return "Đang đọc video và phân tích AI";
+    if (!p.progress.ai?.finished) return "Đang phân tích những khung hình cuối";
+    return "Đang lưu và kiểm tra kết quả";
+  }
   if (!p || p.status === "waiting") return "Chưa bắt đầu phát";
   const error = Object.values(p.progress || {}).find(s => s.error)?.error || p.database?.error;
   if (error) return `Cần xử lý lỗi: ${error}`;

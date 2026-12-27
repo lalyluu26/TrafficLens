@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 class AiBackend(Protocol):
+    def process_pipeline(self, frames: list[dict[str, Any]]) -> dict[str, Any]: ...
     def detect(self, frames: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
     def embed_text(self, texts: list[str]) -> list[list[float]]: ...
     def embed_image(self, image_b64: str) -> list[float]: ...
@@ -40,6 +41,10 @@ class HttpAiClient:
     def detect(self, frames: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Frames of ONE run in offset order → per-frame detections with tracker ids."""
         return self._post("/v1/detect", {"frames": frames})["frames"]
+
+    def process_pipeline(self, frames: list[dict[str, Any]]) -> dict[str, Any]:
+        """Direct Offline batches use the same durable actor and output stores as Streaming."""
+        return self._post("/v1/pipeline", {"frames": frames})
 
     def embed_text(self, texts: list[str]) -> list[list[float]]:
         return self._post("/v1/embed/text", {"texts": texts})["vectors"]

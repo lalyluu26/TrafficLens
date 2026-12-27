@@ -28,6 +28,7 @@ export function CameraControl({ camera }: { camera: Camera }) {
     p = activeRun(camera) || queue(camera)[0],
     video = p && s.sources.find((v) => v.id === p.sourceId);
   const offlineBusy = s.cameras.some((c) => c.playlist.some((r) => r.mode === "offline" && r.status === "processing"));
+  if (s.streamingEnabled === false) return null;
   const reason = camera.state === "pausing"
     ? "Đang chờ Simulator xác nhận tạm dừng."
     : p?.progress?.camera?.finished

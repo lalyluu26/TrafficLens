@@ -1019,6 +1019,26 @@ main#main {
   background: #0c2024;
   object-fit: contain;
 }
+.media .video-object-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 0 2px #062b19);
+}
+.video-box-status {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: #10252edb;
+  color: #f0f6ef;
+  font-size: 0.72rem;
+  pointer-events: none;
+}
 .media-overlay {
   position: absolute;
   inset: 0;
@@ -3439,6 +3459,10 @@ main#main,
 }
 .image-query > div {
   min-width: 0;
+}
+.image-query:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
 }
 .image-query strong {
   font-size: 0.9rem;

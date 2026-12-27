@@ -8,6 +8,9 @@
 # backend/trafficlens/core/config.py, so with nothing exported the stack behaves exactly as without this file.
 # No "name:": the project stays the one of the files before it (trafficlens-detrac).
 services:
+  api:
+    environment:
+      TL_OFFLINE_BACKEND: spark  # These experiments measure producer/Kafka/Spark receipt accounting.
   ai:
     environment:
       TL_DETECTOR_CONFIDENCE: ${TL_DETECTOR_CONFIDENCE:-0.35}

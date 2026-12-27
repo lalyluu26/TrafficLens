@@ -52,6 +52,7 @@ def settings(tmp_path: Path) -> Settings:
         cache_dir=tmp_path / "cache",
         qdrant_url=":memory:",
         bus_backend="memory",
+        offline_backend="spark",  # Existing tests exercise the simulator/Spark harness.
         dataset_config=dataset,
         sample_fps=2,
         offline_speed=0,

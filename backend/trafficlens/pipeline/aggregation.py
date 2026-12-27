@@ -51,6 +51,8 @@ class _TrackState:
     embeddings: list[tuple[float, list[float]]] = field(default_factory=list)
     best: Observation | None = None
     path: list[list[float]] = field(default_factory=list)
+    # [offset_ms, x1, y1, x2, y2], normalised to the analysed frame.
+    boxes: list[list[float]] = field(default_factory=list)
     # (offset_ms, centre x px, centre y px, object size px) of every observation, for the motion state
     motion: list[tuple[int, float, float, float]] = field(default_factory=list)
 
@@ -82,6 +84,7 @@ class FinalTrack:
     motion: str | None = None
     stop_seconds: float = 0.0
     activity: str | None = None
+    boxes: list[list[float]] = field(default_factory=list)
 
     @property
     def track_id(self) -> str:
@@ -126,6 +129,12 @@ class TrackAggregator:
         if obs.thumbnail_b64 and (state.best is None or obs.quality >= state.best.quality):
             state.best = obs
         x1, y1, x2, y2 = obs.bbox
+        # setdefault also upgrades trusted checkpoints made before boxes were retained.
+        state.__dict__.setdefault("boxes", []).append([
+            obs.offset_ms,
+            *(round(min(1.0, max(0.0, value / max(size, 1))), 6)
+              for value, size in zip(obs.bbox, (obs.frame_w, obs.frame_h, obs.frame_w, obs.frame_h))),
+        ])
         state.path.append(
             [obs.offset_ms, round((x1 + x2) / 2 / max(obs.frame_w, 1), 4), round((y1 + y2) / 2 / max(obs.frame_h, 1), 4)]
         )
@@ -197,6 +206,7 @@ class TrackAggregator:
             embedding=mean_vector([v for _, v in st.embeddings]),
             thumbnail_b64=best.thumbnail_b64,
             path=st.path[-200:],
+            boxes=getattr(st, "boxes", []),
             motion=motion,
             stop_seconds=stop_seconds,
             activity=activity_of(vehicle_type, motion, speed, stop_seconds / max(visible_seconds, 1e-6)),

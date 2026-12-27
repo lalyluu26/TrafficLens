@@ -186,6 +186,6 @@ def test_existing_database_gets_the_new_columns(tmp_path: Path):
     db.create_schema()
     db.create_schema()  # idempotent
     columns = {c["name"] for c in inspect(db.engine).get_columns("tracks")}
-    assert {"motion", "stop_seconds", "activity"} <= columns
+    assert {"motion", "stop_seconds", "activity", "boxes"} <= columns
     with db.engine.connect() as conn:
         assert conn.execute(text("SELECT vehicle_type, motion FROM tracks")).one() == ("car", None)

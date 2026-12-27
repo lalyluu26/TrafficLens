@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { isComplete, stageFrames, pipelineStatus, activeRun, databaseFrames, lastStreamingRun } from "./selectors";
+
+describe("direct Offline progress", () => {
+  it("reports reading, AI and storage without waiting for streaming checkpoints", () => {
+    const direct = { id: "direct", mode: "offline", execution: "direct", status: "processing",
+      elapsed: 3, indexed: 2, sourceId: "s", startAt: null,
+      progress: { camera: { frames: 6 }, ai: { frames: 4 }, indexed: { frames: 4 } },
+    } as PlaybackRun;
+    expect(pipelineStatus({ ...direct, status: "waiting" })).toContain("chờ phân tích");
+    expect(pipelineStatus(direct)).toBe("Đang đọc video và phân tích AI");
+    const eof = { ...direct, progress: { ...direct.progress, camera: { frames: 6, finished: true } } };
+    expect(pipelineStatus(eof)).toContain("khung hình cuối");
+    expect(pipelineStatus({ ...eof, progress: { ...eof.progress, ai: { finished: true } } })).toContain("kiểm tra kết quả");
+    expect(pipelineStatus({ ...eof, status: "played" })).toBe("Đã phân tích và lưu toàn bộ video");
+    expect(pipelineStatus({ ...eof, progress: { ...eof.progress, indexed: { error: "storage failed" } } })).toContain("storage failed");
+  });
+});
 import { today } from "../utils/format";
 import type { AppState, PlaybackRun, Camera } from "../types";
 

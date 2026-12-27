@@ -27,28 +27,65 @@ export default function ResultPage() {
     location = useLocation(),
     ui = useFeedback(),
     bookmarks = useBookmarkActions();
-  const [position, setPosition] = useState(r?.offset || 0),
+  const [position, setPosition] = useState(r?.firstOffset ?? r?.offset ?? 0),
     [seekRequest, setSeekRequest] = useState(0),
+    [showBoxes, setShowBoxes] = useState(true),
     [playing, setPlaying] = useState(false);
+  const [trackRange, setTrackRange] = useState<{
+    id: string;
+    first: number;
+    last: number;
+  } | null>(null);
+  const onTrackRange = useCallback(
+    (first: number, last: number) => {
+      if (id) setTrackRange({ id, first, last });
+    },
+    [id],
+  );
+  const firstOffset =
+      trackRange?.id === id ? trackRange?.first : r?.firstOffset,
+    lastOffset = trackRange?.id === id ? trackRange?.last : r?.lastOffset;
   const src = s.sources.find((v) => v.id === r?.sourceId),
     cam = s.cameras.find((c) => c.id === r?.cameraId),
     m = s.saved.find((m) => m.id === id),
-    start = Math.max(0, (r?.offset || 0) - 10),
+    start = Math.max(
+      0,
+      Math.min((r?.offset || 0) - 10, firstOffset ?? Infinity),
+    ),
     end = Math.min(
       src?.duration || 0,
       r?.availableUntil || 0,
-      (r?.offset || 0) + 10,
+      Math.max((r?.offset || 0) + 10, lastOffset ?? 0),
     );
+  const seekTo = (seconds: number) => {
+    setPosition(seconds);
+    setSeekRequest((request) => request + 1);
+  };
   useVideoSeekKeys((delta) => {
-    setPosition((current) => Math.max(start, Math.min(end, current + delta)));
+    seekTo(Math.max(start, Math.min(end, position + delta)));
   });
   useEffect(() => {
-    setPosition(r?.offset || 0);
+    setPosition(r?.firstOffset ?? r?.offset ?? 0);
+    setSeekRequest((request) => request + 1);
     setPlaying(false);
-  }, [id, r?.offset]);
+  }, [id, r?.offset, r?.firstOffset]);
   // Backend results come with real evidence: the original video drives the position.
   const live = !!(r?.trackId && src?.objectUrl),
     stop = useCallback(() => setPlaying(false), []);
+  const togglePlayback = () => {
+    if (!playing) {
+      if (
+        live &&
+        showBoxes &&
+        firstOffset !== undefined &&
+        lastOffset !== undefined &&
+        position >= lastOffset
+      )
+        seekTo(Math.max(start, firstOffset));
+      else if (position >= end) seekTo(start);
+    }
+    setPlaying(!playing);
+  };
   useEffect(() => {
     if (!playing || live) return;
     const timer = setInterval(
@@ -104,7 +141,11 @@ export default function ResultPage() {
             <div className="result-stage">
               {live && src.objectUrl ? (
                 <EvidenceVideo
+                  key={r.id}
                   url={src.objectUrl}
+                  boxesUrl={r.boxesUrl}
+                  showBoxes={showBoxes}
+                  onTrackRange={onTrackRange}
                   position={position}
                   seekRequest={seekRequest}
                   playing={playing}
@@ -126,10 +167,7 @@ export default function ResultPage() {
                   <Button
                     variant="player-play"
                     aria-label="Phát đoạn minh họa"
-                    onClick={() => {
-                      if (position >= end) setPosition(start);
-                      setPlaying(true);
-                    }}
+                    onClick={togglePlayback}
                   >
                     <Icon name="play" />
                   </Button>
@@ -137,29 +175,35 @@ export default function ResultPage() {
               )}
             </div>
             <div className="player-controls">
-              <p className="small muted">Phím ← / →: lùi hoặc tua 5 giây.</p>
+              <div className="row space-between">
+                <p className="small muted">Phím ← / →: lùi hoặc tua 5 giây.</p>
+                {live && (
+                  <label className="check-row small">
+                    <input
+                      type="checkbox"
+                      checked={showBoxes}
+                      onChange={(event) => setShowBoxes(event.target.checked)}
+                    />
+                    Khoanh đối tượng
+                  </label>
+                )}
+              </div>
               <div className="row space-between">
                 <div className="actions">
                   <Button
                     variant="ghost small"
-                    onClick={() => setPosition(Math.max(start, position - 5))}
+                    onClick={() => seekTo(Math.max(start, position - 5))}
                   >
                     <Icon name="chevron-left" />
                     Lùi 5 giây
                   </Button>
-                  <Button
-                    variant="secondary small"
-                    onClick={() => {
-                      if (position >= end) setPosition(start);
-                      setPlaying(!playing);
-                    }}
-                  >
+                  <Button variant="secondary small" onClick={togglePlayback}>
                     <Icon name={playing ? "pause" : "play"} />
                     {playing ? "Tạm dừng" : "Phát"}
                   </Button>
                   <Button
                     variant="ghost small"
-                    onClick={() => setPosition(Math.min(end, position + 5))}
+                    onClick={() => seekTo(Math.min(end, position + 5))}
                   >
                     Tiến 5 giây
                     <Icon name="chevron-right" />
@@ -174,14 +218,22 @@ export default function ResultPage() {
                 type="range"
                 min={start}
                 max={end}
-                step={1}
+                step={0.1}
                 value={position}
-                onChange={(e) => setPosition(Number(e.target.value))}
+                onChange={(e) => seekTo(Number(e.target.value))}
               />
               <div className="row space-between small muted">
                 <span>Đoạn từ {time(start)}</span>
                 <span>Đến {time(end)}</span>
               </div>
+              {live &&
+                firstOffset !== undefined &&
+                lastOffset !== undefined && (
+                  <p className="small muted">
+                    Theo dõi đối tượng từ {time(firstOffset)} đến{" "}
+                    {time(lastOffset)}.
+                  </p>
+                )}
             </div>
           </section>
           <section className="panel section-gap">
@@ -193,10 +245,9 @@ export default function ResultPage() {
               {frames.map((f) => (
                 <button
                   key={f.offset}
-                  className={`filmstrip-item ${position === f.offset ? "selected" : ""}`}
+                  className={`filmstrip-item ${Math.abs(position - f.offset) < 0.5 ? "selected" : ""}`}
                   onClick={() => {
-                    setPosition(f.offset);
-                    setSeekRequest((request) => request + 1);
+                    seekTo(f.offset);
                   }}
                 >
                   {live && src.objectUrl ? (

@@ -23,13 +23,14 @@ class ResultMapper:
             source_id=track.source_id,
             camera_id=track.camera_id,
             title=result_title(track.vehicle_type, track.color, track.plate, track.motion, track.activity),
-            offset=track.best_offset_ms // 1000,
+            offset=track.best_offset_ms / 1000,
             available_until=run.elapsed if run else track.last_offset_ms // 1000,
             indexed_until=run.indexed if run else track.last_offset_ms // 1000,
             time=iso(track.best_time) or "",
             scene=source.scene if source else 0,
             score=round(score if score is not None else default_score(track), 3),
             thumbnail_url=self.ctx.thumbnail_url(track.id) if track.thumbnail_key else None,
+            boxes_url=self.ctx.boxes_url(track.id),
             vehicle_type=track.vehicle_type,
             color=track.color,
             plate=track.plate,
@@ -42,6 +43,10 @@ class ResultMapper:
             activity=track.activity,
             stop_seconds=track.stop_seconds if track.motion else None,
         )
+
+    def boxes(self, session: Session, track: TrackRow) -> list[list[float]]:
+        """Loaded on demand, rather than in the state polled every second."""
+        return track.boxes or []
 
     def load(self, session: Session, ids: list[str], scores: dict[str, float]) -> list[SearchResult]:
         tracks = TrackRepository(session).get_many(ids)

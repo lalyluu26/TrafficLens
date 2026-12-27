@@ -82,7 +82,17 @@ def test_pair_question(street, client):
     assert pairs["noAnchor"] is False and pairs["relation"]["type"] == "cạnh"
     assert pair["subject"]["trackId"] == tracks["red motorcycle left"].id and pair["anchor"]["trackId"] == tracks["blue car left"].id
     assert pair["cameraId"] == "CAM-01" and abs(pair["subject"]["offsetMs"] - pair["anchor"]["offsetMs"]) <= 1500
-    assert card["offset"] == pair["subject"]["offsetMs"] // 1000 and card["time"] == pair["time"]
+    assert card["offset"] == pair["subject"]["offsetMs"] / 1000 and card["time"] == pair["time"]
+
+    # Existing dualbranch results work even without the newly introduced core box column.
+    with street.ctx.db.session() as session:
+        session.get(TrackRow, card["id"]).boxes = None
+        stored = session.get(TrackBoxesRow, card["id"])
+        times, coords = unpack_boxes(stored.boxes, 1, 1)
+    boxes = client.get(card["boxesUrl"].replace("http://testserver", ""))
+    assert boxes.status_code == 200
+    samples = np.asarray(boxes.json()["samples"])
+    assert np.array_equal(samples[:, 0], times) and np.allclose(samples[:, 1:], coords)
 
     image = client.get(card["thumbnailUrl"].replace("http://testserver", ""))
     assert image.status_code == 200 and image.headers["content-type"] == "image/jpeg"

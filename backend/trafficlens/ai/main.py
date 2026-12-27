@@ -82,7 +82,7 @@ async def lifespan(app: FastAPI):
     s = get_settings()
     db = Database(s.database_url)
     db.create_schema()
-    bus = build_bus(s.bus_backend, s.kafka_bootstrap, "trafficlens-ai-worker")
+    bus = build_bus(s.bus_backend if s.streaming_enabled else "memory", s.kafka_bootstrap, "trafficlens-ai-worker")
     app.state.worker = RunWorker(s, db, app.state.engine, build_store(s),
         build_worker_vectors(s), bus)
     import os

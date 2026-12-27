@@ -20,6 +20,8 @@ x-backend-env: &backend-env
   TL_AI_SERVICE_URL: http://ai:8100
   TL_AI_WORKER_URLS: ${TL_AI_WORKER_URLS:-["http://ai:8100"]}
   TL_AIRFLOW_ENABLED: "true"
+  TL_OFFLINE_BACKEND: ${TL_OFFLINE_BACKEND:-direct}
+  TL_STREAMING_ENABLED: ${TL_STREAMING_ENABLED:-true}
   TL_DATASET_CONFIG: /app/config/dataset.yaml
   TL_PERF_ENABLED: ${TL_PERF_ENABLED:-false}
   TL_EXPERIMENT_ID: ${TL_EXPERIMENT_ID:-}
@@ -47,12 +49,12 @@ x-airflow: &airflow
     - ./backend/airflow/dags:/opt/airflow/dags:ro
     - ./backend/airflow/init.py:/opt/airflow/init.py:ro
     - airflow-logs:/opt/airflow/logs
-  restart: unless-stopped
+  restart: "no"
 
 services:
   airflow-db:
     image: postgres:16-alpine
-    restart: unless-stopped
+    restart: "no"
     environment:
       POSTGRES_USER: airflow
       POSTGRES_PASSWORD: airflow
@@ -97,7 +99,7 @@ services:
       retries: 5
   postgres:
     image: postgres:16-alpine
-    restart: unless-stopped
+    restart: "no"
     environment:
       POSTGRES_USER: trafficlens
       POSTGRES_PASSWORD: trafficlens
@@ -111,7 +113,7 @@ services:
 
   qdrant:
     image: qdrant/qdrant:v1.15.4
-    restart: unless-stopped
+    restart: "no"
     volumes: [qdrant-data:/qdrant/storage]
     ports: ["6333:6333"]
 
@@ -125,7 +127,7 @@ services:
 
   minio:
     image: cgr.dev/chainguard/minio:latest
-    restart: unless-stopped
+    restart: "no"
     profiles: [s3]
     command: server /data --console-address ":9001"
     environment:
@@ -138,7 +140,7 @@ services:
 
   kafka:
     image: apache/kafka:3.8.0
-    restart: unless-stopped
+    restart: "no"
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
@@ -197,7 +199,7 @@ services:
     ports: ["8100"]
     cpus: ${TL_AI_CPUS:-2}
     mem_limit: ${TL_AI_MEMORY:-3g}
-    restart: unless-stopped
+    restart: "no"
     depends_on:
       postgres: {condition: service_healthy}
       kafka-init: {condition: service_completed_successfully}
@@ -210,7 +212,7 @@ services:
 
   api:
     build: ./backend
-    restart: unless-stopped
+    restart: "no"
     environment:
       <<: *backend-env
       TL_PERF_SERVICE: api
@@ -237,7 +239,7 @@ services:
 
   simulator:
     build: ./backend
-    restart: unless-stopped
+    restart: "no"
     command: ["python", "-m", "trafficlens.simulator.main"]
     environment:
       <<: *backend-env
@@ -250,14 +252,14 @@ services:
 
   spark-master:
     build: {context: ./backend, dockerfile: Dockerfile.spark}
-    restart: unless-stopped
+    restart: "no"
     init: true
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-master"]
     ports: ["8080:8080", "7077:7077"]
 
   spark-worker:
     build: {context: ./backend, dockerfile: Dockerfile.spark}
-    restart: unless-stopped
+    restart: "no"
     init: true
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
     environment:
@@ -295,7 +297,7 @@ services:
       kafka-init: {condition: service_completed_successfully}
       ai: {condition: service_healthy}
       postgres: {condition: service_healthy}
-    restart: on-failure
+    restart: "no"
 
 volumes:
   airflow-db-data:

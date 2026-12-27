@@ -30,7 +30,8 @@ export default function CamerasPage() {
           <div>
             <h2>Camera giả lập</h2>
             <p className="muted">
-              Mỗi camera phát lần lượt các video trong danh sách riêng.
+              {s.streamingEnabled === false ? "Quản lý video và kết quả phân tích theo từng camera." :
+                "Mỗi camera phát lần lượt các video trong danh sách riêng."}
             </p>
           </div>
           <Button variant="primary" onClick={() => d.camera()}>
@@ -83,15 +84,15 @@ export default function CamerasPage() {
                       {historyRuns(s, c).filter((p) => isComplete(s, p)).length}{" "}
                       video lịch sử
                     </span>
-                    <span>{queue(c).length} chờ phát</span>
+                    {s.streamingEnabled !== false && <span>{queue(c).length} chờ phát</span>}
                     <span>AI {c.fps} ảnh/giây</span>
                   </div>
-                  <p className="small muted camera-now">
+                  {s.streamingEnabled !== false && <p className="small muted camera-now">
                     Đang phát:{" "}
                     {active
                       ? s.sources.find((v) => v.id === active.sourceId)?.name
                       : "Chưa có"}
-                  </p>
+                  </p>}
                   <div className="actions">
                     <Button onClick={() => navigate(`/camera/${c.id}`)}>
                       Xem camera

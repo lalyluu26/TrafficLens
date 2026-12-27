@@ -100,6 +100,8 @@ class CommandService:
         CameraRepository(s).delete(camera)
 
     def _camera_control(self, s: Session, cmd: c.CameraControl, outbox: list[ControlMessage], _c: list[str]) -> None:
+        if not self.ctx.settings.streaming_enabled:
+            raise DomainError("Chế độ hiện tại chỉ xử lý video Offline.")
         camera = CameraRepository(s).get(cmd.id, lock=True)
         if camera is None:
             raise NotFoundError(MSG["camera_not_found"])
@@ -151,6 +153,8 @@ class CommandService:
         )
 
     def _queue_add(self, s: Session, cmd: c.QueueAdd, *_: Any) -> None:
+        if not self.ctx.settings.streaming_enabled:
+            raise DomainError("Chế độ hiện tại chỉ xử lý video Offline.")
         camera = CameraRepository(s).get(cmd.camera_id, lock=True)
         if camera is None:
             raise DomainError(MSG["camera_missing"])
@@ -205,11 +209,13 @@ class CommandService:
         run = self._new_run(camera.id, source.id, _next_seq(camera))
         run.id = uid("offline")
         run.mode = "offline"
-        run.status = "waiting" if self.ctx.settings.airflow_enabled else "processing"
+        run.execution = "direct" if self.ctx.settings.offline_backend == "direct" else None
+        run.progress = {} if run.execution == "direct" else run.progress
+        run.status = "waiting" if run.execution == "direct" or self.ctx.settings.airflow_enabled else "processing"
         run.start_at = as_utc(source.recorded_at) if source.recorded_at else utcnow()
         camera.runs.append(run)
         s.flush()
-        if not self.ctx.settings.airflow_enabled:
+        if run.execution != "direct" and not self.ctx.settings.airflow_enabled:
             self.controller.start_offline(s, camera, run, outbox)
         log_buffer.add("Video Ingestion", "info", f"Bắt đầu xử lý Offline {source.name} tại {camera.id}.")
 
@@ -238,11 +244,13 @@ class CommandService:
         fresh = self._new_run(camera.id, run.source_id, run.seq)
         fresh.id = uid("offline")
         fresh.mode = "offline"
-        fresh.status = "waiting" if self.ctx.settings.airflow_enabled else "processing"
+        fresh.execution = "direct" if self.ctx.settings.offline_backend == "direct" else None
+        fresh.progress = {} if fresh.execution == "direct" else fresh.progress
+        fresh.status = "waiting" if fresh.execution == "direct" or self.ctx.settings.airflow_enabled else "processing"
         fresh.start_at = as_utc(source.recorded_at) if source.recorded_at else utcnow()
         camera.runs.append(fresh)
         s.flush()
-        if not self.ctx.settings.airflow_enabled:
+        if fresh.execution != "direct" and not self.ctx.settings.airflow_enabled:
             self.controller.start_offline(s, camera, fresh, outbox)
         cleanup.append(run.id)
         log_buffer.add(
@@ -250,6 +258,8 @@ class CommandService:
         )
 
     def _stream_reset(self, s: Session, cmd: c.StreamReset, outbox: list[ControlMessage], cleanup: list[str]) -> None:
+        if not self.ctx.settings.streaming_enabled:
+            raise DomainError("Chế độ hiện tại chỉ xử lý video Offline.")
         camera = CameraRepository(s).get(cmd.camera_id, lock=True)
         run = next((r for r in camera.runs if r.id == cmd.run_id), None) if camera else None
         if camera is None or run is None:

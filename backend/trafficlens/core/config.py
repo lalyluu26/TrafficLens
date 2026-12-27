@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -47,6 +48,8 @@ class Settings(BaseSettings):
     vector_dim: int = 512
 
     # --- Streaming -----------------------------------------------------------------------------
+    streaming_enabled: bool = True
+    offline_backend: Literal["direct", "spark"] = "direct"
     bus_backend: str = "kafka"  # "kafka" or "memory" (tests / single-process)
     kafka_bootstrap: str = "localhost:9092"
     consumer_group_prefix: str = "trafficlens"
@@ -69,7 +72,7 @@ class Settings(BaseSettings):
     ai_worker_urls: list[str] = Field(default_factory=list)
     airflow_enabled: bool = False
     ai_timeout_seconds: float = 180.0
-    ai_batch_size: int = 16  # frames per /v1/detect request
+    ai_batch_size: int = 16  # frames per AI request
     ai_retries: int = 3  # attempts per request before the chunk is reported as failed
     ai_retry_backoff_seconds: float = 2.0
     detector_weights: str = "yolov8n.pt"

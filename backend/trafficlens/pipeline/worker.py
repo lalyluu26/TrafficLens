@@ -6,6 +6,7 @@ drains the same intent before accepting new frames. Only trusted database checkp
 from __future__ import annotations
 
 import copy
+import logging
 import pickle
 import threading
 import time
@@ -23,6 +24,7 @@ from .processor import BatchProcessor
 from .latency import image_ack_latency
 
 CHECKPOINT_VERSION = 1
+logger = logging.getLogger(__name__)
 
 
 class EngineBackend:
@@ -63,6 +65,7 @@ class RunWorker:
         self.active_since = None
         self.last_error = None
         self.last_success = None
+        self.direct = False
         self.signature = (settings.sample_fps, settings.detector_weights, settings.image_embed_model,
                           settings.enable_ocr, version("trackers"), version("supervision"), version("numpy"))
 
@@ -72,6 +75,7 @@ class RunWorker:
             self.active_run = raw[0].get("run_id") if raw else None
             self.active_since = time.monotonic()
             self.failure_stage = "ai"
+            self.direct = False
             try:
                 result = self._process(raw)
                 if enabled() and result.get("accepted", 0) > 0:
@@ -92,13 +96,16 @@ class RunWorker:
                 self.last_error = str(exc)
                 from .messages import EventMessage, ProgressMessage
                 try:
-                    if raw:
+                    if self.direct:
+                        logger.exception("Direct Offline worker failed: %s", self.active_run)
+                    elif raw:
                         self.bus.publish(self.settings.topic_progress, raw[0]["camera_id"], ProgressMessage(
                             run_id=self.active_run, camera_id=raw[0]["camera_id"], stage=self.failure_stage,
                             value=0, error=str(exc)).model_dump())
-                    self.bus.publish(self.settings.topic_events, "AI Worker", EventMessage(
-                        component="AI Worker", level="error", message=f"{self.active_run}: {exc}").model_dump())
-                    self.bus.flush(5)
+                    if not self.direct:
+                        self.bus.publish(self.settings.topic_events, "AI Worker", EventMessage(
+                            component="AI Worker", level="error", message=f"{self.active_run}: {exc}").model_dump())
+                        self.bus.flush(5)
                 except Exception:
                     pass  # the original failure still propagates; no success/offset acknowledgement
                 raise
@@ -123,6 +130,9 @@ class RunWorker:
             run = fence.scalar(select(RunRow).where(RunRow.id == run_id).with_for_update(read=True, key_share=True))
             if run is None:
                 return {"accepted": 0, "stale": True}
+            self.direct = run.execution == "direct"
+            if self.direct and run.mode != "offline":
+                raise ValueError("Direct processing requires an Offline run")
             if run.status == "waiting":
                 raise ValueError("Run has not been scheduled")
             if any((f.camera_id, f.source_id, f.mode) != (run.camera_id, run.source_id, run.mode) for f in frames):
@@ -182,7 +192,8 @@ class RunWorker:
                 self._check_lease(fence, run_id)
                 saved = {"version": CHECKPOINT_VERSION, "signature": self.signature, "tracker": self.engine._runs.get(run_id),
                          "aggregator": self.processor.aggregator, "pending": buffer.tracks,
-                         "events": events.published, "finished": final is not None}
+                         "events": [] if self.direct else events.published, "finished": final is not None,
+                         "direct": self.direct}
                 # Durable output intent precedes every external write, including evidence images.
                 with self.db.session() as s:
                     previous = s.get(PipelineStateRow, run_id)
@@ -215,7 +226,8 @@ class RunWorker:
             if payload.get("stage") in ("spark", "ai"):
                 payload["at"] = time.time()
                 self.bus.publish(topic, key, payload)
-        self.bus.flush(30)
+        if not saved.get("direct"):
+            self.bus.flush(30)
         # Upgrade old checkpoints lazily; never unpickle them in the state polling endpoint.
         if "saved_tracks" not in saved:
             with self.db.session() as s:
@@ -248,7 +260,8 @@ class RunWorker:
                 payload["latency_seconds"] = image_ack_latency(
                     payload.get("latency_produced_at") if measured else None, payload["at"])
             self.bus.publish(topic, key, payload)
-        self.bus.flush(30)
+        if not saved.get("direct"):
+            self.bus.flush(30)
         saved["pending"] = []
         saved["events"] = []
         saved["delivered"] = True

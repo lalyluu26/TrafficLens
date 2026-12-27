@@ -22,6 +22,31 @@ npm run dev            # mở http://localhost:5173
 
 Dữ liệu mẫu nằm trong `src/data/seed.ts`. Nếu thư mục gốc có file `.env.local` chứa `VITE_SERVICE_MODE=api`, giao diện sẽ gọi backend thay vì mock: đổi tên hoặc xóa file đó rồi chạy lại `npm run dev`.
 
+### Phân tích video Offline trên máy cá nhân
+
+```bash
+npm install
+npm run dev:offline
+```
+
+Chế độ này đọc video đã lưu rồi gọi AI trực tiếp, lưu track, vector và ảnh minh chứng vào PostgreSQL/Qdrant/Object Storage. Chỉ chạy bốn dịch vụ `postgres`, `qdrant`, `ai`, `api`; không chạy Kafka, Spark, Simulator hay Airflow. Lệnh dừng các dịch vụ Streaming/Airflow của project `trafficlens` nếu đang mở, giữ nguyên volume và dữ liệu. Để các lượt Streaming đang chạy hoàn tất trước khi chuyển chế độ.
+
+Vào Kho video nguồn → tải video → **Xử lý Offline** → chọn camera. Tác vụ xử lý lần lượt từng video, không phát giả lập theo thời gian thực. Giao diện hiển thị số khung đã đọc, số khung AI đã xử lý và số track đã lưu. Kết quả chỉ tra được sau khi kiểm tra hoàn tất cả vector, metadata và ảnh minh chứng. `aifix` và `dualbranch` được bật trong lệnh này.
+
+API khởi động lại sẽ tiếp tục từ checkpoint AI đã lưu; chỉ giữ một lô ảnh trong bộ nhớ. Lỗi được hiển thị tại video, không báo thành công; dùng **Xử lý lại** khi cần chạy mới từ đầu. Các lượt cũ đã xử lý bằng Spark giữ nguyên; để chuyển một lượt cũ sang cách trực tiếp, chọn **Xử lý lại** (xóa kết quả phân tích cũ của chính lượt đó).
+
+Lệnh Offline dùng các image đã cài và mount code hiện tại vào API/AI, không tải lại PyTorch mỗi lần mở app. Nếu máy chưa có image, Compose sẽ build ở lần đầu. Khi chủ động thay đổi thư viện Python, dùng `npm run dev:offline -- --build` để build lại. Giao diện chỉ mở sau khi backend đã healthy.
+
+Chạy backend riêng, không mở giao diện:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.aifix.yml -f docker-compose.dualbranch.yml -f docker-compose.offline.yml up -d --wait --wait-timeout 600
+```
+
+Khi chuyển từ stack đầy đủ bằng lệnh tay, chạy `docker compose stop simulator spark-stream spark-worker spark-master kafka kafka-init airflow-scheduler airflow-webserver airflow-init airflow-db` trước, vì Compose không tự dừng các container đã tồn tại khi đổi profile. `npm run dev:offline` làm bước này tự động.
+
+Các yêu cầu Offline mới mặc định dùng `TL_OFFLINE_BACKEND=direct` cả trong stack đầy đủ. Luồng Offline cũ qua Spark/Airflow chỉ được dùng khi đặt `TL_OFFLINE_BACKEND=spark` trước lúc tạo lượt. `TL_STREAMING_ENABLED=false` tắt các thao tác Streaming và loại các dependency Streaming khỏi health check; file `docker-compose.offline.yml` đã cấu hình sẵn.
+
 ### B. Hệ thống đầy đủ (backend + AI)
 
 Sau khi cài thư viện bằng `npm install`, mở Docker Desktop rồi chạy một lệnh từ thư mục gốc:
@@ -53,7 +78,7 @@ Các bước tương đương khi muốn chạy riêng từng phần:
 5. Theo dõi: `docker compose logs -f api simulator spark-stream ai`, trang Giám sát trong giao diện, Spark UI `http://localhost:8080`, tài liệu API `http://localhost:8000/docs`.
 6. Dừng: `docker compose down` (giữ dữ liệu) hoặc `docker compose down -v` (xóa cả CSDL, video đã tải và chỉ mục).
 
-Lượt **Offline** được Airflow điều phối qua pipeline `simulator` → Kafka `tl.frames` → Spark executor → AI Worker → PostgreSQL/Qdrant/Object Storage. Airflow chỉ đánh dấu hoàn tất sau khi checkpoint cuối, embedding, metadata và ảnh minh chứng đã được xác minh. Yêu cầu Offline mới nằm ở trạng thái chờ khi Streaming đang phát hoặc tạm dừng. DAG có retry và timeout; lỗi AI/lưu trữ không được chuyển thành thành công. Worker khởi động lại sẽ nạp checkpoint và ghi tiếp các kết quả đang chờ, không tự tạo tracker mới giữa lượt phát.
+Lượt **Offline mới** mặc định đọc video và gọi AI trực tiếp như mục trên. Khi chạy đồng thời với các dịch vụ Streaming, hàng đợi Offline chờ Streaming kết thúc hoặc được gỡ. Phần Airflow bên dưới mô tả chế độ Offline cũ (`TL_OFFLINE_BACKEND=spark`): Airflow điều phối `simulator` → Kafka `tl.frames` → Spark executor → AI Worker → PostgreSQL/Qdrant/Object Storage và xác minh checkpoint cuối trước khi đánh dấu hoàn tất. Cả hai cách đều giữ checkpoint tracker và ghi tiếp kết quả đang chờ khi worker khởi động lại.
 
 **Xử lý lại** cũng dùng để AI chạy lại một video đã xử lý Offline xong, chẳng hạn sau khi cập nhật mô hình hay thêm nhận dạng người và chuyển động. Lệnh xóa chỉ mục cũ của lượt (PostgreSQL, Qdrant, ảnh, liên kết vết) rồi tạo một lượt mới ở đúng vị trí trong lịch sử. AI xử lý lại từ giây 0, và kết quả chỉ tìm được khi lượt mới hoàn tất. Nút bị khóa khi Kho cá nhân hoặc Bộ sưu tập đang giữ kết quả của lượt đó, hoặc khi thiếu file nguồn. Lượt Streaming thì dùng Reset rồi phát lại.
 

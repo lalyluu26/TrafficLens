@@ -97,7 +97,7 @@ function UploadForm() {
         void ui
           .attempt(
             () => service.upload(files),
-            "Đã thêm video nguồn. Chọn Xử lý Offline hoặc Thêm vào hàng chờ Streaming.",
+            "Đã thêm video nguồn. Chọn video để bắt đầu phân tích.",
           )
           .finally(() => setBusy(false));
       }}
@@ -197,7 +197,7 @@ function AssignForm({
             if (offline) navigate(`/camera/${cameraId}`);
           },
           offline
-            ? "Đã gửi yêu cầu Offline. Yêu cầu sẽ chờ nếu Streaming chưa kết thúc."
+            ? "Đã thêm video vào hàng chờ phân tích Offline."
             : "Đã thêm vào cuối hàng chờ. Chưa bắt đầu phát.",
         );
       }}
@@ -232,7 +232,7 @@ function AssignForm({
       )}
       <p className="small muted">
         {offline
-          ? "Xử lý toàn bộ video trước khi tra cứu. Yêu cầu chờ đến khi Streaming kết thúc; theo dõi tại Dữ liệu lịch sử."
+          ? "Phân tích toàn bộ video đã lưu trước khi tra cứu; theo dõi tiến độ tại Dữ liệu lịch sử."
           : "Chỉ thêm vào cuối hàng chờ; chưa chạy AI và không tự bắt đầu phát."}
       </p>
       <p className="section-note">

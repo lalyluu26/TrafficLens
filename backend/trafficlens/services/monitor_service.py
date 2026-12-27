@@ -61,7 +61,7 @@ class MonitorService:
         except Exception:
             self._probes["database"] = False
         try:
-            if self.ctx.settings.bus_backend == "kafka":
+            if self.ctx.settings.streaming_enabled and self.ctx.settings.bus_backend == "kafka":
                 from confluent_kafka import Consumer, TopicPartition
                 consumer = Consumer({"bootstrap.servers": self.ctx.settings.kafka_bootstrap,
                                      "group.id": "trafficlens-monitor", "enable.auto.commit": False})
@@ -111,13 +111,17 @@ class MonitorService:
         spark_alive = self._heartbeat("spark.heartbeat") == "ok"
         kafka_alive = self._probes.get("kafka", False)
         nodes = []
-        for name, description, alive, stage in (
+        source_nodes = [
             ("Camera Simulator", "Phát video theo thời gian", simulator_alive, "camera"),
             ("Kafka", "Tiếp nhận dữ liệu", kafka_alive, "kafka"),
             ("Spark", "Xử lý luồng dữ liệu", spark_alive, "spark"),
+        ] if self.ctx.settings.streaming_enabled else [
+            ("Video Offline", "Đọc và phân tích video đã lưu", True, "camera"),
+        ]
+        for name, description, alive, stage in source_nodes + [
             ("AI Service", "Tạo đặc trưng tìm kiếm", self._probes["ai"], "ai"),
             ("Vector Database", "Lập chỉ mục tra cứu", self._probes["vectors"], "indexed"),
-        ):
+        ]:
             status, detail = self._activity(alive, stage)
             nodes.append(MonitorNode(name=name, description=description, status=status, detail=detail))  # type: ignore[arg-type]
         labels, ingest, process = self.ctx.metrics.series(self.ctx.settings.timezone)

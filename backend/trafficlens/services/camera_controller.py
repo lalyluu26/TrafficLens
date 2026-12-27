@@ -55,6 +55,8 @@ class CameraController:
 
     def begin(self, session: Session, camera: CameraRow, run: RunRow, outbox: list[ControlMessage]) -> None:
         """Start or resume a Streaming run (``begin`` in mock/pipeline.ts)."""
+        if not self.ctx.settings.streaming_enabled:
+            raise DomainError("Chế độ hiện tại chỉ xử lý video Offline.")
         pipeline_lock(session, shared=True)
         if session.scalar(select(CleanupRow.run_id).where(CleanupRow.source_id == run.source_id, CleanupRow.completed_at.is_(None))):
             raise DomainError("Đang dọn kết quả cũ; hãy chờ hoàn tất.")
@@ -100,6 +102,8 @@ class CameraController:
             outbox.append(control)
 
     def start_offline(self, session: Session, camera: CameraRow, run: RunRow, outbox: list[ControlMessage]) -> None:
+        if run.execution == "direct":
+            return  # The API's Offline worker claims the persisted job; no control message.
         pipeline_lock(session)
         if session.scalar(select(RunRow.id).where(RunRow.mode == "streaming", RunRow.status.in_(["playing", "pausing", "paused"]))):
             raise DomainError("Streaming chưa kết thúc; yêu cầu Offline phải chờ.")
@@ -109,6 +113,8 @@ class CameraController:
         outbox.append(self._control("start", camera, run, source))
 
     def stop(self, camera_id: str, run: RunRow, outbox: list[ControlMessage]) -> None:
+        if run.execution == "direct":
+            return  # Deleting the assignment fences the direct worker at its next batch.
         outbox.append(
             ControlMessage(action="stop", run_id=run.id, camera_id=camera_id, source_id=run.source_id, mode=run.mode)  # type: ignore[arg-type]
         )
@@ -184,6 +190,10 @@ class CameraController:
                 continue
             current[name] = max(current[name], entry.get("value", 0))
         run.elapsed = current["camera"]
+        if run.execution == "direct":
+            run.ai = min(run.elapsed, current["ai"])
+            run.indexed = min(run.ai, current["indexed"])
+            return delta
         run.kafka, run.spark, run.ai, run.indexed = rules.clamp_stages(
             current["camera"], current["kafka"], current["spark"], current["ai"], current["indexed"]
         )
@@ -192,6 +202,8 @@ class CameraController:
     def _complete_if_done(
         self, session: Session, camera: CameraRow, run: RunRow, source: SourceRow, outbox: list[ControlMessage]
     ) -> None:
+        if run.execution == "direct":
+            return  # OfflineCoordinator verifies the durable output before finalizing.
         duration = source.duration
         if "committed" in (run.progress or {}) and not run.progress["committed"].get("finished"):
             return
@@ -307,9 +319,10 @@ class CameraController:
         with self.ctx.lock, self.ctx.db.session() as session:
             for camera in CameraRepository(session).list():
                 for run in camera.runs:
-                    if run.status in ("playing", "pausing"):
+                    if self.ctx.settings.streaming_enabled and run.status in ("playing", "pausing"):
                         self.pause(camera, run, outbox)
-                    if run.mode == "offline" and run.status == "processing" and not self.ctx.settings.airflow_enabled:
+                    if (run.mode == "offline" and run.status == "processing" and not self.ctx.settings.airflow_enabled
+                        and (run.execution == "direct" or self.ctx.settings.streaming_enabled)):
                         self.start_offline(session, camera, run, outbox)
             self.ctx.stage_control(session, outbox)
         self.ctx.publish_control(outbox)
@@ -321,6 +334,8 @@ class CameraController:
             sources = SourceRepository(session)
             for camera in CameraRepository(session).list():
                 for run in camera.runs:
+                    if run.execution == "direct":
+                        continue
                     if run.status in ("playing", "processing"):
                         outbox.append(self._control("start", camera, run, sources.get(run.source_id)))
                     elif run.status == "pausing":

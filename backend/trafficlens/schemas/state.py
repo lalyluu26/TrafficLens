@@ -40,6 +40,7 @@ class PlaybackRun(ApiModel):
     id: str
     source_id: str
     mode: ProcessingMode
+    execution: Literal["direct", "spark"] | None = optional()
     status: RunStatus
     elapsed: int
     indexed: int
@@ -68,7 +69,7 @@ class SearchResult(ApiModel):
     source_id: str
     camera_id: str
     title: str
-    offset: int
+    offset: float
     available_until: int
     indexed_until: int
     time: str
@@ -77,6 +78,7 @@ class SearchResult(ApiModel):
     match: float | None = optional()
     # additive: real AI metadata
     thumbnail_url: str | None = optional()
+    boxes_url: str | None = optional()
     vehicle_type: str | None = optional()
     color: str | None = optional()
     plate: str | None = optional()
@@ -229,6 +231,7 @@ class MonitorState(ApiModel):
 
 class AppState(ApiModel):
     version: Literal[3] = 3
+    streaming_enabled: bool = True
     sources: list[SourceVideo]
     cameras: list[Camera]
     search: SearchState

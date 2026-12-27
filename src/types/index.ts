@@ -20,6 +20,7 @@ export interface PlaybackRun {
   id: string;
   sourceId: string;
   mode: ProcessingMode;
+  execution?: "direct" | "spark";
   status: RunStatus;
   elapsed: number;
   indexed: number;
@@ -76,6 +77,7 @@ export interface SearchResult {
   match?: number;
   /** Backend only (real AI metadata). Absent in the mock, which keeps its illustrative scenes. */
   thumbnailUrl?: string;
+  boxesUrl?: string;
   vehicleType?: string;
   color?: string;
   plate?: string;
@@ -202,6 +204,7 @@ export interface MonitorState {
 }
 export interface AppState {
   version: 3;
+  streamingEnabled?: boolean;
   sources: SourceVideo[];
   cameras: Camera[];
   search: SearchState;
