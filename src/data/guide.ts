@@ -19,9 +19,9 @@ export const guideGroups: GuideGroup[] = [
         "Chuyển sang Kho video nguồn và mở form chọn nhiều MP4.",
       ],
       [
-        "Tra cứu video / Thử tìm kiếm",
+        "Tra cứu video",
         "Trang Tra cứu thông minh",
-        "Mở trang tìm kiếm; Thử tìm kiếm thực hiện câu gợi ý đã chọn.",
+        "Mở trang tìm kiếm.",
       ],
       [
         "Xem tất cả camera",

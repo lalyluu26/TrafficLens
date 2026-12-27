@@ -1,6 +1,5 @@
 import { useNavigate } from "react-router-dom";
 import { useTrafficLens } from "../hooks/useTrafficLens";
-import { service } from "../services";
 import { activeRun, databaseFrames, queue } from "../services/selectors";
 import { searchCamera } from "../services/searchNavigation";
 import { useFeedback } from "../app/Feedback";
@@ -24,22 +23,9 @@ export default function OverviewPage() {
     ui = useFeedback(),
     history = useSearchHistory();
   const upload = () => {
-      navigate("/manage/videos");
-      d.upload();
-    },
-    quick = () =>
-      void ui.attempt(
-        async () => {
-          await service.command({
-            type: "search.update",
-            patch: { mode: "text", query: "xe tải màu trắng" },
-          });
-          await service.command({ type: "search.execute", history: true });
-          navigate("/search");
-        },
-        undefined,
-        false,
-      );
+    navigate("/manage/videos");
+    d.upload();
+  };
   const stats: [string, React.ReactNode, IconName, string][] = [
     [
       "Camera đang phát",
@@ -95,20 +81,6 @@ export default function OverviewPage() {
           </div>
         ))}
       </div>
-      <section className="overview-quick">
-        <div>
-          <span className="eyebrow">TÌM KIẾM BẰNG MÔ TẢ</span>
-          <h2>Bạn đang tìm cảnh nào?</h2>
-          <p>Thử mô tả phương tiện hoặc khung cảnh trong video.</p>
-        </div>
-        <div className="quick-input">
-          <Icon name="search" />
-          <span>Xe tải màu trắng đi qua giao lộ</span>
-          <Button variant="primary" onClick={quick}>
-            Thử tìm kiếm
-          </Button>
-        </div>
-      </section>
       <div className="section-head">
         <div>
           <h2>Camera giả lập</h2>
