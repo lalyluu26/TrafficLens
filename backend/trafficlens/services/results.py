@@ -10,6 +10,7 @@ from ..domain.vocabulary import result_title
 from ..repositories.tracks import TrackRepository
 from ..schemas.state import SearchResult
 from .context import AppContext
+from .playback import playback_boxes
 
 
 class ResultMapper:
@@ -48,7 +49,7 @@ class ResultMapper:
 
     def boxes(self, session: Session, track: TrackRow) -> list[list[float]]:
         """Loaded on demand, rather than in the state polled every second."""
-        return track.boxes or []
+        return playback_boxes(self.ctx, session, track, track.boxes or [])
 
     def load(self, session: Session, ids: list[str], scores: dict[str, float]) -> list[SearchResult]:
         tracks = TrackRepository(session).get_many(ids)

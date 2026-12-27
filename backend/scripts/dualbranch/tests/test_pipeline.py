@@ -92,21 +92,22 @@ def test_pair_question(street, client, monkeypatch):
     boxes = client.get(card["boxesUrl"].replace("http://testserver", ""))
     assert boxes.status_code == 200
     samples = np.asarray(boxes.json()["samples"])
-    # Visual continuation adds later observations while retaining every stored detector anchor.
-    assert np.array_equal(samples[:len(times), 0], times)
-    assert np.allclose(samples[:len(times), 1:], coords)
-    assert np.all(samples[len(times):, 0] > times[-1])
+    # Consistent detections survive even when playback adds samples on either side.
+    assert np.all(np.diff(samples[:, 0]) > 0)
+    stored_samples = samples[np.isin(samples[:, 0], times)]
+    assert np.array_equal(stored_samples[:, 0], times)
+    assert np.allclose(stored_samples[:, 1:], coords)
     duration = next(v["duration"] for v in state(street)["sources"] if v["id"] == card["sourceId"])
     assert np.all(samples[:, 0] < duration * 1000)
     assert np.all((samples[:, 1:] >= 0) & (samples[:, 1:] <= 1))
 
-    from dualbranch_overlay import continuity
+    from trafficlens.services import playback
 
     def unexpected_decode(*args, **kwargs):
         raise AssertionError("An unchanged trajectory should reuse its completed video analysis")
 
     with monkeypatch.context() as cache_check:
-        cache_check.setattr(continuity, "extend_boxes", unexpected_decode)
+        cache_check.setattr(playback, "extend_boxes", unexpected_decode)
         repeated = client.get(card["boxesUrl"].replace("http://testserver", ""))
         assert repeated.json() == boxes.json()
 

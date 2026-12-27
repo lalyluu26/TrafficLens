@@ -63,10 +63,13 @@ export function EvidenceVideo({
       });
     return () => controller.abort();
   }, [boxesUrl, onTrackRange]);
+  const loaded = !!boxesUrl && evidence.url === boxesUrl;
+  const waiting = showBoxes && !!boxesUrl && !loaded;
+  const playVideo = playing && !waiting;
   // Use decoded frame timestamps: timeupdate alone is too infrequent for a moving box.
   useEffect(() => {
     const video = ref.current;
-    if (!video || !playing || !showBoxes) return;
+    if (!video || !playVideo || !showBoxes) return;
     if (typeof video.requestVideoFrameCallback === "function") {
       let handle: number;
       const update: VideoFrameRequestCallback = (_now, metadata) => {
@@ -83,7 +86,7 @@ export function EvidenceVideo({
     };
     handle = requestAnimationFrame(update);
     return () => cancelAnimationFrame(handle);
-  }, [url, playing, showBoxes]);
+  }, [url, playVideo, showBoxes]);
   useEffect(() => {
     const v = ref.current;
     const force = lastSeekRequest.current !== seekRequest;
@@ -94,10 +97,9 @@ export function EvidenceVideo({
   useEffect(() => {
     const v = ref.current;
     if (!v) return;
-    if (playing) void v.play().catch(onStop);
+    if (playVideo) void v.play().catch(onStop);
     else v.pause();
-  }, [playing, onStop]);
-  const loaded = !!boxesUrl && evidence.url === boxesUrl;
+  }, [playVideo, onStop]);
   const samples = loaded ? evidence.samples : [];
   const box = !seeking && showBoxes ? videoBoxAt(samples, frameTime) : null;
   return (
@@ -124,7 +126,8 @@ export function EvidenceVideo({
         onEnded={onStop}
         onTimeUpdate={(e) => {
           const t = e.currentTarget.currentTime;
-          setFrameTime(t);
+          // During playback only the decoded frame callback drives the overlay.
+          if (!playVideo || !showBoxes) setFrameTime(t);
           if (t >= end) {
             e.currentTarget.pause();
             onStop();

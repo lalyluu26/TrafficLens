@@ -24,7 +24,8 @@ export function videoBoxAt(
   samples: BoxSample[],
   seconds: number,
 ): VideoBox | null {
-  const ms = seconds * 1000;
+  // The backend rounds source timestamps to milliseconds (e.g. 1/30 s → 33 ms).
+  const ms = Math.round(seconds * 1000);
   if (
     !samples.length ||
     ms < samples[0][0] ||
