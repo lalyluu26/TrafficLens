@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { request } from "../../services/http";
 import { prepareBoxSamples, videoBoxAt } from "../../utils/videoBoxes";
 import type { BoxSample } from "../../utils/videoBoxes";
+import { ObjectBox } from "./ObjectBox";
 /** Plays the original video around a backend result; the page's slider and buttons drive the position. */
 export function EvidenceVideo({
   url,
@@ -24,7 +25,7 @@ export function EvidenceVideo({
   seekRequest?: number;
   boxesUrl?: string;
   showBoxes?: boolean;
-  onTrackRange?: (first: number, last: number) => void;
+  onTrackRange?: (first: number, last: number, samples: BoxSample[]) => void;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const lastSeekRequest = useRef(seekRequest);
@@ -54,6 +55,7 @@ export function EvidenceVideo({
             onTrackRange?.(
               prepared[0][0] / 1000,
               prepared[prepared.length - 1][0] / 1000,
+              prepared,
             );
         }
       })
@@ -136,24 +138,7 @@ export function EvidenceVideo({
         }}
       />
       {box && size.width > 0 && size.height > 0 && (
-        <svg
-          className="video-object-overlay"
-          viewBox={`0 0 ${size.width} ${size.height}`}
-          preserveAspectRatio="xMidYMid meet"
-          role="img"
-          aria-label="Khung khoanh đối tượng tìm được"
-        >
-          <rect
-            x={box[0] * size.width}
-            y={box[1] * size.height}
-            width={(box[2] - box[0]) * size.width}
-            height={(box[3] - box[1]) * size.height}
-            fill="none"
-            stroke="#65ff91"
-            strokeWidth={2.5}
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
+        <ObjectBox box={box} width={size.width} height={size.height} />
       )}
       {showBoxes && !box && !seeking && (
         <span className="video-box-status" role="status">

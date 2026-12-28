@@ -5583,6 +5583,10 @@ main#main,
 .filmstrip-item > .media {
   aspect-ratio: 16/9;
 }
+.filmstrip-item .video-object-overlay {
+  height: 100%;
+  aspect-ratio: auto;
+}
 .modal-body form > .actions:last-child {
   margin-top: 24px;
   justify-content: flex-end;

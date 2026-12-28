@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { prepareBoxSamples, videoBoxAt } from "./videoBoxes";
+import { growBox, prepareBoxSamples, videoBoxAt } from "./videoBoxes";
 import type { BoxSample } from "./videoBoxes";
 
 describe("video object boxes", () => {
@@ -59,5 +59,15 @@ describe("video object boxes", () => {
     expect(videoBoxAt(frames, 2 / 30)).toEqual(frames[0].slice(1));
     expect(videoBoxAt(frames, 4 / 30)).toEqual(frames[1].slice(1));
     expect(videoBoxAt(frames, 5 / 30)).toBeNull();
+  });
+
+  it("enlarges only small boxes for tiles, around the object and inside the frame", () => {
+    const near = (box: number[], expected: number[]) =>
+      expected.forEach((v, axis) => expect(box[axis]).toBeCloseTo(v));
+    expect(growBox([0.2, 0.2, 0.6, 0.7], 0.1, 0.2)).toEqual([
+      0.2, 0.2, 0.6, 0.7,
+    ]);
+    near(growBox([0.49, 0.45, 0.51, 0.55], 0.1, 0.2), [0.45, 0.4, 0.55, 0.6]);
+    near(growBox([0, 0.96, 0.02, 1], 0.1, 0.2), [0, 0.8, 0.1, 1]);
   });
 });

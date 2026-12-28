@@ -48,3 +48,19 @@ export function videoBoxAt(
     (axis) => before[axis] + (after[axis] - before[axis]) * ratio,
   ) as VideoBox;
 }
+
+/** Enlarge a box around its centre to a minimum size, moved inside the frame where it would stick out. */
+export function growBox(
+  box: VideoBox,
+  minWidth: number,
+  minHeight: number,
+): VideoBox {
+  const [x1, x2] = growSide(box[0], box[2], minWidth);
+  const [y1, y2] = growSide(box[1], box[3], minHeight);
+  return [x1, y1, x2, y2];
+}
+function growSide(from: number, to: number, min: number): [number, number] {
+  if (to - from >= min) return [from, to];
+  const start = Math.max(0, Math.min(1 - min, (from + to - min) / 2));
+  return [start, start + min];
+}

@@ -5,6 +5,8 @@ import { service } from "../services";
 import { getResults } from "../services/selectors";
 import { downloadFrame } from "../utils/downloadFrame";
 import { date, time } from "../utils/format";
+import { videoBoxAt } from "../utils/videoBoxes";
+import type { BoxSample } from "../utils/videoBoxes";
 import { useFeedback } from "../app/Feedback";
 import { useBookmarkActions } from "../components/search/BookmarkActions";
 import { useVideoSeekKeys } from "../hooks/useVideoSeekKeys";
@@ -45,11 +47,12 @@ export default function ResultPage() {
     id: string;
     first: number;
     last: number;
+    samples: BoxSample[];
   } | null>(null);
   const onTrackRange = useCallback(
-    (first: number, last: number) => {
+    (first: number, last: number, samples: BoxSample[]) => {
       if (!id) return;
-      setTrackRange({ id, first, last });
+      setTrackRange({ id, first, last, samples });
       if (autoStart.current) {
         autoStart.current = false;
         setPosition(first);
@@ -277,6 +280,11 @@ export default function ResultPage() {
                       key={`${src.objectUrl}:${f.offset}`}
                       url={src.objectUrl}
                       offset={f.offset}
+                      box={
+                        showBoxes && trackRange && trackRange.id === id
+                          ? videoBoxAt(trackRange.samples, f.offset)
+                          : null
+                      }
                     />
                   ) : (
                     <Scene scene={src.scene} time={f.offset} label="" />

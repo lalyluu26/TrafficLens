@@ -319,7 +319,7 @@ export const guideGroups: GuideGroup[] = [
       [
         "Chọn khung hình lân cận",
         "Trình phát kết quả",
-        "Nhảy đến mốc tương ứng, ví dụ trước/sau 5 giây.",
+        "Nhảy đến mốc tương ứng, ví dụ trước/sau 5 giây. Khung xanh khoanh đúng đối tượng của kết quả; mốc chưa có tọa độ của đối tượng thì không có khung.",
       ],
       [
         "Lưu kết quả / Đã lưu",
