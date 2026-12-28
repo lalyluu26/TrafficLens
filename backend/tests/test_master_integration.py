@@ -37,6 +37,26 @@ def test_reid_model_selection_aligns_qdrant_dimension():
     assert clip.vector_dim == 512
 
 
+def test_rider_clothing_phrase_is_semantic_not_a_second_object_or_vehicle_colour():
+    from datetime import datetime, timezone
+    from trafficlens.nlq.parser import RuleBasedParser
+
+    parser = RuleBasedParser({}, ["CAM-01", "CAM-02"])
+    now = datetime(2026, 12, 28, 8, 0, tzinfo=timezone.utc)
+    parsed = parser.parse("xe máy lái bởi người mang áo đỏ", now)
+    assert parsed.filters.vehicle_type == ["motorcycle"]
+    assert parsed.filters.color == []
+    assert parsed.semantic_text == "người mang áo đỏ"
+    assert parsed.relation is None
+    parsed_do = parser.parse("xe máy do người mặc áo xanh lá lái", now)
+    assert parsed_do.filters.vehicle_type == ["motorcycle"]
+    assert parsed_do.filters.color == []  # "do" here means "by", not đỏ
+    assert parsed_do.semantic_text == "người mặc áo xanh lá"
+    red_bike = parser.parse("xe máy màu đỏ do người mang áo xanh", now)
+    assert red_bike.filters.vehicle_type == ["motorcycle"] and red_bike.filters.color == ["red"]
+    assert red_bike.semantic_text == "người mang áo xanh"
+
+
 def test_multi_shot_similarity_matches_best_views_instead_of_averaging_everything():
     from trafficlens.infra.vectors import VectorIndex
     from trafficlens.pipeline.linking import multi_shot_similarity

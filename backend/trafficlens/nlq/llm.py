@@ -63,6 +63,8 @@ Q: "người đứng chờ xe buýt"
 A: {"intent":"search","filters":{"vehicle_type":["person"],"color":[],"plate":null,"cameras":[],"time_range":null,"direction":null,"motion":"stopped","activity":"waiting_bus"},"semantic_text":null}
 Q: "xe máy đang chuyển động"
 A: {"intent":"search","filters":{"vehicle_type":["motorcycle"],"color":[],"plate":null,"cameras":[],"time_range":null,"direction":null,"motion":"moving","activity":null},"semantic_text":null}
+Q: "xe máy lái bởi người mang áo đỏ"
+A: {"intent":"search","filters":{"vehicle_type":["motorcycle"],"color":[],"plate":null,"cameras":[],"time_range":null,"direction":null,"motion":null,"activity":null},"semantic_text":"người mang áo đỏ"}
 """
 
 
@@ -79,7 +81,10 @@ def build_system_prompt(now: datetime, cameras: dict[str, str]) -> str:
         "đứng, đỗ, chờ); activity 'waiting_bus' only for people waiting for a bus (a bus in that phrase is "
         "context, not a vehicle_type). Resolve relative time against "
         f"NOW={now.isoformat()} and output ISO-8601 with the same offset. Put descriptions that are not a "
-        "type, colour, plate, place, time or direction into semantic_text. Return ONLY one JSON object and "
+        "type, colour, plate, place, time or direction into semantic_text. Rider/passenger clothing "
+        "colours (e.g. 'người mang áo đỏ', 'mặc áo xanh') are NOT the vehicle colour: leave color empty "
+        "and put the rider description in semantic_text; do not add 'person' as a second vehicle_type. "
+        "Return ONLY one JSON object and "
         "no markdown fences. It must follow this JSON schema exactly:\n"
         f"{json.dumps(SCHEMA, ensure_ascii=False)}\n"
         f"Camera catalogue:\n{catalogue}\nExamples:{EXAMPLES}"

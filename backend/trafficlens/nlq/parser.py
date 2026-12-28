@@ -109,7 +109,7 @@ STOPWORDS = {
     "an", "find", "show", "me", "all", "of", "at", "in", "on", "with", "vehicle", "vehicles", "please",
     "that", "which", "is", "are", "was", "were", "nay", "do", "kia", "roi", "ve", "tu", "den", "giua",
     "near", "around", "from", "to", "bien", "so", "bks", "plate", "number", "duong", "nga", "gio", "sang",
-    "chieu", "hom", "ngay", "dang", "lai",
+    "chieu", "hom", "ngay", "dang", "lai", "boi",
 }
 PLATE_RE = re.compile(
     r"(?<![0-9a-z])(\d{2}[a-z]{1,2}\d?)[\s\-.]*(\d{3}[\s.]?\d{1,2}|\d{4,5})(?![0-9a-z])", re.IGNORECASE
@@ -122,6 +122,16 @@ RANGE_RE = re.compile(
 )
 AT_RE = re.compile(rf"\b(?:luc|at|khoang|around)\s+{CLOCK}\s*(?:(am|pm|sang|chieu|toi)(?!\s+(?:nay|qua|hom)))?")
 AGO_RE = re.compile(r"(\d{1,3})\s*(phut|gio|tieng|minutes?|mins?|hours?|h)\s*(truoc|ago|qua)")
+RIDER_CLOTHES_RE = re.compile(
+    r"(?<![0-9a-z])(?:nguoi\s+)?(?:lai\s+)?(?:dang\s+)?(?:mang|mac|dien|khoac)\s+"
+    r"(?:ao(?:\s+khoac)?|quan|mu|non)\s+(?:mau\s+)?"
+    r"(?:do|xanh(?:\s+(?:duong|la(?:\s+cay)?|reu|lam|nuoc\s+bien|da\s+troi))?|"
+    r"trang|vang|den|tim|hong|cam|nau|xam|bac)(?![0-9a-z])"
+)
+VEHICLE_CONTEXT_RE = re.compile(
+    r"(?<![0-9a-z])(?:xe\s+may|xe\s+dap|xe\s+gan\s+may|xe\s+hoi|o\s+to|oto|xe\s+tai|xe\s+buyt|xe\s+bus|"
+    r"motorbike|motorbikes|motorcycle|bicycle|car|cars)(?![0-9a-z])"
+)
 LAST_RE = re.compile(r"(?:trong|last|past)\s+(\d{1,3})\s*(phut|gio|tieng|minutes?|mins?|hours?)\s*(?:qua|vua qua)?")
 DATE_RE = re.compile(r"\b(?:ngay\s+)?(\d{1,2})[/\-](\d{1,2})(?:[/\-](\d{4}))?\b")
 DAY_PART_RE = re.compile(r"(?:\bbuoi\s+)?\b(sang|trua|chieu|toi|dem)\s+(hom nay|hom qua|hom kia|nay|qua)\b")
@@ -242,11 +252,12 @@ class RuleBasedParser:
         direction = self._direction(toks)
         time_range = self._time(toks, now, notes)
         motion, activity, implied = self._motion(toks)
+        rider_semantic = self._rider_description(toks)
         vehicles = list(dict.fromkeys(implied + self._vehicles(toks)))
         if activity == "at_bus_stop":  # a person at the bus stop is waiting; a bus there is just stopped
             activity = "waiting_bus" if "person" in vehicles and "bus" not in vehicles else None
         colors = self._colors(toks)
-        semantic = self._residual(toks)
+        semantic = rider_semantic or self._residual(toks)
 
         filters = QueryFilters(
             vehicle_type=vehicles,
@@ -402,6 +413,31 @@ class RuleBasedParser:
                     motions.append(motion)
         motion = "stopped" if "stopped" in motions else ("moving" if motions else None)
         return motion, activity, list(dict.fromkeys(implied))
+
+    @staticmethod
+    def _rider_description(toks: _Tokens) -> str | None:
+        """Keep "người mang/mặc áo đỏ" as a rider description, not a second object type.
+
+        The current index stores vehicle colour, not rider clothing colour, so "áo đỏ" must not
+        become the vehicle colour filter; it is preserved as semantic_text describing the rider.
+        Only triggered when a vehicle is also mentioned ("người mặc áo đỏ" alone stays a person).
+        """
+        if not VEHICLE_CONTEXT_RE.search(toks.joined):
+            return None
+        match = RIDER_CLOTHES_RE.search(toks.joined)
+        if match is None or not toks.free(match.start(), match.end()):
+            return None
+        indices = toks.span(match.start(), match.end())
+        if not indices:
+            return None
+        description = " ".join(toks.original[i] for i in range(min(indices), max(indices) + 1))
+        toks.consume(match.start(), match.end())
+        # "xe máy do người ... lái": "do" means "by", not the colour đỏ. It is the token right
+        # before the rider phrase and must not be read as a vehicle-colour cue later.
+        before = min(indices) - 1
+        if before >= 0 and toks.normalised[before] == "do":
+            toks.used[before] = True
+        return description
 
     @staticmethod
     def _vehicles(toks: _Tokens) -> list[str]:
