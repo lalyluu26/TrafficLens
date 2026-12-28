@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from ..core.errors import DomainError
 from ..core.util import iso, utcnow
 from ..db.models import TrackRow, RunRow
-from ..pipeline.linking import CrossCameraLinker, LinkWeights, TrackSignature
+from ..pipeline.linking import CrossCameraLinker, LinkWeights, TrackSignature, colors_compatible
 from ..repositories.catalog import CameraRepository
 from ..repositories.library import DocumentRepository
 from ..repositories.tracks import TrackRepository
@@ -37,6 +37,8 @@ def signature(track: TrackRow) -> TrackSignature:
         first_ts=track.first_time.timestamp(),
         last_ts=track.last_time.timestamp(),
         global_id=track.global_id,
+        color=track.color,
+        color_conf=track.color_conf,
     )
 
 
@@ -54,6 +56,8 @@ class TraceService:
                 s.plate_confidence,
                 min_appearance=s.reid_min_similarity if s.embedding_backend == "reid" else 0.0,
                 same_type_only=s.link_same_type_only,
+                same_color_only=s.link_same_color_only,
+                color_min_confidence=s.link_color_min_confidence,
             ),
         )
 
@@ -66,7 +70,21 @@ class TraceService:
         steps: list[tuple[TrackRow, float, str]] = []
         method = "none"
         if seed.global_id:
-            linked = [row for row in repo.by_global(seed.global_id) if session.get(RunRow, row.run_id) is not None]
+            threshold = self.ctx.settings.link_color_min_confidence
+            linked = [
+                row for row in repo.by_global(seed.global_id)
+                if session.get(RunRow, row.run_id) is not None
+                and (
+                    not seed.vehicle_type or not row.vehicle_type or seed.vehicle_type == row.vehicle_type
+                    or not self.ctx.settings.link_same_type_only
+                )
+                and (
+                    not self.ctx.settings.link_same_color_only
+                    or not seed.color or not row.color
+                    or min(seed.color_conf, row.color_conf) < threshold
+                    or colors_compatible(seed.color, row.color)
+                )
+            ]
             if len(linked) > 1:
                 method = "global_id"
                 steps = [(t, t.link_score or 1.0, "seed" if t.id == seed.id else "global_id") for t in linked]

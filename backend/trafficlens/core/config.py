@@ -88,6 +88,8 @@ class Settings(BaseSettings):
     # spatiotemporal weighting from promoting unrelated vehicles in Re-ID mode.
     reid_min_similarity: float = Field(default=0.7, ge=0.0, le=1.0)
     link_same_type_only: bool = True
+    link_same_color_only: bool = True
+    link_color_min_confidence: float = Field(default=0.35, ge=0.0, le=1.0)
     # "deepsort": DeepSORT from master (appearance + IoU + Kalman, paper pipeline);
     # "bytetrack": original Lightweight ByteTrack tracker.
     tracker_backend: Literal["bytetrack", "deepsort"] = "deepsort"

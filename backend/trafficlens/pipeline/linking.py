@@ -21,6 +21,21 @@ class LinkWeights:
     plate_confidence: float
     min_appearance: float = 0.0  # cosine floor for Re-ID embeddings (0 disables, e.g. CLIP mode)
     same_type_only: bool = False  # paper's Re-ID query compares only the same vehicle class
+    same_color_only: bool = False  # avoid linking a red vehicle to a confidently white one
+    color_min_confidence: float = 0.35
+
+
+_COLOR_GROUPS: tuple[frozenset[str], ...] = (
+    frozenset({"white", "gray", "silver"}),
+    frozenset({"red", "orange", "brown"}),
+)
+
+
+def colors_compatible(a: str | None, b: str | None) -> bool:
+    """Exact colour match, tolerating adjacent CLIP labels (white/gray/silver, red/orange/brown)."""
+    if not a or not b or a == b:
+        return True
+    return any(a in group and b in group for group in _COLOR_GROUPS)
 
 
 @dataclass(frozen=True)
@@ -33,6 +48,8 @@ class TrackSignature:
     first_ts: float
     last_ts: float
     global_id: str | None = None
+    color: str | None = None
+    color_conf: float = 0.0
 
     @classmethod
     def from_payload(cls, payload: dict) -> "TrackSignature":
@@ -45,6 +62,8 @@ class TrackSignature:
             first_ts=float(payload["first_ts"]),
             last_ts=float(payload["last_ts"]),
             global_id=payload.get("global_id") or None,
+            color=payload.get("color") or None,
+            color_conf=float(payload.get("color_conf") or 0.0),
         )
 
 
@@ -65,6 +84,14 @@ def link_score(
         return 0.0
     type_mismatch = bool(a.vehicle_type and b.vehicle_type and a.vehicle_type != b.vehicle_type)
     if type_mismatch and w.same_type_only:
+        return 0.0
+    if (
+        w.same_color_only
+        and a.color
+        and b.color
+        and min(a.color_conf, b.color_conf) >= w.color_min_confidence
+        and not colors_compatible(a.color, b.color)
+    ):
         return 0.0
     total = w.appearance * appearance + w.spatiotemporal * s_st
     weight = w.appearance + w.spatiotemporal

@@ -50,6 +50,20 @@ def test_reid_linker_enforces_cosine_floor_and_same_vehicle_type():
     assert score > 0.72
     motorbike = TrackSignature("c", "CAM-02", "motorcycle", None, 0.0, 35.0, 45.0)
     assert link_score(0.99, 40.0, edge, source, motorbike, weights) == 0.0
+
+    from trafficlens.pipeline.linking import colors_compatible
+
+    assert not colors_compatible("red", "white")
+    assert colors_compatible("white", "silver") and colors_compatible("red", "orange")
+    color_weights = LinkWeights(
+        0.6, 0.2, 0.0, 0.8, min_appearance=0.7, same_type_only=True,
+        same_color_only=True, color_min_confidence=0.35,
+    )
+    red = TrackSignature("red", "CAM-01", "motorcycle", None, 0.0, 0.0, 10.0, color="red", color_conf=0.9)
+    white = TrackSignature("white", "CAM-02", "motorcycle", None, 0.0, 35.0, 45.0, color="white", color_conf=0.9)
+    orange = TrackSignature("orange", "CAM-02", "motorcycle", None, 0.0, 35.0, 45.0, color="orange", color_conf=0.9)
+    assert link_score(0.99, 40.0, edge, red, white, color_weights) == 0.0
+    assert link_score(0.7, 40.0, edge, red, orange, color_weights) > 0.0
     # An exact confident plate match is still a hard link even if appearance is weak.
     plate_weights = LinkWeights(0.6, 0.2, 0.2, 0.8, min_appearance=0.7, same_type_only=True)
     a = TrackSignature("a", "CAM-01", "car", "51C12345", 0.95, 0.0, 10.0)

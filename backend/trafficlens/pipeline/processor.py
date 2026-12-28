@@ -77,8 +77,10 @@ class TrackSink:
             "last_ts": t.last_time.timestamp(),
             "best_ts": t.best_time.timestamp(),
         }
-        signature = TrackSignature(track_id, t.camera_id, t.vehicle_type, t.plate, t.plate_conf,
-                                   payload["first_ts"], payload["last_ts"])
+        signature = TrackSignature(
+            track_id, t.camera_id, t.vehicle_type, t.plate, t.plate_conf,
+            payload["first_ts"], payload["last_ts"], color=t.color, color_conf=t.color_conf,
+        )
         with measure("database", "read_cameras", implementation=self.db.engine.dialect.name), self.db.session() as session:
             cameras = list(session.scalars(select(CameraRow.id)))
         link = self.linker.best_previous(signature, t.embedding, cameras, self.settings.link_threshold, exclude=[track_id])
@@ -221,6 +223,8 @@ class BatchProcessor:
                 settings.plate_confidence,
                 min_appearance=settings.reid_min_similarity if settings.embedding_backend == "reid" else 0.0,
                 same_type_only=settings.link_same_type_only,
+                same_color_only=settings.link_same_color_only,
+                color_min_confidence=settings.link_color_min_confidence,
             ),
         )
         return cls(settings, db, ai, TrackSink(db, vectors, store, linker, settings), bus)
