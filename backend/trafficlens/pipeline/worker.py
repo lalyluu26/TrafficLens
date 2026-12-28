@@ -67,7 +67,11 @@ class RunWorker:
         self.last_success = None
         self.direct = False
         self.signature = (settings.sample_fps, settings.detector_weights, settings.image_embed_model,
-                          settings.enable_ocr, version("trackers"), version("supervision"), version("numpy"))
+                          settings.embedding_backend, settings.reid_model, settings.reid_weights,
+                          settings.tracker_backend, settings.foreground_color, settings.color_min_conf,
+                          settings.max_shot_embeddings, settings.shot_min_quality_ratio, settings.shot_min_gap_ms,
+                          settings.enable_ocr,
+                          version("trackers"), version("supervision"), version("numpy"))
 
     @timed("pipeline", "worker_request", identify_arg=1)
     def process(self, raw):
@@ -166,6 +170,7 @@ class RunWorker:
                 from .aggregation import TrackAggregator
                 self.processor.aggregator = TrackAggregator(
                     self.settings.track_timeout_seconds, self.settings.track_min_frames,
+                    max_embeddings=self.settings.max_shot_embeddings,
                     still_speed=self.settings.motion_still_speed,
                     min_stop_seconds=self.settings.motion_min_stop_seconds)
             # Do not silently evict a tracker during a paused run.

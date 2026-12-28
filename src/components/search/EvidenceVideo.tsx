@@ -29,6 +29,16 @@ export function EvidenceVideo({
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const lastSeekRequest = useRef(seekRequest);
+  const target = useRef(position);
+  const seekPending = useRef(true);
+  const applySeek = (video: HTMLVideoElement, seconds: number) => {
+    target.current = seconds;
+    if (video.readyState < 1) return; // onLoadedMetadata seeks to the target
+    if (Number.isFinite(video.duration))
+      target.current = Math.min(seconds, Math.max(0, video.duration - 0.05));
+    seekPending.current = true;
+    video.currentTime = target.current;
+  };
   const [frameTime, setFrameTime] = useState(position);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [seeking, setSeeking] = useState(false);
@@ -94,7 +104,7 @@ export function EvidenceVideo({
     const force = lastSeekRequest.current !== seekRequest;
     lastSeekRequest.current = seekRequest;
     if (v && (force || Math.abs(v.currentTime - position) > 0.6))
-      v.currentTime = position;
+      applySeek(v, position);
   }, [position, seekRequest]);
   useEffect(() => {
     const v = ref.current;
@@ -117,7 +127,7 @@ export function EvidenceVideo({
             width: e.currentTarget.videoWidth,
             height: e.currentTarget.videoHeight,
           });
-          e.currentTarget.currentTime = position;
+          applySeek(e.currentTarget, position);
         }}
         onLoadedData={(e) => setFrameTime(e.currentTarget.currentTime)}
         onSeeking={() => setSeeking(true)}
@@ -128,6 +138,11 @@ export function EvidenceVideo({
         onEnded={onStop}
         onTimeUpdate={(e) => {
           const t = e.currentTarget.currentTime;
+          // A timeupdate of the old position (0 s on load) must not move the page back.
+          if (seekPending.current) {
+            if (Math.abs(t - target.current) > 0.5) return;
+            seekPending.current = false;
+          }
           // During playback only the decoded frame callback drives the overlay.
           if (!playVideo || !showBoxes) setFrameTime(t);
           if (t >= end) {

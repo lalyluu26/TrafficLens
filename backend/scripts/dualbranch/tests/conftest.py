@@ -2,10 +2,15 @@
 overlay is installed for one test at a time and every original function is put back afterwards."""
 
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
 import pytest
+
+# As docker-compose.aifix.yml: the overlay is written for CLIP vectors and ByteTrack, not for the Re-ID default.
+os.environ.setdefault("TL_EMBEDDING_BACKEND", "clip")
+os.environ.setdefault("TL_TRACKER_BACKEND", "bytetrack")
 
 BACKEND = Path(__file__).resolve().parents[3]
 for _path in (BACKEND / "scripts" / "dualbranch", BACKEND / "tests", BACKEND):

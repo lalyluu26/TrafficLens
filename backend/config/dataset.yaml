@@ -25,15 +25,16 @@ cameras:
     aliases: [đường C]
 
 edges:
-  - {from: CAM-01, to: CAM-02, min_seconds: 5, max_seconds: 180, bidirectional: true}
+  # Tuyến metro An Phú (CAM-01) -> Thảo Điền (CAM-02): xe đến Thảo Điền sau khoảng 12-50 giây.
+  # Nới rộng 5-75 giây cho an toàn (lệch mốc lấy mẫu frame, clip trim); chỉ đi một chiều.
+  - {from: CAM-01, to: CAM-02, min_seconds: 5, max_seconds: 75}
   - {from: CAM-02, to: CAM-03, min_seconds: 5, max_seconds: 180, bidirectional: true}
 
 videos:
-  # Example: three clips of the same street recorded one after another (e.g. from CityFlow / AI City).
-  # - {file: Giao-lo-A_buoi-sang_01.mp4, recorded_at: "2026-11-29T08:00:00+07:00"}
-  # - {file: Dai-lo-B_buoi-sang_01.mp4, recorded_at: "2026-11-29T08:00:40+07:00"}
-  # - {file: Duong-C_buoi-sang_01.mp4, recorded_at: "2026-11-29T08:01:30+07:00"}
-  []
+  # Hai clip metro được phát cùng một mốc thời gian gốc để cửa sổ di chuyển 10-55 giây có ý nghĩa,
+  # dù người dùng bấm Xử lý Offline CAM-01 và CAM-02 lệch nhau vài phút.
+  - {file: "Ga_Anphu_crop.mp4", recorded_at: "2026-12-27T08:00:00+07:00"}
+  - {file: "Ga_Thaodien_crop - Trim.mp4", recorded_at: "2026-12-27T08:00:00+07:00"}
 
 offline:
   - {file: camera1_offline_1.mp4, camera_id: CAM-01}

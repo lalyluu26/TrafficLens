@@ -27,7 +27,11 @@ x-backend-env: &backend-env
   TL_EXPERIMENT_ID: ${TL_EXPERIMENT_ID:-}
   TL_PERF_DIR: /performance_logs
   TL_AI_BATCH_SIZE: ${TL_AI_BATCH_SIZE:-16}
-  TL_DETECTOR_WEIGHTS: ${TL_DETECTOR_WEIGHTS:-yolov8n.pt}
+  TL_DETECTOR_WEIGHTS: ${TL_DETECTOR_WEIGHTS:-models/yolo_weight.pt}
+  TL_EMBEDDING_BACKEND: ${TL_EMBEDDING_BACKEND:-reid}
+  TL_REID_MODEL: ${TL_REID_MODEL:-osnet_x1_0}
+  TL_REID_WEIGHTS: ${TL_REID_WEIGHTS:-models/osnet_x1_0_mytrained.pth}
+  TL_TRACKER_BACKEND: ${TL_TRACKER_BACKEND:-deepsort}
   TL_IMAGE_EMBED_MODEL: ${TL_IMAGE_EMBED_MODEL:-clip-ViT-B-32}
   TL_FOREGROUND_COLOR: ${TL_FOREGROUND_COLOR:-true}
   TL_COLOR_MIN_CONF: ${TL_COLOR_MIN_CONF:-0.4}
@@ -201,7 +205,6 @@ services:
       TL_PERF_SERVICE: ai
       TL_ENABLE_OCR: ${TL_WITH_OCR:-false}
       TL_DEVICE: ${TL_DEVICE:-cpu}
-      TL_DETECTOR_WEIGHTS: ${TL_DETECTOR_WEIGHTS:-/models/yolov8n.pt}
     volumes: [model-cache:/models, object-store:/objects, ./performance_logs:/performance_logs]
     ports: ["8100"]
     cpus: ${TL_AI_CPUS:-2}

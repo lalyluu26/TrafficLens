@@ -25,6 +25,7 @@ class ResultMapper:
             camera_id=track.camera_id,
             title=result_title(track.vehicle_type, track.color, track.plate, track.motion, track.activity),
             offset=track.best_offset_ms / 1000,
+            best_offset_ms=track.best_offset_ms,
             available_until=run.elapsed if run else track.last_offset_ms // 1000,
             indexed_until=run.indexed if run else track.last_offset_ms // 1000,
             time=iso(track.best_time) or "",

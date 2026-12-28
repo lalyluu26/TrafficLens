@@ -76,18 +76,45 @@ class TrackSink:
             "first_ts": t.first_time.timestamp(),
             "last_ts": t.last_time.timestamp(),
             "best_ts": t.best_time.timestamp(),
+            # Multi-shot feature bank: top quality crops kept separately so linking/trace can
+            # compare best views instead of only the blurred mean vector.
+            "embeddings": [
+                [round(float(v), 6) for v in vec]
+                for vec in (t.embeddings or [t.embedding])
+            ],
         }
-        signature = TrackSignature(track_id, t.camera_id, t.vehicle_type, t.plate, t.plate_conf,
-                                   payload["first_ts"], payload["last_ts"])
+        signature = TrackSignature(
+            track_id, t.camera_id, t.vehicle_type, t.plate, t.plate_conf,
+            payload["first_ts"], payload["last_ts"], color=t.color, color_conf=t.color_conf,
+        )
         with measure("database", "read_cameras", implementation=self.db.engine.dialect.name), self.db.session() as session:
             cameras = list(session.scalars(select(CameraRow.id)))
-        link = self.linker.best_previous(signature, t.embedding, cameras, self.settings.link_threshold, exclude=[track_id])
+        link = self.linker.best_previous(
+            signature, t.embedding, cameras, self.settings.link_threshold, exclude=[track_id],
+            embeddings=t.embeddings or None,
+        )
         global_id, link_score = "g_" + uuid.uuid5(uuid.NAMESPACE_URL, track_id).hex, None
         if link is not None:
             previous, link_score = link
-            global_id = previous.global_id or "g_" + uuid.uuid5(uuid.NAMESPACE_URL, previous.track_id).hex
-            if previous.global_id is None:
-                self._set_global(previous.track_id, global_id)
+            candidate_gid = previous.global_id or "g_" + uuid.uuid5(uuid.NAMESPACE_URL, previous.track_id).hex
+            # One-to-one online identity link (master marks a cam1 feature as "used" after it
+            # matches): a new track in this camera must not reuse an identity already represented
+            # in the same camera, otherwise many tracks inherit one wrong global_id.
+            with self.db.session() as session:
+                duplicate = session.scalar(
+                    select(TrackRow.id).where(
+                        TrackRow.global_id == candidate_gid,
+                        TrackRow.camera_id == t.camera_id,
+                        TrackRow.id != track_id,
+                    ).limit(1)
+                )
+            if duplicate is not None:
+                link = None
+                link_score = None
+            else:
+                global_id = candidate_gid
+                if previous.global_id is None:
+                    self._set_global(previous.track_id, global_id)
         payload["global_id"] = global_id
         self.vectors.upsert(track_id, t.embedding, payload)
         with measure("database", "write_track", implementation=self.db.engine.dialect.name, input_count=1, unit="tracks"), self.db.session() as session:
@@ -188,6 +215,7 @@ class BatchProcessor:
         self.aggregator = aggregator or TrackAggregator(
             settings.track_timeout_seconds,
             settings.track_min_frames,
+            max_embeddings=settings.max_shot_embeddings,
             still_speed=settings.motion_still_speed,
             min_stop_seconds=settings.motion_min_stop_seconds,
         )
@@ -200,8 +228,16 @@ class BatchProcessor:
         linker = CrossCameraLinker(
             vectors,
             topology,
-            LinkWeights(settings.link_weight_appearance, settings.link_weight_spatiotemporal,
-                        settings.link_weight_plate, settings.plate_confidence),
+            LinkWeights(
+                settings.link_weight_appearance,
+                settings.link_weight_spatiotemporal,
+                settings.link_weight_plate,
+                settings.plate_confidence,
+                min_appearance=settings.reid_min_similarity if settings.embedding_backend == "reid" else 0.0,
+                same_type_only=settings.link_same_type_only,
+                same_color_only=settings.link_same_color_only,
+                color_min_confidence=settings.link_color_min_confidence,
+            ),
         )
         return cls(settings, db, ai, TrackSink(db, vectors, store, linker, settings), bus)
 

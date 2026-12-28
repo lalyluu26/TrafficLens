@@ -70,15 +70,17 @@ def point_id(track_id: str) -> str:
 
 
 class VectorIndex:
-    def __init__(self, client: QdrantClient, collection: str, dim: int) -> None:
+    def __init__(self, client: QdrantClient, collection: str, dim: int, *, local: bool = False) -> None:
         self.client = client
         self.collection = collection
         self.dim = dim
+        self.local = local  # local in-memory Qdrant ignores payload indexes (filters still work)
 
     @classmethod
     def connect(cls, url: str, collection: str, dim: int) -> "VectorIndex":
-        client = QdrantClient(location=":memory:") if url == ":memory:" else QdrantClient(url=url, timeout=30)
-        index = cls(client, collection, dim)
+        local = url == ":memory:"
+        client = QdrantClient(location=":memory:") if local else QdrantClient(url=url, timeout=30)
+        index = cls(client, collection, dim, local=local)
         index.ensure()
         return index
 
@@ -91,16 +93,17 @@ class VectorIndex:
                         vectors_config=models.VectorParams(size=self.dim, distance=models.Distance.COSINE),
                         hnsw_config=models.HnswConfigDiff(m=16, ef_construct=128),
                     )
-                    for field, schema in (
-                        ("camera_id", models.PayloadSchemaType.KEYWORD),
-                        ("run_id", models.PayloadSchemaType.KEYWORD),
-                        ("track_id", models.PayloadSchemaType.KEYWORD),
-                        ("vehicle_type", models.PayloadSchemaType.KEYWORD),
-                        ("color", models.PayloadSchemaType.KEYWORD),
-                        ("first_ts", models.PayloadSchemaType.FLOAT),
-                        ("last_ts", models.PayloadSchemaType.FLOAT),
-                    ):
-                        self.client.create_payload_index(self.collection, field, schema)
+                    if not self.local:
+                        for field, schema in (
+                            ("camera_id", models.PayloadSchemaType.KEYWORD),
+                            ("run_id", models.PayloadSchemaType.KEYWORD),
+                            ("track_id", models.PayloadSchemaType.KEYWORD),
+                            ("vehicle_type", models.PayloadSchemaType.KEYWORD),
+                            ("color", models.PayloadSchemaType.KEYWORD),
+                            ("first_ts", models.PayloadSchemaType.FLOAT),
+                            ("last_ts", models.PayloadSchemaType.FLOAT),
+                        ):
+                            self.client.create_payload_index(self.collection, field, schema)
                 return
             except Exception as exc:  # qdrant not up yet in docker-compose
                 if attempt == retries:
@@ -139,6 +142,30 @@ class VectorIndex:
             return None
         vector = points[0].vector
         return list(vector) if isinstance(vector, list) else None
+
+    @timed("vector_database", "read_vector")
+    def track_embeddings(self, track_id: str) -> list[list[float]]:
+        """All stored best-shot embeddings of a track (falls back to its primary vector)."""
+        points = self.client.retrieve(
+            self.collection, ids=[point_id(track_id)], with_vectors=True, with_payload=True
+        )
+        if not points:
+            return []
+        point = points[0]
+        payload = point.payload or {}
+        raw = payload.get("embeddings")
+        if isinstance(raw, list) and raw:
+            vectors: list[list[float]] = []
+            for item in raw:
+                if isinstance(item, (list, tuple)) and item:
+                    try:
+                        vectors.append([float(v) for v in item])
+                    except (TypeError, ValueError):
+                        continue
+            if vectors:
+                return vectors
+        vector = point.vector
+        return [list(vector)] if isinstance(vector, list) else []
 
     def delete_run(self, run_id: str) -> None:
         self.client.delete(

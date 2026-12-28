@@ -10,11 +10,11 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
-from ..core.config import get_settings
+from ..core.config import Settings, get_settings
 from ..core.logging import configure_logging
 from ..core.performance import context
 from .engine import InferenceEngine, TrackerFactory
-from .models import ClipImageEmbedder, MultilingualTextEmbedder, PaddlePlateReader, YoloDetector
+from .models import ClipImageEmbedder, MultilingualTextEmbedder, PaddlePlateReader, ReIDImageEmbedder, YoloDetector
 
 logger = logging.getLogger(__name__)
 
@@ -52,19 +52,52 @@ class ReleaseRequest(_Model):
     run_id: str
 
 
-def build_engine() -> InferenceEngine:
-    s = get_settings()
-    logger.info("Loading models on %s: %s, %s, %s", s.device, s.detector_weights, s.image_embed_model, s.text_embed_model)
-    plate_reader = PaddlePlateReader() if s.enable_ocr else None
+def build_ai_engine(s: Settings) -> InferenceEngine:
+    """Build the real inference engine (paper stack: fine-tuned YOLO + DeepSORT + OSNet/MobileNetV2)."""
+    color_embedder = ClipImageEmbedder(s.image_embed_model, s.device)
+    if s.embedding_backend == "reid":
+        image_embedder = ReIDImageEmbedder(s.reid_model, s.reid_weights, s.device)
+        if image_embedder.dim != s.vector_dim:
+            raise ValueError(
+                f"Re-ID model {image_embedder.model_name} produces {image_embedder.dim}-d vectors "
+                f"but TL_VECTOR_DIM/Qdrant expects {s.vector_dim}."
+            )
+        logger.info(
+            "Loading models on %s: detector=%s, ReID=%s (%s, %sd), colour=%s, text=%s, tracker=%s",
+            s.device, s.detector_weights, image_embedder.model_name, image_embedder.weights,
+            image_embedder.dim, s.image_embed_model, s.text_embed_model, s.tracker_backend,
+        )
+    else:
+        image_embedder = color_embedder
+        logger.info(
+            "Loading models on %s: detector=%s, image=%s, text=%s, tracker=%s",
+            s.device, s.detector_weights, s.image_embed_model, s.text_embed_model, s.tracker_backend,
+        )
     return InferenceEngine(
         detector=YoloDetector(s.detector_weights, s.detector_confidence, s.device),
-        image_embedder=ClipImageEmbedder(s.image_embed_model, s.device),
+        image_embedder=image_embedder,
         text_embedder=MultilingualTextEmbedder(s.text_embed_model, s.device),
-        tracker_factory=TrackerFactory(s.sample_fps, s.track_timeout_seconds),
-        plate_reader=plate_reader,
+        tracker_factory=TrackerFactory(
+            s.sample_fps,
+            s.track_timeout_seconds,
+            backend=s.tracker_backend,
+            max_age=s.deepsort_max_age,
+            n_init=s.deepsort_n_init,
+            max_iou_distance=s.deepsort_max_iou_distance,
+            max_cosine_distance=s.deepsort_max_cosine_distance,
+        ),
+        plate_reader=PaddlePlateReader() if s.enable_ocr else None,
+        color_embedder=color_embedder if s.embedding_backend == "reid" else None,
         foreground_color=s.foreground_color,
         color_min_conf=s.color_min_conf,
+        max_embeddings=s.max_shot_embeddings,
+        min_quality_ratio=s.shot_min_quality_ratio,
+        min_shot_gap_ms=s.shot_min_gap_ms,
     )
+
+
+def build_engine() -> InferenceEngine:
+    return build_ai_engine(get_settings())
 
 
 def build_worker_vectors(settings):

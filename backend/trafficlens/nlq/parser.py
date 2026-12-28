@@ -15,7 +15,20 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
 from ..core.util import norm
-from ..schemas.state import ParsedQuery, QueryFilters
+from ..schemas.state import ParsedQuery, QueryFilters, RelationQuery
+
+# "xe đỏ bên cạnh xe trắng" -> spatial relation next_to between two filtered objects.
+RELATION_CUES: tuple[tuple[str, str], ...] = (
+    ("di ben canh", "next_to"),
+    ("ben canh", "next_to"),
+    ("ke ben", "next_to"),
+    ("next to", "next_to"),
+    ("beside", "next_to"),
+    ("alongside", "next_to"),
+    ("di cung", "next_to"),
+    ("di sat", "next_to"),
+    ("sat ben", "next_to"),
+)
 
 TRACE_CUES = (
     "di dau", "roi di", "di tiep", "truy vet", "hanh trinh", "lo trinh", "duong di", "di qua nhung",
@@ -96,7 +109,7 @@ STOPWORDS = {
     "an", "find", "show", "me", "all", "of", "at", "in", "on", "with", "vehicle", "vehicles", "please",
     "that", "which", "is", "are", "was", "were", "nay", "do", "kia", "roi", "ve", "tu", "den", "giua",
     "near", "around", "from", "to", "bien", "so", "bks", "plate", "number", "duong", "nga", "gio", "sang",
-    "chieu", "hom", "ngay", "dang", "lai",
+    "chieu", "hom", "ngay", "dang", "lai", "boi",
 }
 PLATE_RE = re.compile(
     r"(?<![0-9a-z])(\d{2}[a-z]{1,2}\d?)[\s\-.]*(\d{3}[\s.]?\d{1,2}|\d{4,5})(?![0-9a-z])", re.IGNORECASE
@@ -109,6 +122,16 @@ RANGE_RE = re.compile(
 )
 AT_RE = re.compile(rf"\b(?:luc|at|khoang|around)\s+{CLOCK}\s*(?:(am|pm|sang|chieu|toi)(?!\s+(?:nay|qua|hom)))?")
 AGO_RE = re.compile(r"(\d{1,3})\s*(phut|gio|tieng|minutes?|mins?|hours?|h)\s*(truoc|ago|qua)")
+RIDER_CLOTHES_RE = re.compile(
+    r"(?<![0-9a-z])(?:nguoi\s+)?(?:lai\s+)?(?:dang\s+)?(?:mang|mac|dien|khoac)\s+"
+    r"(?:ao(?:\s+khoac)?|quan|mu|non)\s+(?:mau\s+)?"
+    r"(?:do|xanh(?:\s+(?:duong|la(?:\s+cay)?|reu|lam|nuoc\s+bien|da\s+troi))?|"
+    r"trang|vang|den|tim|hong|cam|nau|xam|bac)(?![0-9a-z])"
+)
+VEHICLE_CONTEXT_RE = re.compile(
+    r"(?<![0-9a-z])(?:xe\s+may|xe\s+dap|xe\s+gan\s+may|xe\s+hoi|o\s+to|oto|xe\s+tai|xe\s+buyt|xe\s+bus|"
+    r"motorbike|motorbikes|motorcycle|bicycle|car|cars)(?![0-9a-z])"
+)
 LAST_RE = re.compile(r"(?:trong|last|past)\s+(\d{1,3})\s*(phut|gio|tieng|minutes?|mins?|hours?)\s*(?:qua|vua qua)?")
 DATE_RE = re.compile(r"\b(?:ngay\s+)?(\d{1,2})[/\-](\d{1,2})(?:[/\-](\d{4}))?\b")
 DAY_PART_RE = re.compile(r"(?:\bbuoi\s+)?\b(sang|trua|chieu|toi|dem)\s+(hom nay|hom qua|hom kia|nay|qua)\b")
@@ -165,7 +188,55 @@ class RuleBasedParser:
         self.aliases = dict(sorted(aliases.items(), key=lambda kv: -len(kv[0])))
         self.camera_ids = camera_ids
 
+    @staticmethod
+    def _has_filters(filters: QueryFilters) -> bool:
+        return bool(
+            filters.vehicle_type or filters.color or filters.plate or filters.cameras
+            or filters.time_range or filters.direction or filters.motion or filters.activity
+        )
+
+    def _parse_relation(self, text: str, now: datetime) -> ParsedQuery | None:
+        """Split around a spatial relation cue and parse both sides as two object descriptions."""
+        toks = _Tokens.build(text)
+        normalised = toks.normalised
+        cues = sorted(
+            ((cue.split(), kind) for cue, kind in RELATION_CUES),
+            key=lambda item: -len(item[0]),
+        )
+        for cue_tokens, kind in cues:
+            if len(cue_tokens) == 0:
+                continue
+            for i in range(0, len(normalised) - len(cue_tokens) + 1):
+                if normalised[i:i + len(cue_tokens)] != cue_tokens:
+                    continue
+                left = " ".join(toks.original[:i]).strip()
+                right = " ".join(toks.original[i + len(cue_tokens):]).strip()
+                if not left or not right:
+                    continue
+                anchor = self.parse(left, now)
+                target = self.parse(right, now)
+                if not self._has_filters(anchor.filters) or not self._has_filters(target.filters):
+                    continue
+                notes = list(dict.fromkeys([
+                    *anchor.notes,
+                    *target.notes,
+                    "Đã lọc theo quan hệ không gian: bên cạnh.",
+                ]))
+                return ParsedQuery(
+                    intent=anchor.intent,
+                    filters=anchor.filters,
+                    semantic_text=anchor.semantic_text,
+                    limit=anchor.limit,
+                    parser="rules",
+                    notes=notes,
+                    relation=RelationQuery(type=kind, anchor=anchor.filters, target=target.filters),
+                )
+        return None
+
     def parse(self, text: str, now: datetime) -> ParsedQuery:
+        relation = self._parse_relation(text, now)
+        if relation is not None:
+            return relation
         toks = _Tokens.build(text)
         notes: list[str] = []
         intent = "search"
@@ -181,11 +252,12 @@ class RuleBasedParser:
         direction = self._direction(toks)
         time_range = self._time(toks, now, notes)
         motion, activity, implied = self._motion(toks)
+        rider_semantic = self._rider_description(toks)
         vehicles = list(dict.fromkeys(implied + self._vehicles(toks)))
         if activity == "at_bus_stop":  # a person at the bus stop is waiting; a bus there is just stopped
             activity = "waiting_bus" if "person" in vehicles and "bus" not in vehicles else None
         colors = self._colors(toks)
-        semantic = self._residual(toks)
+        semantic = rider_semantic or self._residual(toks)
 
         filters = QueryFilters(
             vehicle_type=vehicles,
@@ -341,6 +413,31 @@ class RuleBasedParser:
                     motions.append(motion)
         motion = "stopped" if "stopped" in motions else ("moving" if motions else None)
         return motion, activity, list(dict.fromkeys(implied))
+
+    @staticmethod
+    def _rider_description(toks: _Tokens) -> str | None:
+        """Keep "người mang/mặc áo đỏ" as a rider description, not a second object type.
+
+        The current index stores vehicle colour, not rider clothing colour, so "áo đỏ" must not
+        become the vehicle colour filter; it is preserved as semantic_text describing the rider.
+        Only triggered when a vehicle is also mentioned ("người mặc áo đỏ" alone stays a person).
+        """
+        if not VEHICLE_CONTEXT_RE.search(toks.joined):
+            return None
+        match = RIDER_CLOTHES_RE.search(toks.joined)
+        if match is None or not toks.free(match.start(), match.end()):
+            return None
+        indices = toks.span(match.start(), match.end())
+        if not indices:
+            return None
+        description = " ".join(toks.original[i] for i in range(min(indices), max(indices) + 1))
+        toks.consume(match.start(), match.end())
+        # "xe máy do người ... lái": "do" means "by", not the colour đỏ. It is the token right
+        # before the rider phrase and must not be read as a vehicle-colour cue later.
+        before = min(indices) - 1
+        if before >= 0 and toks.normalised[before] == "do":
+            toks.used[before] = True
+        return description
 
     @staticmethod
     def _vehicles(toks: _Tokens) -> list[str]:

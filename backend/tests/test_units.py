@@ -87,6 +87,7 @@ def test_aggregator_votes_and_expires():
     assert track.color == "white" and track.direction == "ltr" and track.frames == 4
     assert [box[0] for box in track.boxes] == [0, 500, 1000, 1500]
     assert track.boxes[-1][1:] == pytest.approx([300 / 640, 10 / 360, 350 / 640, 40 / 360], abs=1e-6)
+    assert len(track.embeddings) == 4  # all best shots are kept separately for multi-shot Re-ID
     assert direction_of([[0, 0.5, 0.2], [1, 0.5, 0.8]]) == "down"
 
 

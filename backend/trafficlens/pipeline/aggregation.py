@@ -18,6 +18,9 @@ from typing import Any
 from ..domain.vocabulary import activity_of
 
 
+COLOUR_VIEWS = 5  # clearest crops that vote on the colour; the Re-ID shot bank (max_embeddings) is larger
+
+
 @dataclass
 class Observation:
     offset_ms: int
@@ -89,6 +92,7 @@ class FinalTrack:
     activity: str | None = None
     boxes: list[list[float]] = field(default_factory=list)
     color_evidence: dict[str, Any] | None = None
+    embeddings: list[list[float]] = field(default_factory=list)  # best shots, kept apart for multi-shot Re-ID
 
     @property
     def track_id(self) -> str:
@@ -101,7 +105,7 @@ class TrackAggregator:
         self,
         timeout_seconds: float,
         min_frames: int,
-        max_embeddings: int = 5,
+        max_embeddings: int = 8,
         still_speed: float = 0.25,
         min_stop_seconds: float = 3.0,
     ) -> None:
@@ -129,7 +133,7 @@ class TrackAggregator:
             samples.append(obs)
             # A long run of blurry/occluded frames must not outvote a few clear views.
             samples.sort(key=lambda item: -item.quality)
-            del samples[self.max_embeddings:]
+            del samples[COLOUR_VIEWS:]
         if obs.plate:
             state.plates.append((obs.plate, obs.plate_conf))
         if obs.embedding:
@@ -145,9 +149,13 @@ class TrackAggregator:
             *(round(min(1.0, max(0.0, value / max(size, 1))), 6)
               for value, size in zip(obs.bbox, (obs.frame_w, obs.frame_h, obs.frame_w, obs.frame_h))),
         ])
-        state.path.append(
-            [obs.offset_ms, round((x1 + x2) / 2 / max(obs.frame_w, 1), 4), round((y1 + y2) / 2 / max(obs.frame_h, 1), 4)]
-        )
+        state.path.append([
+            obs.offset_ms,
+            round((x1 + x2) / 2 / max(obs.frame_w, 1), 4),
+            round((y1 + y2) / 2 / max(obs.frame_h, 1), 4),
+            round(abs(x2 - x1) / max(obs.frame_w, 1), 4),
+            round(abs(y2 - y1) / max(obs.frame_h, 1), 4),
+        ])
         size = math.sqrt(max(x2 - x1, 1.0) * max(y2 - y1, 1.0))
         state.motion.append((obs.offset_ms, (x1 + x2) / 2, (y1 + y2) / 2, size))
 
@@ -237,6 +245,7 @@ class TrackAggregator:
             quality=round(best.quality, 4),
             direction=direction_of(st.path),
             embedding=mean_vector([v for _, v in st.embeddings]),
+            embeddings=[v for _, v in st.embeddings],
             thumbnail_b64=best.thumbnail_b64,
             path=st.path[-200:],
             boxes=getattr(st, "boxes", []),

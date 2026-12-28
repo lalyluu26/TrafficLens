@@ -75,6 +75,8 @@ export interface SearchResult {
   cameraId: string;
   title: string;
   offset: number;
+  /** Exact best-shot timestamp in milliseconds when provided by the backend. */
+  bestOffsetMs?: number;
   availableUntil: number;
   indexedUntil: number;
   time: string;
@@ -128,22 +130,29 @@ export interface SearchFilters {
   imageName: string;
   referenceId: string | null;
 }
+export interface QueryFilters {
+  vehicleType: string[];
+  color: string[];
+  plate?: string;
+  cameras: string[];
+  timeRange?: [string, string];
+  direction?: string;
+  motion?: "moving" | "stopped";
+  activity?: string;
+}
+export interface RelationQuery {
+  type: "next_to";
+  anchor: QueryFilters;
+  target: QueryFilters;
+}
 export interface ParsedQuery {
   intent: "search" | "count" | "trace";
-  filters: {
-    vehicleType: string[];
-    color: string[];
-    plate?: string;
-    cameras: string[];
-    timeRange?: [string, string];
-    direction?: string;
-    motion?: "moving" | "stopped";
-    activity?: string;
-  };
+  filters: QueryFilters;
   semanticText: string | null;
   limit: number;
   parser: "rules" | "llm";
   notes: string[];
+  relation?: RelationQuery;
 }
 export interface SearchStats {
   total: number;

@@ -72,8 +72,13 @@ def steps(container, track: TrackRow) -> list[tuple[str, str]]:
 
 def test_trace_has_one_track_per_camera_visit(town):
     t = cars(town)
-    # the cause: both cars of B chose the red car of A and share its identity
-    assert len({t[k].global_id for k in ("red at A", "first at B", "second at B")}) == 1
+    # Both cars of B chose the red car of A. Only the first one takes its identity now; runs indexed before that rule
+    # gave it to both, and their traces must stay right.
+    shared = t["red at A"].global_id
+    assert t["first at B"].global_id == shared != t["second at B"].global_id
+    with town.ctx.db.session() as s:
+        s.get(TrackRow, t["second at B"].id).global_id = shared
+    town.ctx.vectors.set_payload(t["second at B"].id, {"global_id": shared})
     seen = steps(town, t["red at A"])
     assert [camera for camera, _ in seen] == ["CAM-01", "CAM-02"] and seen[0][1] == t["red at A"].id
     assert "đã bỏ 1 lượt" in state(town)["trace"]["note"]

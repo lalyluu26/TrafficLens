@@ -7,15 +7,40 @@ from __future__ import annotations
 
 import logging
 import re
+from pathlib import Path
 from typing import Protocol
 
 import numpy as np
 
-from ..domain.vocabulary import COCO_VEHICLES
+from ..domain.vocabulary import canonical_vehicle_name
 
 logger = logging.getLogger(__name__)
 
 Box = tuple[float, float, float, float]
+
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = BACKEND_ROOT.parent
+
+
+def resolve_weight_path(weights: str) -> Path:
+    """Find a configured checkpoint from cwd, backend/, repo root or the bundled models dir."""
+    raw = Path(weights).expanduser()
+    if raw.is_absolute():
+        return raw
+    basename = raw.name
+    candidates = [
+        Path.cwd() / raw,
+        BACKEND_ROOT / raw,
+        REPO_ROOT / raw,
+        BACKEND_ROOT / "models" / basename,
+        REPO_ROOT / "models" / basename,
+        REPO_ROOT / "another project" / "master" / basename,
+        REPO_ROOT / "another project" / "master" / "embedder" / "weights" / basename,
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return raw
 
 
 class Detector(Protocol):
@@ -36,17 +61,35 @@ class PlateReader(Protocol):
 
 
 class YoloDetector:
-    """Ultralytics YOLOv8 (anchor-free one-stage detector), restricted to COCO vehicle classes and person."""
+    """Ultralytics YOLO detector, adapted to TrafficLens' canonical object types.
+
+    Works both with the generic COCO YOLOv8 checkpoint and with the fine-tuned 2-class checkpoint
+    from ``another project/master/yolo_weight.pt`` (Ultralytics YOLOv5, classes ``xe_may``/``o_to``).
+    """
 
     def __init__(self, weights: str, confidence: float, device: str) -> None:
         from ultralytics import YOLO
 
-        self.model = YOLO(weights)
+        path = resolve_weight_path(weights)
+        # Ultralytics downloads its own published checkpoints (/models/yolov8n.pt on a new volume).
+        if not path.is_file() and not re.fullmatch(r"yolov?\d+[a-z]u?\.pt", path.name):
+            raise FileNotFoundError(f"Detector weights not found: {weights} (looked in {path})")
+        self.weights = str(path)
+        self.model = YOLO(self.weights)
         self.confidence = confidence
         self.device = device
-        names = self.model.names
-        self.class_ids = [i for i, n in names.items() if n in COCO_VEHICLES]
-        self.names = names
+        raw_names = self.model.names
+        names = dict(raw_names) if isinstance(raw_names, dict) else dict(enumerate(raw_names))
+        self.raw_names = {int(i): str(n) for i, n in names.items()}
+        self.names = {
+            i: canonical
+            for i, name in self.raw_names.items()
+            if (canonical := canonical_vehicle_name(name)) is not None
+        }
+        self.class_ids = list(self.names)
+        if not self.class_ids:
+            raise ValueError(f"Detector {self.weights} has no recognised vehicle/person classes: {self.raw_names}")
+        logger.info("Detector %s classes: %s", path.name, {i: f"{self.raw_names[i]}→{c}" for i, c in self.names.items()})
 
     def detect(self, image: np.ndarray) -> list[tuple[str, float, Box]]:
         result = self.model.predict(
@@ -54,8 +97,31 @@ class YoloDetector:
         )[0]
         out: list[tuple[str, float, Box]] = []
         for xyxy, conf, cls in zip(result.boxes.xyxy.tolist(), result.boxes.conf.tolist(), result.boxes.cls.tolist(), strict=True):
-            out.append((COCO_VEHICLES[self.names[int(cls)]], float(conf), tuple(float(v) for v in xyxy)))  # type: ignore[arg-type]
+            canonical = self.names.get(int(cls))
+            if canonical is not None:
+                out.append((canonical, float(conf), tuple(float(v) for v in xyxy)))  # type: ignore[arg-type]
         return out
+
+
+class ReIDImageEmbedder:
+    """Fine-tuned OSNet / MobileNetV2 vehicle Re-ID embedder (weights from ``another project/master``)."""
+
+    def __init__(self, model_name: str, weights: str, device: str) -> None:
+        from .reid import REID_DEFAULT_WEIGHTS, ReIDEmbedder, canonical_reid_model
+
+        self.model_name = canonical_reid_model(model_name, weights)
+        path = resolve_weight_path(weights or REID_DEFAULT_WEIGHTS[self.model_name])
+        if not path.is_file():
+            raise FileNotFoundError(f"Re-ID weights not found: {weights or REID_DEFAULT_WEIGHTS[self.model_name]} (looked in {path})")
+        self.weights = str(path)
+        self._embedder = ReIDEmbedder(self.model_name, self.weights, device)
+        self.dim = self._embedder.dim
+
+    def embed_images(self, images: list[np.ndarray]) -> np.ndarray:
+        return self._embedder.embed_images(images)
+
+    def embed_prompts(self, prompts: list[str]) -> np.ndarray:
+        raise NotImplementedError("Re-ID embeddings are visual-only; colour prompts use the CLIP embedder.")
 
 
 def load_sentence_transformer(model_name: str, device: str):

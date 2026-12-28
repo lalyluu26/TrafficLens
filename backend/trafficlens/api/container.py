@@ -17,7 +17,7 @@ from ..infra.ai_client import AiBackend, HttpAiClient
 from ..infra.bus import EventBus, build_bus
 from ..infra.storage import ObjectStore, build_store
 from ..infra.vectors import VectorIndex
-from ..nlq.llm import LlmQueryParser
+from ..nlq.llm import DEFAULT_LOCAL_LLM, LlmQueryParser, LocalLlmQueryParser
 from ..nlq.understanding import QueryUnderstanding
 from ..pipeline.messages import EventMessage, ProgressMessage
 from ..repositories.catalog import CameraRepository
@@ -74,11 +74,15 @@ class Container:
             ai=ai or HttpAiClient(settings.ai_service_url, settings.ai_timeout_seconds),
             topology=topology,
         )
-        llm = (
-            LlmQueryParser(settings.llm_base_url, settings.llm_api_key, settings.llm_model, settings.llm_timeout_seconds)
-            if settings.llm_base_url and settings.llm_model
-            else None
-        )
+        llm = None
+        if settings.llm_local:
+            llm = LocalLlmQueryParser(
+                settings.llm_model or DEFAULT_LOCAL_LLM,
+                settings.device,
+                settings.llm_timeout_seconds,
+            )
+        elif settings.llm_base_url and settings.llm_model:
+            llm = LlmQueryParser(settings.llm_base_url, settings.llm_api_key, settings.llm_model, settings.llm_timeout_seconds)
         controller = CameraController(ctx)
         search = SearchService(ctx, QueryUnderstanding(topology, llm))
         trace = TraceService(ctx)

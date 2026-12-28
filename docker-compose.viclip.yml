@@ -23,6 +23,10 @@ services:
     command: ["uvicorn", "viclip_overlay.ai:app", "--host", "0.0.0.0", "--port", "8100", "--workers", "1"]
     environment:
       PYTHONPATH: /opt/overlay
+      # docker-compose.yml defaults to Re-ID + DeepSORT + a 2-class detector; this overlay needs CLIP, ByteTrack and COCO.
+      TL_EMBEDDING_BACKEND: ${TL_EMBEDDING_BACKEND:-clip}
+      TL_TRACKER_BACKEND: ${TL_TRACKER_BACKEND:-bytetrack}
+      TL_DETECTOR_WEIGHTS: ${TL_DETECTOR_WEIGHTS:-/models/yolov8n.pt}
       HF_HUB_OFFLINE: ${HF_HUB_OFFLINE:-0}
       TL_VECTOR_DIM: ${TL_VECTOR_DIM:-768}
       TL_QDRANT_COLLECTION: ${TL_QDRANT_COLLECTION:-tracks_viclip}
@@ -39,6 +43,8 @@ services:
     command: ["uvicorn", "viclip_overlay.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
     environment:
       PYTHONPATH: /opt/overlay
+      # docker-compose.yml defaults to Re-ID + DeepSORT + a 2-class detector; this overlay needs CLIP, ByteTrack and COCO.
+      TL_EMBEDDING_BACKEND: ${TL_EMBEDDING_BACKEND:-clip}
       TL_VECTOR_DIM: ${TL_VECTOR_DIM:-768}
       TL_QDRANT_COLLECTION: ${TL_QDRANT_COLLECTION:-tracks_viclip}
       TL_VICLIP_MODE: ${TL_VICLIP_MODE:-replace}

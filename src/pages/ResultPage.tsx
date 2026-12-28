@@ -36,8 +36,11 @@ export default function ResultPage() {
     location = useLocation(),
     ui = useFeedback(),
     bookmarks = useBookmarkActions();
+  const exactOffset =
+    r?.bestOffsetMs !== undefined ? r.bestOffsetMs / 1000 : (r?.offset ?? 0);
   // Show the thumbnail moment while the verified start is being reconstructed.
-  const initialPosition = (r?.boxesUrl ? r.offset : r?.firstOffset) ?? r?.offset ?? 0;
+  const initialPosition =
+    (r?.boxesUrl ? exactOffset : r?.firstOffset) ?? exactOffset;
   const autoStart = useRef(true);
   const [position, setPosition] = useState(initialPosition),
     [seekRequest, setSeekRequest] = useState(0),
@@ -67,14 +70,14 @@ export default function ResultPage() {
   const src = s.sources.find((v) => v.id === r?.sourceId),
     cam = s.cameras.find((c) => c.id === r?.cameraId),
     m = s.saved.find((m) => m.id === id),
-    start = Math.max(
-      0,
-      Math.min((r?.offset || 0) - 10, firstOffset ?? Infinity),
-    ),
-    end = Math.min(
-      src?.duration || 0,
-      r?.availableUntil || 0,
-      Math.max((r?.offset || 0) + 10, lastOffset ?? 0),
+    start = Math.max(0, Math.min(exactOffset - 10, firstOffset ?? Infinity)),
+    end = Math.max(
+      exactOffset,
+      Math.min(
+        src?.duration || 0,
+        r?.availableUntil || 0,
+        Math.max(exactOffset + 10, lastOffset ?? 0),
+      ),
     );
   const seekTo = (seconds: number) => {
     autoStart.current = false;
@@ -136,7 +139,7 @@ export default function ResultPage() {
   const returnTo =
     (location.state as { returnTo?: string } | null)?.returnTo || "/search";
   const frames = [-10, -5, 0, 5, 10]
-    .map((delta) => ({ offset: r.offset + delta, delta }))
+    .map((delta) => ({ offset: exactOffset + delta, delta }))
     .filter((f) => f.offset >= start && f.offset <= end);
   return (
     <>
