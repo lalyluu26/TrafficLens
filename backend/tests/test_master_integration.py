@@ -37,6 +37,26 @@ def test_reid_model_selection_aligns_qdrant_dimension():
     assert clip.vector_dim == 512
 
 
+def test_reid_linker_enforces_cosine_floor_and_same_vehicle_type():
+    from trafficlens.domain.topology import Edge
+    from trafficlens.pipeline.linking import LinkWeights, TrackSignature, link_score
+
+    edge = Edge("CAM-01", "CAM-02", 5, 75)
+    weights = LinkWeights(0.6, 0.2, 0.0, 0.8, min_appearance=0.7, same_type_only=True)
+    source = TrackSignature("a", "CAM-01", "car", None, 0.0, 0.0, 10.0)
+    target = TrackSignature("b", "CAM-02", "car", None, 0.0, 35.0, 45.0)
+    assert link_score(0.5, 40.0, edge, source, target, weights) == 0.0  # temporal score cannot rescue low cosine
+    score = link_score(0.7, 40.0, edge, source, target, weights)
+    assert score > 0.72
+    motorbike = TrackSignature("c", "CAM-02", "motorcycle", None, 0.0, 35.0, 45.0)
+    assert link_score(0.99, 40.0, edge, source, motorbike, weights) == 0.0
+    # An exact confident plate match is still a hard link even if appearance is weak.
+    plate_weights = LinkWeights(0.6, 0.2, 0.2, 0.8, min_appearance=0.7, same_type_only=True)
+    a = TrackSignature("a", "CAM-01", "car", "51C12345", 0.95, 0.0, 10.0)
+    b = TrackSignature("b", "CAM-02", "car", "51C12345", 0.95, 35.0, 45.0)
+    assert link_score(0.2, 40.0, edge, a, b, plate_weights) >= 0.95
+
+
 @pytest.mark.skipif(os.environ.get("TL_TEST_REAL_REID") != "1",
                     reason="Runs real CNN inference; set TL_TEST_REAL_REID=1 (slow on CPU, fine on GPU).")
 def test_finetuned_reid_checkpoints_load_and_embed():

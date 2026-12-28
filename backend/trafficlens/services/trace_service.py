@@ -47,7 +47,14 @@ class TraceService:
         self.linker = CrossCameraLinker(
             ctx.vectors,
             ctx.topology,
-            LinkWeights(s.link_weight_appearance, s.link_weight_spatiotemporal, s.link_weight_plate, s.plate_confidence),
+            LinkWeights(
+                s.link_weight_appearance,
+                s.link_weight_spatiotemporal,
+                s.link_weight_plate,
+                s.plate_confidence,
+                min_appearance=s.reid_min_similarity if s.embedding_backend == "reid" else 0.0,
+                same_type_only=s.link_same_type_only,
+            ),
         )
 
     def start(self, session: Session, result_id: str, query: str | None = None) -> TraceState:

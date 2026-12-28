@@ -19,6 +19,8 @@ class LinkWeights:
     spatiotemporal: float
     plate: float
     plate_confidence: float
+    min_appearance: float = 0.0  # cosine floor for Re-ID embeddings (0 disables, e.g. CLIP mode)
+    same_type_only: bool = False  # paper's Re-ID query compares only the same vehicle class
 
 
 @dataclass(frozen=True)
@@ -61,18 +63,27 @@ def link_score(
     s_st = spatiotemporal_score(dt, edge)
     if s_st == 0.0:
         return 0.0
+    type_mismatch = bool(a.vehicle_type and b.vehicle_type and a.vehicle_type != b.vehicle_type)
+    if type_mismatch and w.same_type_only:
+        return 0.0
     total = w.appearance * appearance + w.spatiotemporal * s_st
     weight = w.appearance + w.spatiotemporal
+    distance = None
     if a.plate and b.plate and min(a.plate_conf, b.plate_conf) >= w.plate_confidence:
         distance = plate_distance(a.plate, b.plate)
         if distance == 0:
             return max(0.95, (total + w.plate) / (weight + w.plate))
         if distance >= 3:
             return 0.0
-        total += w.plate * (0.5 if distance == 1 else 0.0)
+    # Appearance floor: in Re-ID mode a low cosine from a different vehicle must not be rescued by
+    # a perfect spatiotemporal score (the old CLIP thresholds are on a different scale).
+    if appearance < w.min_appearance:
+        return 0.0
+    if distance == 1:
+        total += w.plate * 0.5
         weight += w.plate
     score = total / weight
-    if a.vehicle_type and b.vehicle_type and a.vehicle_type != b.vehicle_type:
+    if type_mismatch:
         score *= 0.85
     return score
 

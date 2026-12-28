@@ -83,6 +83,11 @@ class Settings(BaseSettings):
     embedding_backend: Literal["clip", "reid"] = "reid"
     reid_model: str = "osnet_x1_0"
     reid_weights: str = "models/osnet_x1_0_mytrained.pth"
+    # Fine-tuned OSNet/MobileNetV2 cosine similarity (master used cosine >= 0.7).  The generic
+    # link/trace thresholds were tuned for CLIP scores, so an explicit appearance floor prevents
+    # spatiotemporal weighting from promoting unrelated vehicles in Re-ID mode.
+    reid_min_similarity: float = Field(default=0.7, ge=0.0, le=1.0)
+    link_same_type_only: bool = True
     # "deepsort": DeepSORT from master (appearance + IoU + Kalman, paper pipeline);
     # "bytetrack": original Lightweight ByteTrack tracker.
     tracker_backend: Literal["bytetrack", "deepsort"] = "deepsort"
