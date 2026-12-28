@@ -37,6 +37,25 @@ def test_reid_model_selection_aligns_qdrant_dimension():
     assert clip.vector_dim == 512
 
 
+def test_multi_shot_similarity_matches_best_views_instead_of_averaging_everything():
+    from trafficlens.infra.vectors import VectorIndex
+    from trafficlens.pipeline.linking import multi_shot_similarity
+
+    query = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+    both_views = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+    one_view_only = [[1.0, 0.0, 0.0], [1.0, 0.0, 0.0]]
+    assert multi_shot_similarity(query, both_views) == pytest.approx(1.0)
+    assert multi_shot_similarity(query, one_view_only) == pytest.approx(0.5)
+    assert multi_shot_similarity(None, both_views) is None
+    assert multi_shot_similarity(query, [[1.0, 0.0]]) is None  # dimension mismatch is ignored safely
+
+    index = VectorIndex.connect(":memory:", "tracks", 3)
+    index.upsert("t1", [0.6, 0.6, 0.0], {"embeddings": both_views})
+    assert index.track_embeddings("t1") == both_views
+    index.upsert("t2", [1.0, 0.0, 0.0], {})
+    assert index.track_embeddings("t2") == [[1.0, 0.0, 0.0]]  # backward-compatible fallback
+
+
 def test_reid_linker_enforces_cosine_floor_and_same_vehicle_type():
     from trafficlens.domain.topology import Edge
     from trafficlens.pipeline.linking import LinkWeights, TrackSignature, link_score

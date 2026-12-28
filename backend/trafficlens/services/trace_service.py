@@ -127,6 +127,10 @@ class TraceService:
         vector = self.ctx.vectors.vector_of(seed.id)
         if vector is None:
             return [(seed, 1.0, "seed")]
+        getter = getattr(self.ctx.vectors, "track_embeddings", None)
+        seed_embeddings = getter(seed.id) if callable(getter) else None
+        if not seed_embeddings:
+            seed_embeddings = [vector]
         repo = TrackRepository(session)
         cameras = CameraRepository(session).ids()
         threshold = self.ctx.settings.trace_threshold
@@ -134,7 +138,9 @@ class TraceService:
         forward: list[tuple[TrackRow, float, str]] = []
         current = signature(seed)
         for _ in range(self.ctx.settings.trace_max_steps):
-            found = self.linker.best_successor(current, vector, cameras, threshold, exclude=visited)
+            found = self.linker.best_successor(
+                current, vector, cameras, threshold, exclude=visited, embeddings=seed_embeddings
+            )
             if not found:
                 break
             row = repo.get(found[0].track_id)
@@ -146,7 +152,9 @@ class TraceService:
         backward: list[tuple[TrackRow, float, str]] = []
         current = signature(seed)
         for _ in range(self.ctx.settings.trace_max_steps):
-            found = self.linker.best_previous(current, vector, cameras, threshold, exclude=visited)
+            found = self.linker.best_previous(
+                current, vector, cameras, threshold, exclude=visited, embeddings=seed_embeddings
+            )
             if not found:
                 break
             row = repo.get(found[0].track_id)

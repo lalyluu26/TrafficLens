@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import numpy as np
+
 from ..domain.topology import Edge, Topology
 from ..infra.vectors import VectorFilter, VectorHit, VectorIndex
 from ..nlq.parser import plate_distance
@@ -38,6 +40,39 @@ def colors_compatible(a: str | None, b: str | None) -> bool:
     return any(a in group and b in group for group in _COLOR_GROUPS)
 
 
+def multi_shot_similarity(
+    query_embeddings: list[list[float]] | None,
+    candidate_embeddings: list[list[float]] | None,
+    *,
+    top_k: int = 2,
+) -> float | None:
+    """Best-view cosine agreement between two tracks' multi-shot appearance banks.
+
+    Instead of comparing only the average embedding (which blurs distinctive details), every
+    stored query view is matched to its best stored candidate view; the mean of the best
+    ``top_k`` query-view scores is the voted appearance score.  Falls back to ``None`` when
+    either side has no multi-shot data (old payloads) so callers can use Qdrant's primary score.
+    """
+    if not query_embeddings or not candidate_embeddings:
+        return None
+    try:
+        q = np.asarray(query_embeddings, dtype=np.float32)
+        c = np.asarray(candidate_embeddings, dtype=np.float32)
+    except (TypeError, ValueError):
+        return None
+    if q.ndim != 2 or c.ndim != 2 or q.shape[1] != c.shape[1] or not q.size or not c.size:
+        return None
+    q_norm = np.linalg.norm(q, axis=1, keepdims=True)
+    c_norm = np.linalg.norm(c, axis=1, keepdims=True)
+    if np.any(q_norm <= 1e-8) or np.any(c_norm <= 1e-8):
+        return None
+    similarities = (q / q_norm) @ (c / c_norm).T
+    per_query = similarities.max(axis=1)  # each query shot picks its best candidate view
+    k = max(1, min(int(top_k), per_query.shape[0]))
+    best = np.sort(per_query)[::-1][:k]
+    return float(best.mean())
+
+
 @dataclass(frozen=True)
 class TrackSignature:
     track_id: str
@@ -50,9 +85,19 @@ class TrackSignature:
     global_id: str | None = None
     color: str | None = None
     color_conf: float = 0.0
+    embeddings: tuple[tuple[float, ...], ...] = ()
 
     @classmethod
     def from_payload(cls, payload: dict) -> "TrackSignature":
+        raw_embeddings = payload.get("embeddings") or []
+        embeddings: list[tuple[float, ...]] = []
+        if isinstance(raw_embeddings, list):
+            for vector in raw_embeddings:
+                if isinstance(vector, (list, tuple)) and vector:
+                    try:
+                        embeddings.append(tuple(float(v) for v in vector))
+                    except (TypeError, ValueError):
+                        continue
         return cls(
             track_id=str(payload["track_id"]),
             camera_id=str(payload["camera_id"]),
@@ -64,6 +109,7 @@ class TrackSignature:
             global_id=payload.get("global_id") or None,
             color=payload.get("color") or None,
             color_conf=float(payload.get("color_conf") or 0.0),
+            embeddings=tuple(embeddings),
         )
 
 
@@ -122,14 +168,26 @@ class CrossCameraLinker:
         self.weights = weights
 
     def best_successor(
-        self, track: TrackSignature, vector: list[float], cameras: list[str], threshold: float, exclude: list[str]
+        self,
+        track: TrackSignature,
+        vector: list[float],
+        cameras: list[str],
+        threshold: float,
+        exclude: list[str],
+        embeddings: list[list[float]] | None = None,
     ) -> tuple[TrackSignature, float] | None:
-        return self._best(track, vector, cameras, threshold, backward=False, exclude=exclude)
+        return self._best(track, vector, cameras, threshold, backward=False, exclude=exclude, embeddings=embeddings)
 
     def best_previous(
-        self, track: TrackSignature, vector: list[float], cameras: list[str], threshold: float, exclude: list[str]
+        self,
+        track: TrackSignature,
+        vector: list[float],
+        cameras: list[str],
+        threshold: float,
+        exclude: list[str],
+        embeddings: list[list[float]] | None = None,
     ) -> tuple[TrackSignature, float] | None:
-        return self._best(track, vector, cameras, threshold, backward=True, exclude=exclude)
+        return self._best(track, vector, cameras, threshold, backward=True, exclude=exclude, embeddings=embeddings)
 
     def _best(
         self,
@@ -139,11 +197,15 @@ class CrossCameraLinker:
         threshold: float,
         backward: bool,
         exclude: list[str],
+        embeddings: list[list[float]] | None = None,
     ) -> tuple[TrackSignature, float] | None:
         edges = (
             self.topology.predecessors(track.camera_id, cameras)
             if backward
             else self.topology.successors(track.camera_id, cameras)
+        )
+        query_embeddings = embeddings if embeddings is not None else (
+            [list(v) for v in track.embeddings] if track.embeddings else None
         )
         best: tuple[TrackSignature, float] | None = None
         for edge in edges:
@@ -161,11 +223,24 @@ class CrossCameraLinker:
                     first_ts_max=track.last_ts + edge.max_seconds,
                     exclude_track_ids=exclude,
                 )
-            hits: list[VectorHit] = self.vectors.search(vector, flt, limit=8)
-            for hit in hits:
-                cand = TrackSignature.from_payload(hit.payload)
+            # The average vector broadens recall, then every stored shot is searched as well so
+            # a candidate cannot be missed just because averaging blurred its best view.
+            primary_hits: list[VectorHit] = self.vectors.search(vector, flt, limit=24)
+            payloads: dict[str, dict] = {h.track_id: h.payload for h in primary_hits}
+            primary_scores: dict[str, float] = {h.track_id: h.score for h in primary_hits}
+            for query in query_embeddings or []:
+                for hit in self.vectors.search(query, flt, limit=12):
+                    payloads.setdefault(hit.track_id, hit.payload)
+            for track_id, payload in payloads.items():
+                cand = TrackSignature.from_payload(payload)
+                appearance = multi_shot_similarity(
+                    query_embeddings,
+                    [list(v) for v in cand.embeddings] if cand.embeddings else None,
+                )
+                if appearance is None:
+                    appearance = primary_scores.get(track_id, 0.0)
                 dt = track.first_ts - cand.last_ts if backward else cand.first_ts - track.last_ts
-                score = link_score(hit.score, dt, edge, track, cand, self.weights)
+                score = link_score(appearance, dt, edge, track, cand, self.weights)
                 if score >= threshold and (best is None or score > best[1]):
                     best = (cand, score)
         return best

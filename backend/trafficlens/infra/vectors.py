@@ -143,6 +143,30 @@ class VectorIndex:
         vector = points[0].vector
         return list(vector) if isinstance(vector, list) else None
 
+    @timed("vector_database", "read_vector")
+    def track_embeddings(self, track_id: str) -> list[list[float]]:
+        """All stored best-shot embeddings of a track (falls back to its primary vector)."""
+        points = self.client.retrieve(
+            self.collection, ids=[point_id(track_id)], with_vectors=True, with_payload=True
+        )
+        if not points:
+            return []
+        point = points[0]
+        payload = point.payload or {}
+        raw = payload.get("embeddings")
+        if isinstance(raw, list) and raw:
+            vectors: list[list[float]] = []
+            for item in raw:
+                if isinstance(item, (list, tuple)) and item:
+                    try:
+                        vectors.append([float(v) for v in item])
+                    except (TypeError, ValueError):
+                        continue
+            if vectors:
+                return vectors
+        vector = point.vector
+        return [list(vector)] if isinstance(vector, list) else []
+
     def delete_run(self, run_id: str) -> None:
         self.client.delete(
             self.collection,

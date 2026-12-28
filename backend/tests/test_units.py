@@ -85,6 +85,7 @@ def test_aggregator_votes_and_expires():
     (track,) = agg.expire("run", 5000)
     assert track.track_id == "r_run_1_7"  # best shot = largest x (highest quality) at 1.5 s
     assert track.color == "white" and track.direction == "ltr" and track.frames == 4
+    assert len(track.embeddings) == 4  # all best shots are kept separately for multi-shot Re-ID
     assert direction_of([[0, 0.5, 0.2], [1, 0.5, 0.8]]) == "down"
 
 

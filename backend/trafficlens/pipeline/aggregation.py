@@ -83,6 +83,7 @@ class FinalTrack:
     motion: str | None = None
     stop_seconds: float = 0.0
     activity: str | None = None
+    embeddings: list[list[float]] = field(default_factory=list)
 
     @property
     def track_id(self) -> str:
@@ -224,6 +225,7 @@ class TrackAggregator:
             quality=round(best.quality, 4),
             direction=direction_of(st.path),
             embedding=mean_vector([v for _, v in st.embeddings]),
+            embeddings=[v for _, v in st.embeddings],
             thumbnail_b64=best.thumbnail_b64,
             path=st.path[-200:],
             motion=motion,

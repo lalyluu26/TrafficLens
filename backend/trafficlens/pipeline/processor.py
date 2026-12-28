@@ -76,6 +76,12 @@ class TrackSink:
             "first_ts": t.first_time.timestamp(),
             "last_ts": t.last_time.timestamp(),
             "best_ts": t.best_time.timestamp(),
+            # Multi-shot feature bank: top quality crops kept separately so linking/trace can
+            # compare best views instead of only the blurred mean vector.
+            "embeddings": [
+                [round(float(v), 6) for v in vec]
+                for vec in (t.embeddings or [t.embedding])
+            ],
         }
         signature = TrackSignature(
             track_id, t.camera_id, t.vehicle_type, t.plate, t.plate_conf,
@@ -83,7 +89,10 @@ class TrackSink:
         )
         with measure("database", "read_cameras", implementation=self.db.engine.dialect.name), self.db.session() as session:
             cameras = list(session.scalars(select(CameraRow.id)))
-        link = self.linker.best_previous(signature, t.embedding, cameras, self.settings.link_threshold, exclude=[track_id])
+        link = self.linker.best_previous(
+            signature, t.embedding, cameras, self.settings.link_threshold, exclude=[track_id],
+            embeddings=t.embeddings or None,
+        )
         global_id, link_score = "g_" + uuid.uuid5(uuid.NAMESPACE_URL, track_id).hex, None
         if link is not None:
             previous, link_score = link
