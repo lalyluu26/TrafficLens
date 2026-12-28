@@ -89,7 +89,9 @@ class Settings(BaseSettings):
     reid_min_similarity: float = Field(default=0.7, ge=0.0, le=1.0)
     link_same_type_only: bool = True
     link_same_color_only: bool = True
-    link_color_min_confidence: float = Field(default=0.35, ge=0.0, le=1.0)
+    # Stored colours already passed color_min_conf and multi-view consensus; keep this low so an
+    # accepted (but low-agreement) colour is still checked by the linker/trace.
+    link_color_min_confidence: float = Field(default=0.2, ge=0.0, le=1.0)
     # "deepsort": DeepSORT from master (appearance + IoU + Kalman, paper pipeline);
     # "bytetrack": original Lightweight ByteTrack tracker.
     tracker_backend: Literal["bytetrack", "deepsort"] = "deepsort"
@@ -98,6 +100,8 @@ class Settings(BaseSettings):
     deepsort_max_iou_distance: float = 0.7
     deepsort_max_cosine_distance: float = 0.2
     image_embed_model: str = "clip-ViT-B-32"
+    foreground_color: bool = True
+    color_min_conf: float = Field(default=0.4, ge=0.0, le=1.0)
     text_embed_model: str = "sentence-transformers/clip-ViT-B-32-multilingual-v1"
     enable_ocr: bool = False
     device: str = "cpu"

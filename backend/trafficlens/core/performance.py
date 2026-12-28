@@ -132,7 +132,7 @@ class Recorder:
                 "detector_confidence", "embedding_backend", "reid_model", "reid_weights",
                 "reid_min_similarity", "link_same_type_only", "link_same_color_only",
                 "link_color_min_confidence", "tracker_backend",
-                "image_embed_model", "text_embed_model", "enable_ocr",
+                "image_embed_model", "foreground_color", "color_min_conf", "text_embed_model", "enable_ocr",
                 "track_timeout_seconds", "track_min_frames", "frame_max_width", "frame_jpeg_quality",
                 "vector_dim", "bus_backend", "storage_backend", "dataset_config", "llm_model", "llm_local"]
         versions = {}

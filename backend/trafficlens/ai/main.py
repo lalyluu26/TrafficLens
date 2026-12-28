@@ -88,6 +88,8 @@ def build_ai_engine(s: Settings) -> InferenceEngine:
         ),
         plate_reader=PaddlePlateReader() if s.enable_ocr else None,
         color_embedder=color_embedder if s.embedding_backend == "reid" else None,
+        foreground_color=s.foreground_color,
+        color_min_conf=s.color_min_conf,
     )
 
 

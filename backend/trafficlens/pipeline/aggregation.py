@@ -47,6 +47,7 @@ class _TrackState:
     type_votes: Counter = field(default_factory=Counter)
     color_votes: Counter = field(default_factory=Counter)
     color_weight: float = 0.0
+    color_samples: list[Observation] = field(default_factory=list)
     plates: list[tuple[str, float]] = field(default_factory=list)
     embeddings: list[tuple[float, list[float]]] = field(default_factory=list)
     best: Observation | None = None
@@ -117,6 +118,12 @@ class TrackAggregator:
         if obs.color:
             state.color_votes[obs.color] += obs.color_conf
             state.color_weight += obs.color_conf
+            # Keep only the best-quality colour views so blurry/occluded frames cannot outvote
+            # a few clear frames (colour consensus is checked when the track finalises).
+            samples = state.__dict__.setdefault("color_samples", [])
+            samples.append(obs)
+            samples.sort(key=lambda item: -item.quality)
+            del samples[self.max_embeddings :]
         if obs.plate:
             state.plates.append((obs.plate, obs.plate_conf))
         if obs.embedding:
@@ -172,7 +179,25 @@ class TrackAggregator:
         best = st.best or max((o for o in (st.first, st.last)), key=lambda o: o.quality)
         vehicle_type, type_weight = st.type_votes.most_common(1)[0]
         color, color_conf = (None, 0.0)
-        if st.color_votes:
+        color_samples = st.__dict__.get("color_samples") or []
+        if color_samples:
+            votes: Counter = Counter()
+            for sample in color_samples:
+                if sample.color:
+                    votes[sample.color] += sample.color_conf * max(sample.quality, 0.001)
+            total = sum(votes.values())
+            top = votes.most_common(2)
+            color, color_conf = (top[0][0], top[0][1] / total) if top else (None, 0.0)
+            if color_conf < 0.6:
+                color = None  # conflicting views -> unknown colour, never an arbitrary label
+            if color:
+                supporting = [s for s in color_samples if s.color == color]
+                weights = [max(s.quality, 0.001) for s in supporting]
+                color_conf *= sum(s.color_conf * w for s, w in zip(supporting, weights)) / max(sum(weights), 1e-6)
+                color_conf = min(1.0, color_conf)
+            else:
+                color_conf = 0.0
+        elif st.color_votes:
             color, weight = st.color_votes.most_common(1)[0]
             color_conf = weight / max(st.color_weight, 1e-6)
         plate, plate_conf = vote_plate(st.plates)
