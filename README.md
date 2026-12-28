@@ -469,7 +469,7 @@ Các test thay YOLO/CLIP bằng mô hình giả xác định (phát hiện khố
 ## Giới hạn đã biết
 
 - Tìm bằng ảnh chọn từ máy chưa được gửi lên backend; ở chế độ backend dùng nút "Tìm cảnh tương tự" trên một kết quả (dùng vector của kết quả đó).
-- Vector ngoại hình dùng CLIP cho cả tìm kiếm ngữ nghĩa và tái nhận diện; có thể thay bằng mô hình Re-ID chuyên biệt (OSNet/FastReID) qua `ImageEmbedder` trong `backend/trafficlens/ai/models.py`.
+- Bộ mặc định hiện đã tích hợp checkpoint/code fine-tune từ `another project/master` (copy vào `backend/models/`): detector YOLO 2 lớp `xe_may`/`o_to` (ánh xạ sang `motorcycle`/`car`), DeepSORT (`backend/trafficlens/ai/deep_sort/`) và Re-ID OSNet x1.0 / MobileNetV2 x1.0 / MobileNetV2-bottle (`backend/trafficlens/ai/reid.py`), chọn qua `TL_EMBEDDING_BACKEND=reid|clip`, `TL_REID_MODEL`, `TL_TRACKER_BACKEND=deepsort|bytetrack`. Khi dùng Re-ID, Qdrant lưu vector ngoại hình OSNet/MobileNetV2 (512/1280 chiều, tự đồng bộ `TL_VECTOR_DIM`), còn màu xe vẫn phân loại zero-shot bằng CLIP; phần mô tả mở không xếp hạng ngữ nghĩa trong chế độ Re-ID (đặt `TL_EMBEDDING_BACKEND=clip` để quay lại CLIP như cũ). Detector 2 lớp chỉ phát hiện ô tô và xe máy; đặt `TL_DETECTOR_WEIGHTS=yolov8n.pt` nếu cần bus/truck/người.
 - Màu xe phân loại zero-shot bằng CLIP; OCR biển số chạy trên ảnh cắt của xe (chưa có bộ phát hiện biển số riêng) nên độ chính xác phụ thuộc góc quay.
 - Trạng thái giao diện (`ui`, `search`, lịch sử) là một người dùng, đúng như hợp đồng `AppState` của frontend. API chạy một worker để giữ thứ tự cập nhật tiến độ.
 - Trên CPU, nên giữ `TL_SAMPLE_FPS` = 1–2 và 2–3 camera Streaming cùng lúc. Phát hiện thêm người làm tăng số ảnh cắt phải chạy CLIP ở cảnh đông người.

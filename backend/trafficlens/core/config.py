@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -72,8 +73,23 @@ class Settings(BaseSettings):
     ai_batch_size: int = 16  # frames per /v1/detect request
     ai_retries: int = 3  # attempts per request before the chunk is reported as failed
     ai_retry_backoff_seconds: float = 2.0
-    detector_weights: str = "yolov8n.pt"
-    detector_confidence: float = 0.35
+    # Fine-tuned YOLOv5n detector from another project/master (2 classes xe_may/o_to); its class
+    # names are mapped to TrafficLens' canonical car/motorcycle vocabulary. Set to yolov8n.pt to
+    # use the generic COCO detector instead.
+    detector_weights: str = "models/yolo_weight.pt"
+    detector_confidence: float = 0.4
+    # "reid": index/link/search tracks with the fine-tuned vehicle Re-ID model (OSNet/MobileNetV2);
+    # CLIP is still loaded for zero-shot colour classification. "clip": original CLIP embedding.
+    embedding_backend: Literal["clip", "reid"] = "reid"
+    reid_model: str = "osnet_x1_0"
+    reid_weights: str = "models/osnet_x1_0_mytrained.pth"
+    # "deepsort": DeepSORT from master (appearance + IoU + Kalman, paper pipeline);
+    # "bytetrack": original Lightweight ByteTrack tracker.
+    tracker_backend: Literal["bytetrack", "deepsort"] = "deepsort"
+    deepsort_max_age: int = 12
+    deepsort_n_init: int = 3
+    deepsort_max_iou_distance: float = 0.7
+    deepsort_max_cosine_distance: float = 0.2
     image_embed_model: str = "clip-ViT-B-32"
     text_embed_model: str = "sentence-transformers/clip-ViT-B-32-multilingual-v1"
     enable_ocr: bool = False
@@ -114,6 +130,33 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 20.0
     search_limit: int = 120
     semantic_min_score: float = 0.18
+
+    @model_validator(mode="after")
+    def _align_reid_vector_dim(self) -> "Settings":
+        """Keep the Qdrant collection dimension in sync with the selected Re-ID checkpoint."""
+        if self.embedding_backend == "reid":
+            defaults = {
+                "osnet_x1_0": "models/osnet_x1_0_mytrained.pth",
+                "mobilenetv2_x1_0": "models/mobilenetv2_x1_0_mytrained.pth",
+                "mobilenetv2_bottle": "models/embedding_model.pth",
+            }
+            name = (self.reid_model or "").strip().lower().replace("-", "_")
+            weights = (self.reid_weights or "").lower()
+            if not name:
+                if "embedding_model" in weights or "bottleneck" in weights:
+                    name = "mobilenetv2_bottle"
+                elif "mobilenet" in weights:
+                    name = "mobilenetv2_x1_0"
+                else:
+                    name = "osnet_x1_0"
+            # Choosing only TL_REID_MODEL=... should pick the matching bundled checkpoint.
+            if "reid_weights" not in self.model_fields_set and name in defaults:
+                self.reid_weights = defaults[name]
+                self.reid_model = name
+            elif "reid_model" not in self.model_fields_set and "reid_weights" not in self.model_fields_set:
+                self.reid_model = name
+            self.vector_dim = 1280 if name in ("mobilenetv2_x1_0", "mobilenetv2_bottle") else 512
+        return self
 
 
 @lru_cache

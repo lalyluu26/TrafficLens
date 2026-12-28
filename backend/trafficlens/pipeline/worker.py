@@ -64,7 +64,9 @@ class RunWorker:
         self.last_error = None
         self.last_success = None
         self.signature = (settings.sample_fps, settings.detector_weights, settings.image_embed_model,
-                          settings.enable_ocr, version("trackers"), version("supervision"), version("numpy"))
+                          settings.embedding_backend, settings.reid_model, settings.reid_weights,
+                          settings.tracker_backend, settings.enable_ocr,
+                          version("trackers"), version("supervision"), version("numpy"))
 
     @timed("pipeline", "worker_request", identify_arg=1)
     def process(self, raw):

@@ -129,7 +129,8 @@ class Recorder:
         s = get_settings()
         keys = ["sample_fps", "ai_batch_size", "spark_max_offsets_per_trigger",
                 "spark_trigger_seconds", "offline_speed", "device", "detector_weights",
-                "detector_confidence", "image_embed_model", "text_embed_model", "enable_ocr",
+                "detector_confidence", "embedding_backend", "reid_model", "reid_weights",
+                "tracker_backend", "image_embed_model", "text_embed_model", "enable_ocr",
                 "track_timeout_seconds", "track_min_frames", "frame_max_width", "frame_jpeg_quality",
                 "vector_dim", "bus_backend", "storage_backend", "dataset_config", "llm_model"]
         versions = {}

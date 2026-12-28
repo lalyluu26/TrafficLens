@@ -281,6 +281,13 @@ class SearchService:
             tracks = [t for t in tracks if distance.get(t.id, 9) <= 1]
             scores = {t.id: (1.0 - 0.2 * distance[t.id]) * max(t.plate_conf, 0.5) for t in tracks}
         if parsed.semantic_text and tracks:
+            if self.ctx.settings.embedding_backend == "reid":
+                # In Re-ID mode the vector collection stores fine-tuned vehicle appearance vectors
+                # (OSNet/MobileNetV2), not CLIP text vectors; attribute filters still apply.
+                parsed.notes.append(
+                    "Đang dùng vector Re-ID (OSNet/MobileNetV2) nên phần mô tả mở không xếp hạng ngữ nghĩa; hiển thị theo thuộc tính."
+                )
+                return tracks, scores
             unavailable = "AI service chưa sẵn sàng; chỉ lọc theo thuộc tính, chưa xếp hạng ngữ nghĩa."
             if prepared is not None and prepared.vector is not None:
                 vector = prepared.vector

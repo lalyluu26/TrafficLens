@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# AI inference service: YOLOv8 + ByteTrack + CLIP (+ optional PaddleOCR).
+# AI inference service: fine-tuned YOLO/DeepSORT/OSNet (master checkpoints) + CLIP colour + optional OCR.
 FROM python:3.11-slim
 ARG TORCH_INDEX=https://download.pytorch.org/whl/cpu
 ARG WITH_OCR=false
@@ -22,5 +22,6 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     && if [ "$WITH_OCR" = "true" ]; then pip install -r requirements/ocr.txt; fi
 COPY trafficlens trafficlens
 COPY config config
+COPY models models
 EXPOSE 8100
 CMD ["uvicorn", "trafficlens.ai.main:app", "--host", "0.0.0.0", "--port", "8100", "--workers", "1"]

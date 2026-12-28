@@ -1,0 +1,124 @@
+"""Integration checks for the fine-tuned models/code imported from ``another project/master``."""
+
+from __future__ import annotations
+
+import base64
+import os
+
+import cv2
+import numpy as np
+import pytest
+
+from trafficlens.ai.engine import InferenceEngine, TrackerFactory
+from trafficlens.core.config import Settings
+from trafficlens.domain.vocabulary import canonical_vehicle_name
+
+
+def test_master_detector_class_names_map_to_trafficlens_vocabulary():
+    assert canonical_vehicle_name("xe_may") == "motorcycle"
+    assert canonical_vehicle_name("o_to") == "car"
+    assert canonical_vehicle_name("o to") == "car"
+    assert canonical_vehicle_name("ô tô") == "car"
+    assert canonical_vehicle_name("motorcycle") == "motorcycle"
+    assert canonical_vehicle_name("person") == "person"
+    assert canonical_vehicle_name("unknown_sign") is None
+
+
+def test_reid_model_selection_aligns_qdrant_dimension():
+    osnet = Settings(embedding_backend="reid", reid_model="osnet_x1_0", reid_weights="models/osnet_x1_0_mytrained.pth")
+    assert osnet.vector_dim == 512
+    mobile = Settings(
+        embedding_backend="reid",
+        reid_model="mobilenetv2_x1_0",
+        reid_weights="models/mobilenetv2_x1_0_mytrained.pth",
+    )
+    assert mobile.vector_dim == 1280
+    clip = Settings(embedding_backend="clip", vector_dim=512, reid_model="mobilenetv2_x1_0")
+    assert clip.vector_dim == 512
+
+
+@pytest.mark.skipif(os.environ.get("TL_TEST_REAL_REID") != "1",
+                    reason="Runs real CNN inference; set TL_TEST_REAL_REID=1 (slow on CPU, fine on GPU).")
+def test_finetuned_reid_checkpoints_load_and_embed():
+    pytest.importorskip("torch")
+    from trafficlens.ai.models import resolve_weight_path
+    from trafficlens.ai.reid import REID_FEATURE_DIMS, ReIDEmbedder
+
+    image = np.full((80, 160, 3), 120, dtype=np.uint8)
+    for model_name, path in (
+        ("osnet_x1_0", "models/osnet_x1_0_mytrained.pth"),
+        ("mobilenetv2_x1_0", "models/mobilenetv2_x1_0_mytrained.pth"),
+        ("mobilenetv2_bottle", "models/embedding_model.pth"),
+    ):
+        embedder = ReIDEmbedder(model_name, str(resolve_weight_path(path)), "cpu")
+        vectors = embedder.embed_images([image, image])
+        assert embedder.dim == REID_FEATURE_DIMS[model_name]
+        assert vectors.shape == (2, embedder.dim)
+        assert np.allclose(np.linalg.norm(vectors, axis=1), 1.0, atol=1e-4)
+        assert float(vectors[0] @ vectors[1]) > 0.99
+
+
+def test_deepsort_tracker_adapter_requires_and_uses_embeddings():
+    pytest.importorskip("numpy")
+    from trafficlens.ai.deepsort_tracker import DeepSortTracker
+
+    tracker = DeepSortTracker(max_age=12, n_init=2, max_cosine_distance=0.2)
+    box = (10.0, 20.0, 110.0, 100.0)
+    vec = np.ones(16, dtype=np.float32) / 4.0
+    seen: list[int] = []
+    for frame in range(4):
+        tracked = tracker.update_detections(
+            [("car", 0.9, (box[0] + frame * 3, box[1], box[2] + frame * 3, box[3]))],
+            timestamp=float(frame),
+            embeddings=np.stack([vec]),
+        )
+        seen.extend(item[0] for item in tracked)
+        assert all(item[1] == "car" and len(item[4]) == 16 for item in tracked)
+    assert seen and len(set(seen)) == 1  # same appearance keeps the same local track id
+    with pytest.raises(ValueError, match="one pre-computed embedding"):
+        tracker.update_detections([("car", 0.9, box)], timestamp=5.0, embeddings=None)
+
+
+def test_engine_deepsort_with_separate_reid_and_colour_spaces():
+    pytest.importorskip("numpy")
+    from fakes import BlobDetector, ColorEmbedder, ColorTextEmbedder
+
+    class AppearanceEmbedder:
+        def embed_images(self, images):
+            rows = []
+            for image in images:
+                value = float(np.mean(image)) / 255.0
+                vec = np.zeros(64, dtype=np.float32)
+                vec[0] = value
+                vec[1] = 1.0 - value
+                rows.append(vec / max(float(np.linalg.norm(vec)), 1e-6))
+            return np.stack(rows)
+
+        def embed_prompts(self, prompts):
+            raise AssertionError("Re-ID embedder must not be used for CLIP colour prompts")
+
+    engine = InferenceEngine(
+        BlobDetector(),
+        AppearanceEmbedder(),
+        ColorTextEmbedder(),
+        TrackerFactory(1, 3.0, backend="deepsort", n_init=2),
+        color_embedder=ColorEmbedder(),
+    )
+    frames = []
+    for i in range(4):
+        image = np.zeros((180, 320, 3), dtype=np.uint8)
+        x = 20 + i * 15
+        cv2.rectangle(image, (x, 60), (x + 90, 130), (255, 255, 255), -1)
+        ok, buf = cv2.imencode(".jpg", image)
+        assert ok
+        frames.append({
+            "runId": "run-master",
+            "frameNo": i,
+            "offsetMs": i * 1000,
+            "jpegB64": base64.b64encode(buf.tobytes()).decode(),
+        })
+    output = engine.detect(frames)
+    crops = [det["crop"] for frame in output for det in frame["detections"] if det.get("crop")]
+    assert crops, "DeepSORT should confirm and describe a vehicle after n_init frames"
+    assert len(crops[0]["embedding"]) == 64  # Re-ID appearance space
+    assert crops[0]["color"] == "white" and crops[0]["colorConf"] > 0  # CLIP colour space

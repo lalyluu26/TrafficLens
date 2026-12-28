@@ -68,25 +68,17 @@ class LocalAiAdapter:
 
 
 def build_real_ai(settings: Settings) -> LocalAiAdapter:
-    from trafficlens.ai.engine import InferenceEngine, TrackerFactory
-    from trafficlens.ai.models import ClipImageEmbedder, MultilingualTextEmbedder, PaddlePlateReader, YoloDetector
+    from trafficlens.ai.main import build_ai_engine
 
     logger.info(
-        "Đang nạp model AI thật trên %s: %s, %s, %s",
+        "Đang nạp model AI thật trên %s: detector=%s, embedding=%s (%s), tracker=%s",
         settings.device,
         settings.detector_weights,
-        settings.image_embed_model,
-        settings.text_embed_model,
+        settings.embedding_backend,
+        settings.reid_model if settings.embedding_backend == "reid" else settings.image_embed_model,
+        settings.tracker_backend,
     )
-    plate_reader = PaddlePlateReader() if settings.enable_ocr else None
-    engine = InferenceEngine(
-        detector=YoloDetector(settings.detector_weights, settings.detector_confidence, settings.device),
-        image_embedder=ClipImageEmbedder(settings.image_embed_model, settings.device),
-        text_embedder=MultilingualTextEmbedder(settings.text_embed_model, settings.device),
-        tracker_factory=TrackerFactory(settings.sample_fps, settings.track_timeout_seconds),
-        plate_reader=plate_reader,
-    )
-    return LocalAiAdapter(engine)
+    return LocalAiAdapter(build_ai_engine(settings))
 
 
 def build_fake_ai(settings: Settings) -> LocalAiAdapter:

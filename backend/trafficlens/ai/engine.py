@@ -57,13 +57,38 @@ def overlap_of(inner, outer) -> float:
 
 
 class TrackerFactory:
-    """ByteTrack (two-stage association of high/low confidence detections), Roboflow ``trackers``."""
+    """Creates per-run trackers: DeepSORT (master pipeline) or ByteTrack (original TrafficLens)."""
 
-    def __init__(self, fps: int, lost_seconds: float) -> None:
+    def __init__(
+        self,
+        fps: int,
+        lost_seconds: float,
+        *,
+        backend: str = "bytetrack",
+        max_age: int = 12,
+        n_init: int = 3,
+        max_iou_distance: float = 0.7,
+        max_cosine_distance: float = 0.2,
+    ) -> None:
         self.fps = fps
         self.lost_seconds = lost_seconds
+        self.backend = backend
+        self.max_age = max_age
+        self.n_init = n_init
+        self.max_iou_distance = max_iou_distance
+        self.max_cosine_distance = max_cosine_distance
 
     def create(self):
+        if self.backend == "deepsort":
+            from .deepsort_tracker import DeepSortTracker
+
+            return DeepSortTracker(
+                camera_id="cam",
+                max_age=self.max_age,
+                n_init=self.n_init,
+                max_iou_distance=self.max_iou_distance,
+                max_cosine_distance=self.max_cosine_distance,
+            )
         from trackers import ByteTrackTracker
 
         return ByteTrackTracker(
@@ -76,7 +101,10 @@ class TrackerFactory:
 
 
 @timed("tracking", "update")
-def update_tracker(tracker, detections: list[Detection], timestamp: float):
+def update_tracker(tracker, detections: list[Detection], timestamp: float, embeddings=None):
+    if getattr(tracker, "needs_embeddings", False):
+        return tracker.update_detections(detections, timestamp, embeddings)
+
     import supervision as sv
 
     if detections:
@@ -112,9 +140,13 @@ class InferenceEngine:
         max_embeddings: int = 6,
         improvement: float = 1.15,
         idle_seconds: float = 900,
+        color_embedder: ImageEmbedder | None = None,
     ) -> None:
         self.detector = detector
+        # Appearance space used for track vectors / Qdrant / cross-camera linking.
         self.image_embedder = image_embedder
+        # CLIP space used only for zero-shot colour labels; may equal image_embedder in clip mode.
+        self.color_embedder = color_embedder or image_embedder
         self.text_embedder = text_embedder
         self.tracker_factory = tracker_factory
         self.plate_reader = plate_reader
@@ -124,8 +156,8 @@ class InferenceEngine:
         self._runs: dict[str, _RunState] = {}
         self._lock = threading.Lock()
         self._color_names = list(COLOR_PROMPTS)
-        self._color_vectors = image_embedder.embed_prompts([COLOR_PROMPTS[c] for c in self._color_names])
-        self._person_color_vectors = image_embedder.embed_prompts([PERSON_COLOR_PROMPTS[c] for c in self._color_names])
+        self._color_vectors = self.color_embedder.embed_prompts([COLOR_PROMPTS[c] for c in self._color_names])
+        self._person_color_vectors = self.color_embedder.embed_prompts([PERSON_COLOR_PROMPTS[c] for c in self._color_names])
 
     # ------------------------------------------------------------------ public API
     @timed("ai", "batch", count_arg=1, identify_arg=1)
@@ -134,17 +166,28 @@ class InferenceEngine:
         out: list[dict[str, Any]] = []
         with self._lock:  # trackers are stateful and must see frames in order
             self._evict()
-            pending: list[tuple[dict[str, Any], np.ndarray]] = []
+            pending: list[tuple[dict[str, Any], np.ndarray, np.ndarray | None]] = []
             for frame in frames:
                 image = decode(frame["jpegB64"])
                 state = self._state(frame["runId"])
+                timestamp = int(frame["offsetMs"]) / 1000.0
                 with context(**identity(frame)):
                     with measure("detection", "detect", implementation=type(self.detector).__name__, input_count=1, unit="frames"):
                         found = without_riders(self.detector.detect(image))
-                    tracked = update_tracker(state.tracker, found, int(frame["offsetMs"]) / 1000.0)
+                    embeddings = None
+                    if getattr(state.tracker, "needs_embeddings", False):
+                        # DeepSORT's matching cascade needs one appearance vector per detection.
+                        crops = [crop_box(image, det[2], pad=0.0) for det in found]
+                        if crops:
+                            with measure("image_embedding", "embed", implementation=type(self.image_embedder).__name__,
+                                         input_count=len(crops), unit="crops"):
+                                embeddings = self.image_embedder.embed_images(crops)
+                    tracked = update_tracker(state.tracker, found, timestamp, embeddings)
                 h, w = image.shape[:2]
                 detections = []
-                for track_no, cls, conf, box in tracked:
+                for item in tracked:
+                    track_no, cls, conf, box = item[:4]
+                    vector = item[4] if len(item) > 4 else None
                     det: dict[str, Any] = {
                         "trackNo": track_no,
                         "cls": cls,
@@ -155,7 +198,7 @@ class InferenceEngine:
                     if self._should_embed(state, track_no, det["quality"]):
                         crop = crop_box(image, box)
                         if crop.size:
-                            pending.append((det, crop))
+                            pending.append((det, crop, vector))
                     detections.append(det)
                 out.append({"runId": frame["runId"], "frameNo": frame["frameNo"], "offsetMs": frame["offsetMs"],
                             "detections": detections, "width": w, "height": h})
@@ -202,16 +245,30 @@ class InferenceEngine:
         state.embeddings[track_no] = count + 1
         return True
 
-    def _describe(self, pending: list[tuple[dict[str, Any], np.ndarray]]) -> None:
+    def _describe(self, pending: list[tuple[dict[str, Any], np.ndarray, np.ndarray | None]]) -> None:
         if not pending:
             return
-        with measure("image_embedding", "embed", implementation=type(self.image_embedder).__name__, input_count=len(pending), unit="crops"):
-            vectors = self.image_embedder.embed_images([crop for _, crop in pending])
-        person = np.array([det["cls"] == "person" for det, _ in pending])[:, None]
-        sims = np.where(person, vectors @ self._person_color_vectors.T, vectors @ self._color_vectors.T) * 100.0
+        # Reuse DeepSORT's per-frame appearance vectors where available; embed only the rest.
+        missing = [index for index, (_, _, vector) in enumerate(pending) if vector is None]
+        computed: dict[int, np.ndarray] = {}
+        if missing:
+            with measure("image_embedding", "embed", implementation=type(self.image_embedder).__name__, input_count=len(missing), unit="crops"):
+                embedded = self.image_embedder.embed_images([pending[index][1] for index in missing])
+            computed = {index: embedded[offset] for offset, index in enumerate(missing)}
+        vectors = np.stack([
+            vector if vector is not None else computed[index]
+            for index, (_, _, vector) in enumerate(pending)
+        ]).astype(np.float32)
+        if self.color_embedder is self.image_embedder:
+            color_vectors = vectors
+        else:
+            with measure("image_embedding", "embed", implementation=type(self.color_embedder).__name__, input_count=len(pending), unit="crops"):
+                color_vectors = self.color_embedder.embed_images([crop for _, crop, _ in pending])
+        person = np.array([det["cls"] == "person" for det, _, _ in pending])[:, None]
+        sims = np.where(person, color_vectors @ self._person_color_vectors.T, color_vectors @ self._color_vectors.T) * 100.0
         probs = np.exp(sims - sims.max(axis=1, keepdims=True))
         probs /= probs.sum(axis=1, keepdims=True)
-        for (det, crop), vector, p in zip(pending, vectors, probs, strict=True):
+        for (det, crop, _), vector, p in zip(pending, vectors, probs, strict=True):
             best = int(np.argmax(p))
             info: dict[str, Any] = {
                 "embedding": [round(float(v), 6) for v in vector],
