@@ -92,6 +92,8 @@ class DualParsedQuery(ParsedQuery):
     _relation: Relation | None = PrivateAttr(default=None)
     _turn: str | None = PrivateAttr(default=None)
     _answer: object | None = PrivateAttr(default=None)  # filled by search.py with the pairs that were found
+    _route: list[str] | None = PrivateAttr(default=None)  # cameras in the order of the question (journey.py) …
+    _journeys: tuple | None = PrivateAttr(default=None)  # … and the vehicles that followed it
 
 
 # ------------------------------------------------------------------------------------------------------------- words

@@ -18,6 +18,7 @@ from trafficlens.schemas.state import SearchState
 from . import store
 from .config import DualSettings
 from .evidence import Evidence
+from .journey import RouteSearch, name_cameras, take_route
 from .relation import TURN_LABELS_VI, DualParsedQuery, parse_relation, take_turn
 from .search import Answer, PairSearch, Scope
 
@@ -35,14 +36,22 @@ def install_understanding() -> None:
         aliases = self.topology.aliases()  # the same gazetteer as the original method
         for camera_id, name in cameras.items():
             aliases.setdefault(norm(name), camera_id)
+        text = name_cameras(text, cameras)
+        route, without_route = take_route(text, aliases, cameras)
         pair = parse_relation(RuleBasedParser(aliases, list(cameras)), text, now)
         if pair is not None:
+            if route:
+                pair.notes.append("Chưa kết hợp được quan hệ giữa hai đối tượng với thứ tự camera; đã tìm ở tất cả camera trong câu hỏi.")
             return pair
-        turn, rest = take_turn(text)
-        if turn is None:
+        turn, rest = take_turn(without_route)
+        if turn is None and not route:
             return parse(self, text, now, cameras)
         parsed = DualParsedQuery.model_validate(parse(self, rest, now, cameras).model_dump())
         parsed._turn = turn
+        if route:
+            parsed._route = parsed.filters.cameras = route
+            parsed.intent = "trace" if parsed.intent == "search" else parsed.intent  # the UI offers "Xem lộ trình"
+            parsed.notes.append(f"Thứ tự camera: {' → '.join(cameras.get(c, c) for c in route)}.")
         return parsed
 
     QueryUnderstanding.parse = _parse
@@ -190,6 +199,7 @@ def install_container(settings: DualSettings) -> None:
         ctx = container.ctx
         store.attach(ctx.vectors, store.BranchIndex(store.connect(ctx.vectors, s.qdrant_url), settings.collections, s.vector_dim, settings.encoder_dim))
         container.search.dual = PairSearch(ctx, settings)
+        container.search.route = RouteSearch(ctx, container.trace.linker)
         container.evidence = Evidence(ctx)
         return container
 

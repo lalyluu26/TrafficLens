@@ -21,7 +21,7 @@ from fakes import EngineAi  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 import scene  # noqa: E402
-from dualbranch_overlay import ingest, linking, routes, services  # noqa: E402
+from dualbranch_overlay import ingest, journey, linking, routes, services  # noqa: E402
 from dualbranch_overlay.config import DualSettings  # noqa: E402
 
 
@@ -33,12 +33,14 @@ def hooked_attributes():
     from trafficlens.pipeline.linking import CrossCameraLinker
     from trafficlens.services.results import ResultMapper
     from trafficlens.services.search_service import SearchService
+    from trafficlens.services.trace_service import TraceService
 
     return [
         (engine, "without_riders"), (engine, "update_tracker"), (engine, "crop_box"), (engine, "decode"),
         (processor.BatchProcessor, "_observe"), (processor.TrackSink, "_write_one"), (aggregation.TrackAggregator, "_build"),
         (CrossCameraLinker, "_best"), (QueryUnderstanding, "parse"), (SearchService, "prepare"),
         (SearchService, "_text_candidates"), (SearchService, "execute"), (ResultMapper, "load"), (ResultMapper, "boxes"), (Container, "build"),
+        (TraceService, "start"),
     ]
 
 
@@ -58,6 +60,7 @@ def overlay(dual, monkeypatch) -> DualSettings:
     services.install_search()
     services.install_results()
     services.install_container(dual)
+    journey.install()
     return dual
 
 

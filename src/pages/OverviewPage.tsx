@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTrafficLens } from "../hooks/useTrafficLens";
 import { service } from "../services";
@@ -22,7 +23,8 @@ export default function OverviewPage() {
     navigate = useNavigate(),
     d = useCameraDialogs(),
     ui = useFeedback(),
-    history = useSearchHistory();
+    history = useSearchHistory(),
+    [question, setQuestion] = useState("");
   const upload = () => {
       navigate("/manage/videos");
       d.upload();
@@ -32,7 +34,7 @@ export default function OverviewPage() {
         async () => {
           await service.command({
             type: "search.update",
-            patch: { mode: "text", query: "xe tải màu trắng" },
+            patch: { mode: "text", query: question.trim() || "xe tải màu trắng" },
           });
           await service.command({ type: "search.execute", history: true });
           navigate("/search");
@@ -101,13 +103,26 @@ export default function OverviewPage() {
           <h2>Bạn đang tìm cảnh nào?</h2>
           <p>Thử mô tả phương tiện hoặc khung cảnh trong video.</p>
         </div>
-        <div className="quick-input">
+        <form
+          className="quick-input"
+          onSubmit={(e) => {
+            e.preventDefault();
+            quick();
+          }}
+        >
           <Icon name="search" />
-          <span>Xe tải màu trắng đi qua giao lộ</span>
-          <Button variant="primary" onClick={quick}>
+          <input
+            type="text"
+            className="quick-query"
+            aria-label="Mô tả cảnh cần tìm"
+            placeholder="Xe tải màu trắng đi qua giao lộ"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+          />
+          <Button variant="primary" type="submit">
             Thử tìm kiếm
           </Button>
-        </div>
+        </form>
       </section>
       <div className="section-head">
         <div>

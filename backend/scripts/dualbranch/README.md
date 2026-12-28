@@ -82,6 +82,14 @@ Commit `19a4fa4270891ad3eda6b3ccfa2f03c86ac7405e` cộng overlay này (chưa com
 - Tỉ lệ xe rẽ thật bị bỏ sót với ±25°: chưa có nhãn hướng rẽ.
 - Thời gian xử lý trên stack Docker khi có file `.pt`. Hai mạng mới làm worker chậm thêm.
 
+## Thứ tự camera (`journey.py`)
+
+- **Câu "A rồi đến B"**: "xe buýt ở camera A rồi đến camera B", "từ giao lộ A đến đại lộ B", "ở B sau khi qua A". Kết quả là các xe ở camera đầu nối được sang camera sau, theo đúng thứ tự và cửa sổ thời gian di chuyển trong `dataset.yaml`; thẻ kết quả ghi thời gian đến nơi, nút "Xem lộ trình" mở A → B. "A và B" vẫn là tìm ở cả hai camera. Ngày, giờ và bộ lọc camera áp dụng cho camera đầu.
+- **Truy vết**: nhiều track ở B có thể cùng nối về một track ở A và chung `global_id`; bản gốc liệt kê tất cả nên lộ trình lặp B, B, B. Giờ mỗi lần xe qua một camera chỉ giữ track khớp nhất, bước kế tiếp luôn ở camera khác. Dữ liệu đã lưu không đổi, không cần "Xử lý lại".
+- Chưa kết hợp thứ tự camera với quan hệ hai đối tượng trong cùng một câu.
+
+Thử trên hai video ga An Phú → ga Thảo Điền (2026-12-27, stack `trafficlens-vntest`, chưa có bộ mã hoá huấn luyện): 39/39 lượt xe buýt không còn lặp camera. Câu hỏi trên 648 xe máy mất khoảng 11 giây. Xem ảnh 20 cặp mà ba câu hỏi trả về: khoảng 7 cặp đúng cùng một xe (xe buýt 4/6, xe máy 3/8, ô tô 0/6; do Claude xem, chưa có người kiểm lại). Thứ tự camera đúng không có nghĩa là đúng xe.
+
 ## Cần biết
 
 - "Trước" và "sau" tính theo hướng chạy của xe mốc trong ảnh; mốc đứng yên thì theo chủ thể, cả hai đứng yên thì theo hướng nhìn của camera. Khoảng cách tính bằng cỡ vật trong ảnh, không phải mét.

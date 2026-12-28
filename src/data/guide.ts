@@ -21,7 +21,7 @@ export const guideGroups: GuideGroup[] = [
       [
         "Tra cứu video / Thử tìm kiếm",
         "Trang Tra cứu thông minh",
-        "Mở trang tìm kiếm; Thử tìm kiếm thực hiện câu gợi ý đã chọn.",
+        "Mở trang tìm kiếm; Thử tìm kiếm tìm theo mô tả vừa nhập, để trống thì dùng câu gợi ý.",
       ],
       [
         "Xem tất cả camera",

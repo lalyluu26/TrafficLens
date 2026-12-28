@@ -426,6 +426,9 @@ main#main {
   gap: 20px;
   margin-bottom: 26px;
 }
+.page-head > .actions {
+  flex-shrink: 0;
+}
 .eyebrow {
   color: var(--teal);
   font-size: 0.69rem;
@@ -3101,11 +3104,20 @@ main#main,
   color: #91aa9a;
   flex-shrink: 0;
 }
-.quick-input > span {
+.overview-quick .quick-input > input.quick-query[type="text"] {
   font-size: 0.84rem;
-  color: #879b91;
   min-width: 0;
+  min-height: 38px;
   flex: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  box-shadow: none;
+}
+.quick-input:has(input:focus-visible) {
+  outline: 3px solid #66b8aa;
+  outline-offset: 2px;
 }
 .quick-input .btn {
   font-size: 0.78rem;
@@ -4116,7 +4128,7 @@ main#main,
   .overview-quick h2 {
     font-size: 1.15rem;
   }
-  .quick-input > span {
+  .overview-quick .quick-input > input.quick-query[type="text"] {
     font-size: 0.76rem;
   }
   .quick-input .btn {
@@ -4398,9 +4410,8 @@ main#main,
     padding: 12px;
     gap: 10px;
   }
-  .quick-input > span {
+  .overview-quick .quick-input > input.quick-query[type="text"] {
     font-size: 0.78rem;
-    flex: 1;
     line-height: 1.5;
   }
   .quick-input > .btn {

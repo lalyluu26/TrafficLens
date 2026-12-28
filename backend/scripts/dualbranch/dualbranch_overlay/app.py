@@ -11,7 +11,7 @@ import logging
 
 from trafficlens.core.config import get_settings
 
-from . import linking, routes, services
+from . import journey, linking, routes, services
 from .config import DualSettings
 
 settings = DualSettings()
@@ -20,6 +20,7 @@ services.install_understanding()
 services.install_search()
 services.install_results()
 services.install_container(settings)
+journey.install()
 if settings.vote:
     linking.install_voting(settings)  # trace (services/trace_service.py)
 app = base.app
