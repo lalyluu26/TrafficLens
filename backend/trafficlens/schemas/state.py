@@ -69,6 +69,7 @@ class SearchResult(ApiModel):
     camera_id: str
     title: str
     offset: int
+    best_offset_ms: int | None = optional()
     available_until: int
     indexed_until: int
     time: str

@@ -68,6 +68,8 @@ export interface SearchResult {
   cameraId: string;
   title: string;
   offset: number;
+  /** Exact best-shot timestamp in milliseconds when provided by the backend. */
+  bestOffsetMs?: number;
   availableUntil: number;
   indexedUntil: number;
   time: string;

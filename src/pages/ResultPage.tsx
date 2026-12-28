@@ -27,25 +27,32 @@ export default function ResultPage() {
     location = useLocation(),
     ui = useFeedback(),
     bookmarks = useBookmarkActions();
-  const [position, setPosition] = useState(r?.offset || 0),
+  const exactOffset = r
+    ? (r.bestOffsetMs !== undefined ? r.bestOffsetMs : r.offset * 1000) /
+      1000
+    : 0;
+  const [position, setPosition] = useState(exactOffset),
     [seekRequest, setSeekRequest] = useState(0),
     [playing, setPlaying] = useState(false);
   const src = s.sources.find((v) => v.id === r?.sourceId),
     cam = s.cameras.find((c) => c.id === r?.cameraId),
     m = s.saved.find((m) => m.id === id),
-    start = Math.max(0, (r?.offset || 0) - 10),
-    end = Math.min(
-      src?.duration || 0,
-      r?.availableUntil || 0,
-      (r?.offset || 0) + 10,
+    start = Math.max(0, exactOffset - 10),
+    end = Math.max(
+      exactOffset,
+      Math.min(
+        src?.duration || 0,
+        r?.availableUntil || 0,
+        exactOffset + 10,
+      ),
     );
   useVideoSeekKeys((delta) => {
     setPosition((current) => Math.max(start, Math.min(end, current + delta)));
   });
   useEffect(() => {
-    setPosition(r?.offset || 0);
+    setPosition(exactOffset);
     setPlaying(false);
-  }, [id, r?.offset]);
+  }, [id, exactOffset]);
   // Backend results come with real evidence: the original video drives the position.
   const live = !!(r?.trackId && src?.objectUrl),
     stop = useCallback(() => setPlaying(false), []);
@@ -77,7 +84,7 @@ export default function ResultPage() {
   const returnTo =
     (location.state as { returnTo?: string } | null)?.returnTo || "/search";
   const frames = [-10, -5, 0, 5, 10]
-    .map((delta) => ({ offset: r.offset + delta, delta }))
+    .map((delta) => ({ offset: exactOffset + delta, delta }))
     .filter((f) => f.offset >= start && f.offset <= end);
   return (
     <>
@@ -174,7 +181,7 @@ export default function ResultPage() {
                 type="range"
                 min={start}
                 max={end}
-                step={1}
+                step={0.1}
                 value={position}
                 onChange={(e) => setPosition(Number(e.target.value))}
               />
