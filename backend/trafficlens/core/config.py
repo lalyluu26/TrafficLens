@@ -132,6 +132,7 @@ class Settings(BaseSettings):
     llm_base_url: str = ""
     llm_api_key: str = ""
     llm_model: str = ""
+    llm_local: bool = False  # true: run a local Hugging Face chat model instead of an HTTP endpoint
     llm_timeout_seconds: float = 20.0
     search_limit: int = 120
     semantic_min_score: float = 0.18

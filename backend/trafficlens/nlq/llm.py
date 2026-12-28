@@ -66,6 +66,46 @@ A: {"intent":"search","filters":{"vehicle_type":["motorcycle"],"color":[],"plate
 """
 
 
+DEFAULT_LOCAL_LLM = "Qwen/Qwen2.5-1.5B-Instruct"
+
+
+def build_system_prompt(now: datetime, cameras: dict[str, str]) -> str:
+    catalogue = "\n".join(f"- {cid}: {name}" for cid, name in cameras.items())
+    return (
+        "You convert traffic-camera questions (Vietnamese with or without diacritics, or English) into JSON. "
+        "Only use camera ids from the catalogue. 'xanh' alone means both blue and green. Place names that "
+        "contain colour words (e.g. 'Hàng Xanh') are locations, not colours. vehicle_type 'person' means "
+        "pedestrians / people. motion: 'moving' (đang chạy, đang chuyển động, đi bộ) or 'stopped' (dừng, "
+        "đứng, đỗ, chờ); activity 'waiting_bus' only for people waiting for a bus (a bus in that phrase is "
+        "context, not a vehicle_type). Resolve relative time against "
+        f"NOW={now.isoformat()} and output ISO-8601 with the same offset. Put descriptions that are not a "
+        "type, colour, plate, place, time or direction into semantic_text. Return ONLY one JSON object and "
+        "no markdown fences. It must follow this JSON schema exactly:\n"
+        f"{json.dumps(SCHEMA, ensure_ascii=False)}\n"
+        f"Camera catalogue:\n{catalogue}\nExamples:{EXAMPLES}"
+    )
+
+
+def _extract_json(text: str) -> dict | None:
+    """Small local models occasionally wrap JSON in prose/fences; grab the outer object."""
+    cleaned = (text or "").strip()
+    if cleaned.startswith("```"):
+        lines = cleaned.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip().startswith("```"):
+            lines = lines[:-1]
+        cleaned = "\n".join(lines).strip()
+    start, end = cleaned.find("{"), cleaned.rfind("}")
+    if start < 0 or end < start:
+        return None
+    try:
+        value = json.loads(cleaned[start : end + 1])
+    except json.JSONDecodeError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
 class LlmQueryParser:
     def __init__(self, base_url: str, api_key: str, model: str, timeout: float) -> None:
         self.model = model
@@ -73,18 +113,7 @@ class LlmQueryParser:
         self.client = httpx.Client(base_url=base_url.rstrip("/"), headers=headers, timeout=timeout)
 
     def parse(self, text: str, now: datetime, cameras: dict[str, str]) -> ParsedQuery | None:
-        catalogue = "\n".join(f"- {cid}: {name}" for cid, name in cameras.items())
-        system = (
-            "You convert traffic-camera questions (Vietnamese with or without diacritics, or English) into JSON. "
-            "Only use camera ids from the catalogue. 'xanh' alone means both blue and green. Place names that "
-            "contain colour words (e.g. 'Hàng Xanh') are locations, not colours. vehicle_type 'person' means "
-            "pedestrians / people. motion: 'moving' (đang chạy, đang chuyển động, đi bộ) or 'stopped' (dừng, "
-            "đứng, đỗ, chờ); activity 'waiting_bus' only for people waiting for a bus (a bus in that phrase is "
-            "context, not a vehicle_type). Resolve relative time against "
-            f"NOW={now.isoformat()} and output ISO-8601 with the same offset. Put descriptions that are not a "
-            "type, colour, plate, place, time or direction into semantic_text.\n"
-            f"Camera catalogue:\n{catalogue}\nExamples:{EXAMPLES}"
-        )
+        system = build_system_prompt(now, cameras)
         body = {
             "model": self.model,
             "temperature": 0,
@@ -135,3 +164,77 @@ class LlmQueryParser:
             logger.warning("LLM output rejected by schema validation: %s", exc)
             return None
         return parsed
+
+
+class LocalLlmQueryParser:
+    """Optional offline Hugging Face chat model used instead of an HTTP OpenAI-compatible endpoint.
+
+    Enabled with ``TL_LLM_LOCAL=true`` and ``TL_LLM_MODEL`` (default Qwen2.5-1.5B-Instruct, which
+    handles Vietnamese and strict JSON well). Weights are loaded lazily on first question; if the
+    package/model is unavailable the rule-based parser remains the fallback.
+    """
+
+    def __init__(
+        self,
+        model_name: str = DEFAULT_LOCAL_LLM,
+        device: str = "cpu",
+        timeout: float = 60.0,
+        max_new_tokens: int = 256,
+    ) -> None:
+        self.model_name = model_name or DEFAULT_LOCAL_LLM
+        self.device = device
+        self.timeout = timeout
+        self.max_new_tokens = max_new_tokens
+        self._model = None
+        self._tokenizer = None
+
+    def _load(self) -> None:
+        if self._model is not None:
+            return
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        target = self.device if str(self.device).startswith("cuda") and torch.cuda.is_available() else "cpu"
+        dtype = torch.float16 if target.startswith("cuda") else torch.float32
+        logger.info("Loading local Vietnamese query LLM %s on %s", self.model_name, target)
+        tokenizer = AutoTokenizer.from_pretrained(self.model_name)
+        model = AutoModelForCausalLM.from_pretrained(self.model_name, torch_dtype=dtype)
+        model = model.to(target).eval()
+        if getattr(model.config, "pad_token_id", None) is None:
+            model.config.pad_token_id = tokenizer.eos_token_id
+        self._model, self._tokenizer, self._target = model, tokenizer, target
+
+    def warmup(self) -> None:
+        """Load model weights early (optional; parse() loads lazily on the first question)."""
+        self._load()
+
+    def _generate(self, system: str, user: str) -> str:
+        import torch
+
+        self._load()
+        assert self._model is not None and self._tokenizer is not None
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+        prompt = self._tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        inputs = self._tokenizer(prompt, return_tensors="pt").to(self._target)
+        with torch.inference_mode():
+            output = self._model.generate(
+                **inputs,
+                max_new_tokens=self.max_new_tokens,
+                do_sample=False,
+                pad_token_id=self._tokenizer.eos_token_id,
+            )
+        new_tokens = output[0][inputs["input_ids"].shape[1] :]
+        return self._tokenizer.decode(new_tokens, skip_special_tokens=True)
+
+    def parse(self, text: str, now: datetime, cameras: dict[str, str]) -> ParsedQuery | None:
+        system = build_system_prompt(now, cameras)
+        try:
+            content = self._generate(system, text)
+        except Exception as exc:
+            logger.warning("Local LLM parser unavailable, using rules: %s", exc)
+            return None
+        data = _extract_json(content)
+        if data is None:
+            logger.warning("Local LLM returned non-JSON content; using rules")
+            return None
+        return LlmQueryParser._validate(data, cameras, now)

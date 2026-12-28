@@ -78,6 +78,42 @@ def test_finetuned_reid_checkpoints_load_and_embed():
         assert float(vectors[0] @ vectors[1]) > 0.99
 
 
+def test_local_vietnamese_llm_parser_validates_json_with_rules_fallback():
+    from datetime import datetime, timezone
+    from trafficlens.nlq.llm import LocalLlmQueryParser, _extract_json
+
+    now = datetime(2026, 12, 28, 8, 0, tzinfo=timezone.utc)
+    cameras = {"CAM-01": "Ga An Phú", "CAM-02": "Ga Thảo Điền"}
+    parser = LocalLlmQueryParser("fake-local-model")
+    seen = {}
+
+    def valid_generate(system, user):
+        seen["system"] = system
+        return '```json\n{"intent":"count","filters":{"vehicle_type":["motorcycle"],"color":["red"],' \
+               '"plate":null,"cameras":["CAM-02"],"time_range":null,"direction":null,' \
+               '"motion":"moving","activity":null},"semantic_text":null}\n```'
+
+    parser._generate = valid_generate
+    parsed = parser.parse("có bao nhiêu xe máy màu đỏ ở Thảo Điền đang chạy", now, cameras)
+    assert parsed is not None and parsed.parser == "llm"
+    assert parsed.intent == "count" and parsed.filters.vehicle_type == ["motorcycle"]
+    assert parsed.filters.color == ["red"] and parsed.filters.cameras == ["CAM-02"]
+    assert parsed.filters.motion == "moving"
+    assert "NOW=" in seen["system"] and "CAM-01" in seen["system"]
+
+    parser._generate = lambda system, user: "not json"
+    assert parser.parse("xe máy", now, cameras) is None  # caller falls back to the rule-based parser
+    assert _extract_json('prefix {"a": 1} suffix') == {"a": 1}
+    bad_cam_parser = LocalLlmQueryParser("fake-local-model")
+    bad_cam_parser._generate = lambda system, user: (
+        '{"intent":"search","filters":{"vehicle_type":["car"],"color":[],"plate":null,'
+        '"cameras":["CAM-99"],"time_range":null,"direction":null,"motion":null,"activity":null},'
+        '"semantic_text":null}'
+    )
+    parsed_bad = bad_cam_parser.parse("xe ô tô", now, cameras)
+    assert parsed_bad is not None and parsed_bad.filters.cameras == []
+
+
 def test_deepsort_tracker_adapter_requires_and_uses_embeddings():
     pytest.importorskip("numpy")
     from trafficlens.ai.deepsort_tracker import DeepSortTracker

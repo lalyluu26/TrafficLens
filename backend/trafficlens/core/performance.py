@@ -133,7 +133,7 @@ class Recorder:
                 "reid_min_similarity", "link_same_type_only", "tracker_backend",
                 "image_embed_model", "text_embed_model", "enable_ocr",
                 "track_timeout_seconds", "track_min_frames", "frame_max_width", "frame_jpeg_quality",
-                "vector_dim", "bus_backend", "storage_backend", "dataset_config", "llm_model"]
+                "vector_dim", "bus_backend", "storage_backend", "dataset_config", "llm_model", "llm_local"]
         versions = {}
         for package in ["ultralytics", "trackers", "sentence-transformers", "paddleocr", "qdrant-client", "pymilvus", "torch"]:
             try:

@@ -7,12 +7,12 @@ from datetime import datetime
 from ..domain.topology import Topology
 from ..schemas.state import ParsedQuery
 from ..core.util import norm
-from .llm import LlmQueryParser
+from .llm import LlmQueryParser, LocalLlmQueryParser
 from .parser import RuleBasedParser
 
 
 class QueryUnderstanding:
-    def __init__(self, topology: Topology, llm: LlmQueryParser | None = None) -> None:
+    def __init__(self, topology: Topology, llm: LlmQueryParser | LocalLlmQueryParser | None = None) -> None:
         self.topology = topology
         self.llm = llm
 
