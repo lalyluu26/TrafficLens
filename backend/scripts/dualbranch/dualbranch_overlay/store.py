@@ -162,18 +162,18 @@ class BranchIndex:
         return {track: np.array([[row.get(p, floor) for p in points] for row, floor in zip(scores, floors, strict=True)])
                 for track, points in crops.items()}
 
-    def reid_features(self, branch: str, track_id: str) -> tuple[np.ndarray, str | None, float | None]:
+    def reid_features(self, branch: str, track_id: str, vector_name: str = REID) -> tuple[np.ndarray, str | None, float | None]:
         """Identity vectors of a track in time order, the id of their encoder and its τ; an empty array when there are none."""
         shots = self.pending.get(track_id)
         if shots is not None:
-            kept = [(s.offset_ms, s.vectors[REID], s.encoder, s.tau) for s in shots if REID in s.vectors]
+            kept = [(s.offset_ms, s.vectors[vector_name], s.encoder, s.tau) for s in shots if vector_name in s.vectors]
         else:
             points, _ = self.client.scroll(self.collections[branch], scroll_filter=models.Filter(must=[_any("track_id", [track_id])]),
-                                           limit=4 * MAX_CROPS, with_vectors=[REID], with_payload=["offset_ms", "encoder", "tau"])
-            kept = [(p.payload["offset_ms"], np.asarray(p.vector[REID], dtype=np.float32), p.payload.get("encoder"), p.payload.get("tau"))
-                    for p in points if isinstance(p.vector, dict) and p.vector.get(REID)]
+                                           limit=4 * MAX_CROPS, with_vectors=[vector_name], with_payload=["offset_ms", "encoder", "tau"])
+            kept = [(p.payload["offset_ms"], np.asarray(p.vector[vector_name], dtype=np.float32), p.payload.get("encoder"), p.payload.get("tau"))
+                    for p in points if isinstance(p.vector, dict) and p.vector.get(vector_name)]
         if not kept:
-            return np.empty((0, self.dims[REID]), dtype=np.float32), None, None
+            return np.empty((0, self.dims[vector_name]), dtype=np.float32), None, None
         kept.sort(key=lambda item: item[0])
         _, _, encoder, tau = kept[-1]
         return np.stack([v for _, v, e, _ in kept if e == encoder]), encoder, tau

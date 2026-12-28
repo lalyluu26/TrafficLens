@@ -24,6 +24,8 @@ _base_build_engine = original.build_engine
 
 def build_engine():
     engine = _base_build_engine()
+    # The core applies this before voting as well as when describing a query.
+    engine.color_min_conf = settings.color_min_conf if settings.color_fix else 0.0
     if settings.color_fix:
         patches.install_colour_fix(engine, settings.color_margin, settings.color_min_conf, settings.color_class_prompts)
     if settings.tracker_fix:

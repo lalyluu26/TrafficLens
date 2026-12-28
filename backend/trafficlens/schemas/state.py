@@ -81,6 +81,8 @@ class SearchResult(ApiModel):
     boxes_url: str | None = optional()
     vehicle_type: str | None = optional()
     color: str | None = optional()
+    color_confidence: float | None = optional()
+    color_evidence: dict | None = optional()
     plate: str | None = optional()
     track_id: str | None = optional()
     global_id: str | None = optional()

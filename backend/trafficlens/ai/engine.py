@@ -18,9 +18,10 @@ from typing import Any
 import cv2
 import numpy as np
 
-from ..domain.vocabulary import COLOR_PROMPTS, PERSON_COLOR_PROMPTS
+from ..domain.vocabulary import COLOR_PROMPTS, IMAGE_TYPE_PROMPTS, PERSON_COLOR_PROMPTS
 from ..core.performance import context, identity, measure, timed
 from .models import Detector, ImageEmbedder, PlateReader, TextEmbedder
+from .appearance import foreground_colour
 
 logger = logging.getLogger(__name__)
 
@@ -112,6 +113,8 @@ class InferenceEngine:
         max_embeddings: int = 6,
         improvement: float = 1.15,
         idle_seconds: float = 900,
+        foreground_color: bool = True,
+        color_min_conf: float = 0.4,
     ) -> None:
         self.detector = detector
         self.image_embedder = image_embedder
@@ -121,11 +124,15 @@ class InferenceEngine:
         self.max_embeddings = max_embeddings
         self.improvement = improvement
         self.idle_seconds = idle_seconds
+        self.foreground_color = foreground_color
+        self.color_min_conf = color_min_conf
+        self._frame_people: list[tuple] = []
         self._runs: dict[str, _RunState] = {}
         self._lock = threading.Lock()
         self._color_names = list(COLOR_PROMPTS)
         self._color_vectors = image_embedder.embed_prompts([COLOR_PROMPTS[c] for c in self._color_names])
         self._person_color_vectors = image_embedder.embed_prompts([PERSON_COLOR_PROMPTS[c] for c in self._color_names])
+        self._image_type_vectors: np.ndarray | None = None  # lazy: overlays may replace the image embedder at startup
 
     # ------------------------------------------------------------------ public API
     @timed("ai", "batch", count_arg=1, identify_arg=1)
@@ -140,7 +147,10 @@ class InferenceEngine:
                 state = self._state(frame["runId"])
                 with context(**identity(frame)):
                     with measure("detection", "detect", implementation=type(self.detector).__name__, input_count=1, unit="frames"):
-                        found = without_riders(self.detector.detect(image))
+                        self._frame_people = []
+                        raw = self.detector.detect(image)
+                        people = self._frame_people or [d[2] for d in raw if d[0] == "person"]
+                        found = without_riders(raw)
                     tracked = update_tracker(state.tracker, found, int(frame["offsetMs"]) / 1000.0)
                 h, w = image.shape[:2]
                 detections = []
@@ -155,6 +165,7 @@ class InferenceEngine:
                     if self._should_embed(state, track_no, det["quality"]):
                         crop = crop_box(image, box)
                         if crop.size:
+                            det["_colorPeople"] = self._crop_people(box, people) if cls in TWO_WHEELERS else []
                             pending.append((det, crop))
                     detections.append(det)
                 out.append({"runId": frame["runId"], "frameNo": frame["frameNo"], "offsetMs": frame["offsetMs"],
@@ -174,6 +185,84 @@ class InferenceEngine:
             raise ValueError("Ảnh tải lên không đọc được") from exc
         with self._lock:
             return self.image_embedder.embed_images([image])[0].astype(float).tolist()
+
+    @timed("ai", "describe_uploaded_image")
+    def describe_image(self, image_b64: str) -> dict[str, Any]:
+        """Describe the main object with the same crop/colour models used by indexed tracks.
+
+        This does not create a tracker or modify any video trajectory. Ambiguous images are
+        rejected instead of silently turning an object search into an unrestricted scene search.
+        """
+        with self._lock:
+            try:
+                image = decode(image_b64)
+            except (ValueError, cv2.error) as exc:
+                raise ValueError("Ảnh tải lên không hợp lệ hoặc không đọc được.") from exc
+            self._frame_people = []
+            raw = self.detector.detect(image)
+            people = self._frame_people or [d[2] for d in raw if d[0] == "person"]
+            found = without_riders(raw)
+            found = sorted(
+                (det for det in found if det[1] >= 0.5),
+                key=lambda det: max(0.0, det[2][2] - det[2][0]) * max(0.0, det[2][3] - det[2][1]),
+                reverse=True,
+            )
+            if found:
+                cls, confidence, box = found[0]
+            else:
+                cls, confidence = self._image_type(image)
+                if cls is None:
+                    raise ValueError("Chưa nhận diện rõ đối tượng trong ảnh. Chọn ảnh cận cảnh một đối tượng.")
+                h, w = image.shape[:2]
+                box = (0, 0, w, h)
+            area = (box[2] - box[0]) * (box[3] - box[1])
+            if len(found) > 1:
+                other = found[1][2]
+                if (other[2] - other[0]) * (other[3] - other[1]) >= 0.6 * area:
+                    raise ValueError("Ảnh có nhiều đối tượng nổi bật. Cắt ảnh chỉ còn đối tượng cần tìm.")
+            crop = crop_box(image, box)
+            if not crop.size:
+                raise ValueError("Không đọc được vùng đối tượng trong ảnh. Chọn ảnh khác.")
+            union = getattr(found[0], "union", None) if found else None
+            det: dict[str, Any] = {"cls": cls, "_colorPeople": self._crop_people(box, people) if cls in TWO_WHEELERS else []}
+            self._describe_query(det, crop, image, box, union)
+            info = det["crop"]
+            return {
+                "vector": info["embedding"],
+                "vehicleType": cls,
+                "vehicleConf": confidence,
+                "color": info["color"] if info["colorConf"] >= self.color_min_conf else None,
+                "colorConf": info["colorConf"],
+                "colorEvidence": info.get("colorEvidence"),
+                "cropB64": info.get("jpegB64"),
+                "plate": info.get("plate"),
+                "plateConf": info.get("plateConf", 0.0),
+                "dual": det.get("dual"),
+            }
+
+    def _describe_query(self, det, crop, image, box, union=None) -> None:
+        """Overlay extension point; image queries must not create pipeline/tracker state."""
+        self._describe([(det, crop)])
+
+    @staticmethod
+    def _crop_people(box, people) -> list[tuple]:
+        x1, y1, x2, y2 = box
+        left, top = max(0, int(x1 - (x2 - x1) * 0.06)), max(0, int(y1 - (y2 - y1) * 0.06))
+        return [(p[0] - left, p[1] - top, p[2] - left, p[3] - top) for p in people if overlap_of(p, box) > 0.1]
+
+    def _image_type(self, image: np.ndarray) -> tuple[str | None, float]:
+        """Conservative zero-shot fallback for a reference cropped too tightly for detection."""
+        if self._image_type_vectors is None:
+            self._image_type_vectors = self.image_embedder.embed_prompts(list(IMAGE_TYPE_PROMPTS.values()))
+        vector = self.image_embedder.embed_images([image])[0]
+        logits = vector @ self._image_type_vectors.T * 100.0
+        probs = np.exp(logits - logits.max())
+        probs /= probs.sum()
+        best, runner_up = np.argsort(probs)[-2:][::-1]
+        cls, confidence = list(IMAGE_TYPE_PROMPTS)[int(best)], float(probs[best])
+        if cls not in CLASS_IDS or confidence < 0.5 or confidence - float(probs[runner_up]) < 0.2:
+            return None, confidence
+        return cls, confidence
 
     def release(self, run_id: str) -> None:
         with self._lock:
@@ -207,17 +296,36 @@ class InferenceEngine:
             return
         with measure("image_embedding", "embed", implementation=type(self.image_embedder).__name__, input_count=len(pending), unit="crops"):
             vectors = self.image_embedder.embed_images([crop for _, crop in pending])
+        views = []
+        for det, crop in pending:
+            people = det.pop("_colorPeople", [])
+            views.append(foreground_colour(crop, people) if self.foreground_color and det["cls"] != "person" else None)
+        colour_vectors = vectors.copy()
+        isolated = [i for i, view in enumerate(views) if view is not None and view.region == "foreground"]
+        if isolated:
+            with measure("image_embedding", "colour_foreground", input_count=len(isolated), unit="crops"):
+                colour_vectors[isolated] = self.image_embedder.embed_images([views[i].image for i in isolated])
         person = np.array([det["cls"] == "person" for det, _ in pending])[:, None]
-        sims = np.where(person, vectors @ self._person_color_vectors.T, vectors @ self._color_vectors.T) * 100.0
+        sims = np.where(person, colour_vectors @ self._person_color_vectors.T, colour_vectors @ self._color_vectors.T) * 100.0
         probs = np.exp(sims - sims.max(axis=1, keepdims=True))
         probs /= probs.sum(axis=1, keepdims=True)
-        for (det, crop), vector, p in zip(pending, vectors, probs, strict=True):
+        for (det, crop), vector, p, view in zip(pending, vectors, probs, views, strict=True):
             best = int(np.argmax(p))
+            low_quality = view is not None and view.reason in ("too_small", "occluded")
+            accepted = not low_quality and float(p[best]) >= self.color_min_conf
+            top = np.argsort(p)[-2:][::-1]
             info: dict[str, Any] = {
                 "embedding": [round(float(v), 6) for v in vector],
-                "color": self._color_names[best],
+                "color": self._color_names[best] if accepted else None,
                 "colorConf": round(float(p[best]), 4),
                 "jpegB64": thumbnail(crop),
+                "colorEvidence": {
+                    "region": view.region if view else "crop",
+                    "coverage": round(view.coverage, 3) if view else 1.0,
+                    "segmentationReason": view.reason if view else None,
+                    "reason": view.reason if low_quality else (None if accepted else "low_confidence"),
+                    "topColors": [{"color": self._color_names[int(i)], "score": round(float(p[i]), 4)} for i in top],
+                },
             }
             if self.plate_reader is not None and crop.shape[0] >= 64 and det["cls"] not in ("bicycle", "person"):
                 try:

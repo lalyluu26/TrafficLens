@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -78,6 +78,8 @@ class Settings(BaseSettings):
     detector_weights: str = "yolov8n.pt"
     detector_confidence: float = 0.35
     image_embed_model: str = "clip-ViT-B-32"
+    foreground_color: bool = True
+    color_min_conf: float = Field(default=0.4, ge=0.0, le=1.0)
     text_embed_model: str = "sentence-transformers/clip-ViT-B-32-multilingual-v1"
     enable_ocr: bool = False
     device: str = "cpu"
@@ -107,7 +109,17 @@ class Settings(BaseSettings):
     llm_model: str = ""
     llm_timeout_seconds: float = 20.0
     search_limit: int = 120
+    image_candidate_limit: int = Field(default=100, ge=1, le=1000)
+    image_detail_weight: float = Field(default=0.15, ge=0.0, le=1.0)
+    image_color_weight: float = Field(default=0.03, ge=0.0, le=0.2)
+    image_reid_weight: float = Field(default=0.7, ge=0.0, le=1.0)
+    image_min_score: float | None = Field(default=None, ge=-1.0, le=1.0)
     semantic_min_score: float = 0.18
+
+    @field_validator("image_min_score", mode="before")
+    @classmethod
+    def optional_image_threshold(cls, value):
+        return None if value == "" else value
 
 
 @lru_cache

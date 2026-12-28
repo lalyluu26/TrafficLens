@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTrafficLens } from "../hooks/useTrafficLens";
 import { service } from "../services";
@@ -19,6 +19,13 @@ import {
   motionLabels,
   vehicleLabels,
 } from "../data/labels";
+
+const colorReasons: Record<string, string> = {
+  too_small: "ảnh đối tượng quá nhỏ",
+  occluded: "phần thân xe bị che khuất",
+  conflicting_views: "màu chưa nhất quán giữa các khung hình",
+  low_confidence: "chưa đủ bằng chứng để xác định màu",
+};
 export default function ResultPage() {
   const { id } = useParams(),
     s = useTrafficLens(),
@@ -27,7 +34,10 @@ export default function ResultPage() {
     location = useLocation(),
     ui = useFeedback(),
     bookmarks = useBookmarkActions();
-  const [position, setPosition] = useState(r?.firstOffset ?? r?.offset ?? 0),
+  // Show the thumbnail moment while the verified start is being reconstructed.
+  const initialPosition = (r?.boxesUrl ? r.offset : r?.firstOffset) ?? r?.offset ?? 0;
+  const autoStart = useRef(true);
+  const [position, setPosition] = useState(initialPosition),
     [seekRequest, setSeekRequest] = useState(0),
     [showBoxes, setShowBoxes] = useState(true),
     [playing, setPlaying] = useState(false);
@@ -38,7 +48,13 @@ export default function ResultPage() {
   } | null>(null);
   const onTrackRange = useCallback(
     (first: number, last: number) => {
-      if (id) setTrackRange({ id, first, last });
+      if (!id) return;
+      setTrackRange({ id, first, last });
+      if (autoStart.current) {
+        autoStart.current = false;
+        setPosition(first);
+        setSeekRequest((request) => request + 1);
+      }
     },
     [id],
   );
@@ -58,6 +74,7 @@ export default function ResultPage() {
       Math.max((r?.offset || 0) + 10, lastOffset ?? 0),
     );
   const seekTo = (seconds: number) => {
+    autoStart.current = false;
     setPosition(seconds);
     setSeekRequest((request) => request + 1);
   };
@@ -65,10 +82,11 @@ export default function ResultPage() {
     seekTo(Math.max(start, Math.min(end, position + delta)));
   });
   useEffect(() => {
-    setPosition(r?.firstOffset ?? r?.offset ?? 0);
+    autoStart.current = true;
+    setPosition(initialPosition);
     setSeekRequest((request) => request + 1);
     setPlaying(false);
-  }, [id, r?.offset, r?.firstOffset]);
+  }, [id, initialPosition]);
   // Backend results come with real evidence: the original video drives the position.
   const live = !!(r?.trackId && src?.objectUrl),
     stop = useCallback(() => setPlaying(false), []);
@@ -77,6 +95,7 @@ export default function ResultPage() {
       if (
         live &&
         showBoxes &&
+        trackRange?.id === id &&
         firstOffset !== undefined &&
         lastOffset !== undefined &&
         position >= lastOffset
@@ -182,7 +201,10 @@ export default function ResultPage() {
                     <input
                       type="checkbox"
                       checked={showBoxes}
-                      onChange={(event) => setShowBoxes(event.target.checked)}
+                      onChange={(event) => {
+                        autoStart.current = false;
+                        setShowBoxes(event.target.checked);
+                      }}
                     />
                     Khoanh đối tượng
                   </label>
@@ -303,7 +325,16 @@ export default function ResultPage() {
                       ],
                     ]
                   : []),
-                ...(r.color ? [["Màu", colorLabels[r.color] || r.color]] : []),
+                ...(r.vehicleType
+                  ? [
+                      [
+                        "Màu",
+                        r.color
+                          ? colorLabels[r.color] || r.color
+                          : `Không rõ · ${colorReasons[r.colorEvidence?.reason || ""] || "chưa đủ bằng chứng để xác định màu"}`,
+                      ],
+                    ]
+                  : []),
                 ...(r.motion
                   ? [
                       [

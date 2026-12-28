@@ -16,7 +16,10 @@ if (offline) {
     "spark-master", "kafka", "kafka-init", "airflow-scheduler", "airflow-webserver", "airflow-init", "airflow-db"], {
     cwd: root, stdio: "inherit",
   });
-  if (stopped.error || stopped.status !== 0) process.exit(stopped.status || 1);
+  if (stopped.error || stopped.status !== 0) {
+    console.error(stopped.error?.message || "Could not stop Streaming/Airflow services. Check the Docker Compose error above.");
+    process.exit(stopped.status || 1);
+  }
 }
 
 console.log(offline && !rebuild
@@ -34,6 +37,13 @@ if (backend.error || backend.status !== 0) {
   console.error(
     backend.error?.message || "Backend startup failed. Check the Docker Compose error above.",
   );
+  if (!backend.error) {
+    console.error("Backend container status and recent AI/API logs:");
+    spawnSync("docker", [...compose, "ps", "-a"], { cwd: root, stdio: "inherit" });
+    spawnSync("docker", [...compose, "logs", "--no-color", "--tail", "80", "ai", "api"], {
+      cwd: root, stdio: "inherit",
+    });
+  }
   process.exit(backend.status || 1);
 }
 

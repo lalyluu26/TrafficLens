@@ -14,6 +14,8 @@ services:
       - ./backend/trafficlens:/app/trafficlens:ro
     environment:
       <<: *offline-env
+      # Uploaded-video mode does not require the optional demo files in /dataset.
+      TL_DATASET_CONFIG: ${TL_DATASET_CONFIG:-/app/config/dataset.no-offline.yaml}
     depends_on: !override
       postgres: {condition: service_healthy}
       qdrant: {condition: service_started}

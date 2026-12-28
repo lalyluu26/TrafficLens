@@ -58,13 +58,23 @@ class YoloDetector:
         return out
 
 
+def load_sentence_transformer(model_name: str, device: str):
+    """Use installed weights without Hub lookups; allow downloading on the first run."""
+    from sentence_transformers import SentenceTransformer
+
+    logger.info("Loading embedding model %s from local cache", model_name)
+    try:
+        return SentenceTransformer(model_name, device=device, local_files_only=True)
+    except OSError:
+        logger.info("Model %s is not fully cached; loading from Hugging Face", model_name)
+    return SentenceTransformer(model_name, device=device)
+
+
 class ClipImageEmbedder:
     """OpenAI CLIP ViT-B/32 through sentence-transformers; images and English prompts share one space."""
 
     def __init__(self, model_name: str, device: str) -> None:
-        from sentence_transformers import SentenceTransformer
-
-        self.model = SentenceTransformer(model_name, device=device)
+        self.model = load_sentence_transformer(model_name, device)
 
     def embed_images(self, images: list[np.ndarray]) -> np.ndarray:
         from PIL import Image
@@ -80,9 +90,7 @@ class MultilingualTextEmbedder:
     """Multilingual text encoder distilled into the CLIP ViT-B/32 space (Vietnamese queries supported)."""
 
     def __init__(self, model_name: str, device: str) -> None:
-        from sentence_transformers import SentenceTransformer
-
-        self.model = SentenceTransformer(model_name, device=device)
+        self.model = load_sentence_transformer(model_name, device)
 
     def embed_texts(self, texts: list[str]) -> np.ndarray:
         return self.model.encode(texts, convert_to_numpy=True, normalize_embeddings=True)

@@ -68,7 +68,7 @@ def test_tracks_keep_boxes_turn_and_branch_vectors(street):
     assert ridden == {tracks["red motorcycle left"].id}  # the crop shows the rider too
 
 
-def test_pair_question(street, client):
+def test_pair_question(street, client, monkeypatch):
     tracks = tracks_of(street)
     found = ask(street, "xe máy đỏ cạnh ô tô xanh")
     assert [r["id"] for r in found["results"]] == [tracks["red motorcycle left"].id]
@@ -92,7 +92,24 @@ def test_pair_question(street, client):
     boxes = client.get(card["boxesUrl"].replace("http://testserver", ""))
     assert boxes.status_code == 200
     samples = np.asarray(boxes.json()["samples"])
-    assert np.array_equal(samples[:, 0], times) and np.allclose(samples[:, 1:], coords)
+    # Consistent detections survive even when playback adds samples on either side.
+    assert np.all(np.diff(samples[:, 0]) > 0)
+    stored_samples = samples[np.isin(samples[:, 0], times)]
+    assert np.array_equal(stored_samples[:, 0], times)
+    assert np.allclose(stored_samples[:, 1:], coords)
+    duration = next(v["duration"] for v in state(street)["sources"] if v["id"] == card["sourceId"])
+    assert np.all(samples[:, 0] < duration * 1000)
+    assert np.all((samples[:, 1:] >= 0) & (samples[:, 1:] <= 1))
+
+    from trafficlens.services import playback
+
+    def unexpected_decode(*args, **kwargs):
+        raise AssertionError("An unchanged trajectory should reuse its completed video analysis")
+
+    with monkeypatch.context() as cache_check:
+        cache_check.setattr(playback, "extend_boxes", unexpected_decode)
+        repeated = client.get(card["boxesUrl"].replace("http://testserver", ""))
+        assert repeated.json() == boxes.json()
 
     image = client.get(card["thumbnailUrl"].replace("http://testserver", ""))
     assert image.status_code == 200 and image.headers["content-type"] == "image/jpeg"

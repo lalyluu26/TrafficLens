@@ -50,4 +50,14 @@ describe("video object boxes", () => {
       ]),
     ).toEqual(samples.slice(0, 2));
   });
+
+  it("keeps the first and last decoded frame visible at fractional timestamps", () => {
+    const frames: BoxSample[] = [
+      [67, 0.1, 0.2, 0.3, 0.4],
+      [133, 0.2, 0.3, 0.4, 0.5],
+    ];
+    expect(videoBoxAt(frames, 2 / 30)).toEqual(frames[0].slice(1));
+    expect(videoBoxAt(frames, 4 / 30)).toEqual(frames[1].slice(1));
+    expect(videoBoxAt(frames, 5 / 30)).toBeNull();
+  });
 });

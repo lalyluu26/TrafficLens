@@ -37,6 +37,10 @@ API khởi động lại sẽ tiếp tục từ checkpoint AI đã lưu; chỉ g
 
 Lệnh Offline dùng các image đã cài và mount code hiện tại vào API/AI, không tải lại PyTorch mỗi lần mở app. Nếu máy chưa có image, Compose sẽ build ở lần đầu. Khi chủ động thay đổi thư viện Python, dùng `npm run dev:offline -- --build` để build lại. Giao diện chỉ mở sau khi backend đã healthy.
 
+AI ưu tiên nạp CLIP từ cache trong volume `model-cache`; chỉ truy cập Hugging Face khi cache chưa đủ. Lần đầu cần Internet để tải mô hình. Nếu gặp `dependency ai failed to start`, lệnh sẽ in trạng thái container và log AI/API gần nhất để thấy lỗi gốc.
+
+Mặc định chế độ này dùng `backend/config/dataset.no-offline.yaml`, giữ cấu hình camera và tuyến đường nhưng không tự nhập ba video mẫu chưa có trong repository. Bạn có thể tải video qua giao diện ngay cả khi `backend/dataset` trống. Để tự nhập bộ mẫu, đặt đủ các file được khai báo trong `backend/config/dataset.yaml` vào `backend/dataset` (hoặc thư mục `TL_DATASET_DIR`), rồi đặt `TL_DATASET_CONFIG=/app/config/dataset.yaml` trước khi chạy lệnh. Trong PowerShell: `$env:TL_DATASET_CONFIG='/app/config/dataset.yaml'; npm run dev:offline`.
+
 Chạy backend riêng, không mở giao diện:
 
 ```bash
@@ -494,7 +498,7 @@ Các test thay YOLO/CLIP bằng mô hình giả xác định (phát hiện khố
 
 ## Giới hạn đã biết
 
-- Tìm bằng ảnh chọn từ máy chưa được gửi lên backend; ở chế độ backend dùng nút "Tìm cảnh tương tự" trên một kết quả (dùng vector của kết quả đó).
+- Tìm bằng ảnh nhận diện và cắt đối tượng chính, lọc cùng loại/camera/thời gian trước khi lấy ứng viên, rồi xếp hạng lại bằng màu hỗ trợ và chi tiết ảnh có đối chiếu hình học. Màu chưa rõ không chặn tìm kiếm và không loại ứng viên. `dualbranch` bổ sung so khớp từng ảnh cắt và Re-ID khi có trọng số cùng phiên bản. Khi gộp kết quả ảnh, hai xe chỉ giống loại/màu không bị gộp chung. Màu được ước lượng trên vùng tiền cảnh, loại vùng người lái nếu biết và bầu theo chất lượng các khung; đây chưa phải mặt nạ vỏ xe chuyên biệt. Chi tiết, cấu hình và cách đánh giá: [tìm ảnh và màu xe](backend/docs/image-appearance.md).
 - Vector ngoại hình dùng CLIP cho cả tìm kiếm ngữ nghĩa và tái nhận diện; có thể thay bằng mô hình Re-ID chuyên biệt (OSNet/FastReID) qua `ImageEmbedder` trong `backend/trafficlens/ai/models.py`.
 - Màu xe phân loại zero-shot bằng CLIP; OCR biển số chạy trên ảnh cắt của xe (chưa có bộ phát hiện biển số riêng) nên độ chính xác phụ thuộc góc quay.
 - Trạng thái giao diện (`ui`, `search`, lịch sử) là một người dùng, đúng như hợp đồng `AppState` của frontend. API chạy một worker để giữ thứ tự cập nhật tiến độ.

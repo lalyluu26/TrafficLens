@@ -1,9 +1,7 @@
 """Read-time continuation of stored box fragments; never rewrites tracks or global identities."""
 from __future__ import annotations
 
-import logging
 from dataclasses import dataclass
-from threading import BoundedSemaphore
 from typing import Callable
 
 import cv2
@@ -13,14 +11,10 @@ from sqlalchemy import select
 from trafficlens.ai.continuity import (
     appearance_histogram, continuation_geometry, continuation_score, unambiguous_match,
 )
-from trafficlens.db.models import SourceRow, TrackRow
-from trafficlens.infra.storage import LocalObjectStore
-from trafficlens.simulator.player import VideoCache
+from trafficlens.db.models import TrackRow
+from trafficlens.services.playback import playback_boxes
 
 from .store import TrackBoxesRow, unpack_boxes
-
-logger = logging.getLogger(__name__)
-_decoders = BoundedSemaphore(2)
 
 
 @dataclass
@@ -83,42 +77,26 @@ def continued_boxes(ctx, session, track, row) -> list[list[float]]:
         TrackRow.run_id == track.run_id, TrackRow.source_id == track.source_id,
         TrackRow.vehicle_type == track.vehicle_type,
     )).all()
-    source = session.get(SourceRow, track.source_id)
-    if source is None or len(rows) < 2 or not _decoders.acquire(blocking=False):
-        return seed.samples
-    capture = None
-    features = {}
+    revision = tuple(sorted(
+        (stored.track_id, stored.frame_w, stored.frame_h, hash(stored.boxes)) for stored in rows
+    ))
 
-    def feature(part, index):
-        nonlocal capture
-        sample = part.samples[index]
-        key = (part.id, sample[0])
-        if key not in features:
-            if capture is None:
-                store = ctx.store
-                if isinstance(store, LocalObjectStore):
-                    path = store._path(source.object_key)
-                else:
-                    cache = ctx.__dict__.setdefault("_continuity_video_cache",
-                        VideoCache(store, ctx.settings.cache_dir / "continuity"))
-                    path = cache.path(source.object_key)
-                capture = cv2.VideoCapture(str(path))
-            capture.set(cv2.CAP_PROP_POS_MSEC, sample[0])
-            ok, image = capture.read()
-            if not ok:
+    def join(reader):
+        features = {}
+
+        def feature(part, index):
+            sample = part.samples[index]
+            key = (part.id, sample[0])
+            if key not in features:
+                reader.set(cv2.CAP_PROP_POS_MSEC, sample[0])
+                ok, image = reader.read()
                 features[key] = None
-            else:
-                h, w = image.shape[:2]
-                box = np.asarray(sample[1:]) * [w, h, w, h]
-                features[key] = appearance_histogram(image, box)
-        return features[key]
+                if ok:
+                    h, w = image.shape[:2]
+                    box = np.asarray(sample[1:]) * [w, h, w, h]
+                    features[key] = appearance_histogram(image, box)
+            return features[key]
 
-    try:
         return join_fragments(seed, [fragment(stored) for stored in rows], feature)
-    except (OSError, cv2.error):
-        logger.warning("Could not read continuation frames for %s", track.id, exc_info=True)
-        return seed.samples
-    finally:
-        if capture is not None:
-            capture.release()
-        _decoders.release()
+
+    return playback_boxes(ctx, session, track, seed.samples, revision=revision, join=join)

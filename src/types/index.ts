@@ -1,4 +1,5 @@
-export type CameraStatus = "ready" | "playing" | "pausing" | "paused" | "finished";
+export type CameraStatus =
+  "ready" | "playing" | "pausing" | "paused" | "finished";
 export type RunStatus =
   "waiting" | "playing" | "pausing" | "paused" | "processing" | "played";
 export type ProcessingMode = "offline" | "streaming";
@@ -29,12 +30,17 @@ export interface PlaybackRun {
   kafka?: number;
   spark?: number;
   ai?: number;
-  progress?: Partial<Record<"camera" | "kafka" | "spark" | "ai" | "indexed" | "committed", {
-    frames?: number;
-    value?: number;
-    finished?: boolean;
-    error?: string | null;
-  }>>;
+  progress?: Partial<
+    Record<
+      "camera" | "kafka" | "spark" | "ai" | "indexed" | "committed",
+      {
+        frames?: number;
+        value?: number;
+        finished?: boolean;
+        error?: string | null;
+      }
+    >
+  >;
   frameStatistics?: {
     generated: number;
     acknowledged: number;
@@ -84,6 +90,14 @@ export interface SearchResult {
   trackId?: string;
   globalId?: string;
   confidence?: number;
+  colorConfidence?: number;
+  colorEvidence?: {
+    reason?: string | null;
+    region?: string;
+    samples?: number;
+    acceptedSamples?: number;
+    topColors?: { color: string; score: number }[];
+  };
   firstOffset?: number;
   lastOffset?: number;
   /** Backend only: motion state of the track (moving / stopped / stop_go) and derived activity. */
@@ -180,8 +194,20 @@ export interface TraceState {
   query?: string;
 }
 export interface MonitorState {
-  kafkaLag?: { partition: number; processedOffset: number; endOffset: number; lag: number; dataLoss: boolean }[];
-  workers?: { url: string; healthy: boolean; worker_id?: string; active_run?: string | null; last_error?: string | null }[];
+  kafkaLag?: {
+    partition: number;
+    processedOffset: number;
+    endOffset: number;
+    lag: number;
+    dataLoss: boolean;
+  }[];
+  workers?: {
+    url: string;
+    healthy: boolean;
+    worker_id?: string;
+    active_run?: string | null;
+    last_error?: string | null;
+  }[];
   nodes: {
     name: string;
     description: string;

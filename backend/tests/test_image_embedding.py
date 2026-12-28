@@ -27,13 +27,13 @@ def test_image_endpoint_uses_existing_embedder(ai):
 
 def test_image_embedding_happens_outside_global_lock(container, ai):
     held = []
-    original = ai.embed_image
+    original = ai.describe_image
 
-    def embed_image(encoded):
+    def describe_image(encoded):
         held.append(container.ctx.lock._is_owned())
         return original(encoded)
 
-    ai.embed_image = embed_image
+    ai.describe_image = describe_image
     cmd(container, {"type": "search.update", "patch": {"mode": "image", "imageName": "query.png"}})
     cmd(container, {"type": "search.execute", "imageB64": image_b64()})
     assert held == [False]
