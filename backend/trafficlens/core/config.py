@@ -102,6 +102,10 @@ class Settings(BaseSettings):
     image_embed_model: str = "clip-ViT-B-32"
     foreground_color: bool = True
     color_min_conf: float = Field(default=0.4, ge=0.0, le=1.0)
+    # Multi-shot Re-ID feature bank per track (best-quality shots kept separately).
+    max_shot_embeddings: int = Field(default=8, ge=1, le=20)
+    shot_min_quality_ratio: float = Field(default=0.85, ge=0.0, le=1.0)
+    shot_min_gap_ms: int = Field(default=500, ge=0)
     text_embed_model: str = "sentence-transformers/clip-ViT-B-32-multilingual-v1"
     enable_ocr: bool = False
     device: str = "cpu"

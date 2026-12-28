@@ -213,6 +213,7 @@ class BatchProcessor:
         self.aggregator = aggregator or TrackAggregator(
             settings.track_timeout_seconds,
             settings.track_min_frames,
+            max_embeddings=settings.max_shot_embeddings,
             still_speed=settings.motion_still_speed,
             min_stop_seconds=settings.motion_min_stop_seconds,
         )

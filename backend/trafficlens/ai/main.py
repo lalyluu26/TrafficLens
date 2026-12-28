@@ -90,6 +90,9 @@ def build_ai_engine(s: Settings) -> InferenceEngine:
         color_embedder=color_embedder if s.embedding_backend == "reid" else None,
         foreground_color=s.foreground_color,
         color_min_conf=s.color_min_conf,
+        max_embeddings=s.max_shot_embeddings,
+        min_quality_ratio=s.shot_min_quality_ratio,
+        min_shot_gap_ms=s.shot_min_gap_ms,
     )
 
 

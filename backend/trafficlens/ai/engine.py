@@ -127,6 +127,7 @@ class _RunState:
     tracker: Any
     best_quality: dict[int, float] = field(default_factory=dict)
     embeddings: dict[int, int] = field(default_factory=dict)
+    last_shot_ms: dict[int, int] = field(default_factory=dict)
     last_used: float = field(default_factory=time.time)
 
 
@@ -138,8 +139,10 @@ class InferenceEngine:
         text_embedder: TextEmbedder,
         tracker_factory: TrackerFactory,
         plate_reader: PlateReader | None = None,
-        max_embeddings: int = 6,
+        max_embeddings: int = 8,
         improvement: float = 1.15,
+        min_quality_ratio: float = 0.85,
+        min_shot_gap_ms: int = 500,
         idle_seconds: float = 900,
         color_embedder: ImageEmbedder | None = None,
         foreground_color: bool = True,
@@ -155,6 +158,8 @@ class InferenceEngine:
         self.plate_reader = plate_reader
         self.max_embeddings = max_embeddings
         self.improvement = improvement
+        self.min_quality_ratio = min_quality_ratio
+        self.min_shot_gap_ms = min_shot_gap_ms
         self.idle_seconds = idle_seconds
         self.foreground_color = foreground_color
         self.color_min_conf = color_min_conf
@@ -202,7 +207,7 @@ class InferenceEngine:
                         "bbox": [round(v, 1) for v in box],
                         "quality": round(quality(image, box, conf), 5),
                     }
-                    if self._should_embed(state, track_no, det["quality"]):
+                    if self._should_embed(state, track_no, det["quality"], int(frame["offsetMs"])):
                         crop = crop_box(image, box)
                         if crop.size:
                             det["_colorPeople"] = self._crop_people(box, people) if cls in TWO_WHEELERS else []
@@ -244,13 +249,28 @@ class InferenceEngine:
         for run_id in [r for r, s in self._runs.items() if s.last_used < cutoff]:
             del self._runs[run_id]
 
-    def _should_embed(self, state: _RunState, track_no: int, q: float) -> bool:
+    def _should_embed(self, state: _RunState, track_no: int, q: float, offset_ms: int = 0) -> bool:
         best = state.best_quality.get(track_no)
         count = state.embeddings.get(track_no, 0)
-        if best is not None and (count >= self.max_embeddings or q < best * self.improvement):
-            return False
+        if best is None:
+            accept = True
+        else:
+            if count >= self.max_embeddings:
+                return False
+            last = state.last_shot_ms.get(track_no)
+            strongly_better = q >= best * self.improvement
+            # Also collect good-quality, temporally spread views so multi-shot Re-ID has several
+            # angles/poses instead of only the first few quality jumps.
+            good_view = (
+                q >= best * self.min_quality_ratio
+                and (last is None or offset_ms - last >= self.min_shot_gap_ms)
+            )
+            accept = strongly_better or good_view
+            if not accept:
+                return False
         state.best_quality[track_no] = q if best is None else max(best, q)
         state.embeddings[track_no] = count + 1
+        state.last_shot_ms[track_no] = offset_ms
         return True
 
     @staticmethod

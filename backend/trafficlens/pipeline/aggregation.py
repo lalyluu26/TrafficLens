@@ -96,7 +96,7 @@ class TrackAggregator:
         self,
         timeout_seconds: float,
         min_frames: int,
-        max_embeddings: int = 5,
+        max_embeddings: int = 8,
         still_speed: float = 0.25,
         min_stop_seconds: float = 3.0,
     ) -> None:
