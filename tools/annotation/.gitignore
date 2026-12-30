@@ -2,6 +2,7 @@
 work/
 data/
 *.building/
-exports/
+exports/*
+!exports/TrafficLens-B-329samples.zip
 *.sqlite*
 __pycache__/

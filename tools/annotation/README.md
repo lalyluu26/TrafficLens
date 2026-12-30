@@ -36,6 +36,30 @@ Hai video bổ sung chỉ nhận mẫu xe máy; các thuộc tính chưa xác đ
 
 ## Mở ngay
 
+### Tải gói 329 mẫu cho người B
+
+Mở [TrafficLens-B-329samples.zip](exports/TrafficLens-B-329samples.zip) trên GitHub
+rồi bấm **Download raw** để tải gói khoảng 975 MiB. Gói được lưu bằng Git LFS,
+gồm ứng dụng, hướng dẫn, 329 mẫu và toàn bộ ảnh của 12 video; không chứa kết quả
+gán nhãn của A. Mã lô bắt đầu bằng **a8c95b3a**.
+
+1. Cài Python 3.11 hoặc 3.12 trên Windows, giải nén ZIP rồi chạy `run.cmd`.
+   Lần đầu cần Internet để tự cài thư viện.
+2. Mở <http://127.0.0.1:8765>, chọn **B** và đọc `guideline.md` trong gói.
+3. Xem ảnh, điền thuộc tính rồi bấm **Hoàn thành** cho từng mẫu. Không nhìn rõ
+   thì chọn **Không xác định**. Kết quả tự lưu trong thư mục đã giải nén.
+4. Khi không còn mẫu chưa xử lý hoặc cần xem lại, xuất `annotations_B.csv`
+   và gửi lại người tổng hợp. Giữ nguyên `data/batch.json` và thư mục ảnh.
+
+Nếu đã clone repo, cài Git LFS rồi chạy tại thư mục gốc để tải gói:
+
+```powershell
+git lfs install
+git lfs pull --include="tools/annotation/exports/TrafficLens-B-329samples.zip"
+```
+
+### Mở trên máy đã có dữ liệu
+
 Tại thư mục gốc repo, chạy trong PowerShell:
 
 ```powershell
@@ -44,7 +68,7 @@ Tại thư mục gốc repo, chạy trong PowerShell:
 
 Mở [http://127.0.0.1:8765](http://127.0.0.1:8765). Máy B giải nén gói chia sẻ rồi chạy `.\run.cmd` ngay trong thư mục giải nén. Lần đầu script tự tạo môi trường riêng và cài `requirements.txt` nếu thiếu, khi đó cần mạng. Nếu không có lệnh `py`, tạo môi trường bằng `python -m venv .venv` trước. Dừng bằng Ctrl+C. Nếu cổng bận, dùng `.\run.cmd --port 8766`.
 
-Các lệnh còn lại chạy trong **tools/annotation**. Gói dữ liệu dùng ngay nằm ở `data/batch.json` và `data/images/`. Ảnh, nhãn, ZIP, môi trường và kết quả nằm ngoài Git. Một bản clone chỉ có mã nguồn cần được cấp gói dữ liệu hoặc chạy bước chuẩn bị.
+Các lệnh còn lại chạy trong **tools/annotation**. Gói dữ liệu dùng ngay nằm ở `data/batch.json` và `data/images/`. Ảnh đã giải nén, nhãn, môi trường và kết quả nằm ngoài Git. Gói `exports/TrafficLens-B-329samples.zip` được lưu bằng Git LFS; sau khi clone, giải nén gói vào một thư mục riêng rồi chạy `run.cmd` trong thư mục đó, hoặc chạy bước chuẩn bị nếu cần tạo lô mới.
 
 ## Làm việc trên hai máy
 
