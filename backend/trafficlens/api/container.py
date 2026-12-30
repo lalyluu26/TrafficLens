@@ -17,7 +17,7 @@ from ..infra.ai_client import AiBackend, HttpAiClient
 from ..infra.bus import EventBus, build_bus
 from ..infra.storage import ObjectStore, build_store
 from ..infra.vectors import VectorIndex
-from ..nlq.llm import LlmQueryParser
+from ..nlq.llm import DEFAULT_LOCAL_LLM, LlmQueryParser, LocalLlmQueryParser
 from ..nlq.understanding import QueryUnderstanding
 from ..pipeline.messages import EventMessage, ProgressMessage
 from ..repositories.catalog import CameraRepository
@@ -69,15 +69,20 @@ class Container:
             db=db,
             store=store or build_store(settings),
             vectors=vectors or VectorIndex.connect(settings.qdrant_url, settings.qdrant_collection, settings.vector_dim),
-            bus=bus or build_bus(settings.bus_backend, settings.kafka_bootstrap, "trafficlens-api"),
+            bus=bus or build_bus(settings.bus_backend if settings.streaming_enabled else "memory",
+                                 settings.kafka_bootstrap, "trafficlens-api"),
             ai=ai or HttpAiClient(settings.ai_service_url, settings.ai_timeout_seconds),
             topology=topology,
         )
-        llm = (
-            LlmQueryParser(settings.llm_base_url, settings.llm_api_key, settings.llm_model, settings.llm_timeout_seconds)
-            if settings.llm_base_url and settings.llm_model
-            else None
-        )
+        llm = None
+        if settings.llm_local:
+            llm = LocalLlmQueryParser(
+                settings.llm_model or DEFAULT_LOCAL_LLM,
+                settings.device,
+                settings.llm_timeout_seconds,
+            )
+        elif settings.llm_base_url and settings.llm_model:
+            llm = LlmQueryParser(settings.llm_base_url, settings.llm_api_key, settings.llm_model, settings.llm_timeout_seconds)
         controller = CameraController(ctx)
         search = SearchService(ctx, QueryUnderstanding(topology, llm))
         trace = TraceService(ctx)
@@ -122,15 +127,21 @@ class Container:
         self.controller.recover_after_restart()
         self.monitor.start()
         s = self.ctx.settings
-        worker = threading.Thread(
-            target=self.ctx.bus.consume,
-            args=([s.topic_progress, s.topic_events], f"{s.consumer_group_prefix}-api", self.handle_message, self._stop),
-            kwargs={"on_recovered": self.recover_consumer},
-            name="progress-consumer",
-            daemon=True,
-        )
-        worker.start()
-        self._threads.append(worker)
+        if s.streaming_enabled:
+            worker = threading.Thread(
+                target=self.ctx.bus.consume,
+                args=([s.topic_progress, s.topic_events], f"{s.consumer_group_prefix}-api", self.handle_message, self._stop),
+                kwargs={"on_recovered": self.recover_consumer},
+                name="progress-consumer",
+                daemon=True,
+            )
+            worker.start()
+            self._threads.append(worker)
+        if s.offline_backend == "direct":
+            from ..services.offline import OfflineRunner
+            offline = threading.Thread(target=OfflineRunner(self).run, name="offline-video-worker", daemon=True)
+            offline.start()
+            self._threads.append(offline)
         def cleanup_loop():
             from ..services.orchestration import OfflineCoordinator
             while not self._stop.is_set():

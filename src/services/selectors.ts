@@ -21,8 +21,12 @@ export const isComplete = (s: AppState, p: PlaybackRun) =>
     (s.sources.find((v) => v.id === p.sourceId)?.duration || Infinity);
 export const historyRuns = (s: AppState, c: Camera) =>
   c.playlist.filter((p) => p.mode === "offline" || isComplete(s, p));
-export const databaseFrames = (s: AppState) =>
-  s.cameras.reduce(
+/** The Streaming run that finished last on this camera (shown when nothing is playing or waiting). */
+export const lastStreamingRun = (c: Camera) =>
+  [...c.playlist].reverse().find((p) => p.mode === "streaming" && p.status === "played");
+/** Frames confirmed by the database: every camera, or only `cameraId`. */
+export const databaseFrames = (s: AppState, cameraId?: string) =>
+  s.cameras.filter((c) => !cameraId || c.id === cameraId).reduce(
     (n, c) =>
       n + c.playlist.reduce((m, p) => m + (stageFrames(p, "indexed", c.fps) ?? 0), 0),
     0,
@@ -35,6 +39,15 @@ export function stageFrames(p: PlaybackRun | undefined, stage: "camera" | "kafka
 }
 
 export function pipelineStatus(p: PlaybackRun | undefined): string {
+  if (p?.execution === "direct") {
+    const error = Object.values(p.progress || {}).find(s => s.error)?.error || p.database?.error;
+    if (error) return `Cần xử lý lỗi: ${error}`;
+    if (p.status === "waiting") return "Đang chờ phân tích video";
+    if (p.status === "played") return "Đã phân tích và lưu toàn bộ video";
+    if (!p.progress?.camera?.finished) return "Đang đọc video và phân tích AI";
+    if (!p.progress.ai?.finished) return "Đang phân tích những khung hình cuối";
+    return "Đang lưu và kiểm tra kết quả";
+  }
   if (!p || p.status === "waiting") return "Chưa bắt đầu phát";
   const error = Object.values(p.progress || {}).find(s => s.error)?.error || p.database?.error;
   if (error) return `Cần xử lý lỗi: ${error}`;

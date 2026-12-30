@@ -100,6 +100,9 @@ class EngineAi:
     def embed_image(self, image_b64: str) -> list[float]:
         return self.engine.embed_image(image_b64)
 
+    def describe_image(self, image_b64: str) -> dict[str, Any]:
+        return self.engine.describe_image(image_b64)
+
     def release_run(self, run_id: str) -> None:
         self.engine.release(run_id)
 

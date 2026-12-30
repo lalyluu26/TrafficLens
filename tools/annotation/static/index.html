@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TrafficLens · Gán nhãn</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js?v=20261228-3"></script>
+<script defer src="compare.js?v=20261228-3"></script>
+</head>
+<body>
+<header><div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12V5Q3 3 5 3H12 M22 3H29Q31 3 31 5V12 M31 22V29Q31 31 29 31H22 M12 31H5Q3 31 3 29V22"/><path d="M9 25L14 9M25 25L20 9M17 24V19M17 16V12"/></svg>TrafficLens</div>
+<nav><button id="home">Tổng quan</button><button id="label">Gán nhãn</button><button id="compare">Đối chiếu</button></nav>
+<div class="row settings"><select id="who" aria-label="Người gán nhãn"><option value="A">Người A</option><option value="B">Người B</option></select></div></header>
+<main id="main"></main><div id="toast" role="status" hidden></div>
+<dialog id="zoom"><button id="closeZoom">Đóng ×</button><div id="large"></div></dialog>
+</body></html>

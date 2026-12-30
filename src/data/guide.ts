@@ -21,7 +21,7 @@ export const guideGroups: GuideGroup[] = [
       [
         "Tra cứu video / Thử tìm kiếm",
         "Trang Tra cứu thông minh",
-        "Mở trang tìm kiếm; Thử tìm kiếm thực hiện câu gợi ý đã chọn.",
+        "Mở trang tìm kiếm; Thử tìm kiếm tìm theo mô tả vừa nhập, để trống thì dùng câu gợi ý.",
       ],
       [
         "Xem tất cả camera",
@@ -319,7 +319,7 @@ export const guideGroups: GuideGroup[] = [
       [
         "Chọn khung hình lân cận",
         "Trình phát kết quả",
-        "Nhảy đến mốc tương ứng, ví dụ trước/sau 5 giây.",
+        "Nhảy đến mốc tương ứng, ví dụ trước/sau 5 giây. Khung xanh khoanh đúng đối tượng của kết quả; mốc chưa có tọa độ của đối tượng thì không có khung.",
       ],
       [
         "Lưu kết quả / Đã lưu",

@@ -3,17 +3,48 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+const offline = process.argv.includes("--offline");
+const rebuild = !offline || process.argv.includes("--build");
+const compose = offline
+  ? ["compose", "-f", "docker-compose.yml", "-f", "docker-compose.override.yml",
+      "-f", "docker-compose.aifix.yml", "-f", "docker-compose.dualbranch.yml", "-f", "docker-compose.offline.yml",
+      "-f", "docker-compose.offline-types.yml"]
+  : ["compose"];
 
-console.log("Starting the TrafficLens backend...");
-const backend = spawnSync("docker", ["compose", "up", "-d", "--build"], {
+if (offline) {
+  console.log("Switching to stored-video analysis; stopping Streaming and Airflow services...");
+  const stopped = spawnSync("docker", ["compose", "stop", "simulator", "spark-stream", "spark-worker",
+    "spark-master", "kafka", "kafka-init", "airflow-scheduler", "airflow-webserver", "airflow-init", "airflow-db"], {
+    cwd: root, stdio: "inherit",
+  });
+  if (stopped.error || stopped.status !== 0) {
+    console.error(stopped.error?.message || "Could not stop Streaming/Airflow services. Check the Docker Compose error above.");
+    process.exit(stopped.status || 1);
+  }
+}
+
+console.log(offline && !rebuild
+  ? "Starting Offline with the installed Docker images and current project code..."
+  : "Building and starting the TrafficLens backend...");
+const backend = spawnSync("docker", [...compose, "up", "-d",
+  ...(rebuild ? ["--build"] : []),
+  ...(offline ? ["--wait", "--wait-timeout", "600"] : []),
+], {
   cwd: root,
   stdio: "inherit",
 });
 
 if (backend.error || backend.status !== 0) {
   console.error(
-    "Could not start the backend. Make sure Docker Desktop is running and check the errors above.",
+    backend.error?.message || "Backend startup failed. Check the Docker Compose error above.",
   );
+  if (!backend.error) {
+    console.error("Backend container status and recent AI/API logs:");
+    spawnSync("docker", [...compose, "ps", "-a"], { cwd: root, stdio: "inherit" });
+    spawnSync("docker", [...compose, "logs", "--no-color", "--tail", "80", "ai", "api"], {
+      cwd: root, stdio: "inherit",
+    });
+  }
   process.exit(backend.status || 1);
 }
 

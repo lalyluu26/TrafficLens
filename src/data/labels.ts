@@ -6,6 +6,7 @@ export const vehicleLabels: Record<string, string> = {
   motorcycle: "Xe máy",
   bicycle: "Xe đạp",
   person: "Người",
+  other: "Phương tiện khác",
 };
 export const colorLabels: Record<string, string> = {
   white: "trắng",

@@ -85,7 +85,19 @@ def test_aggregator_votes_and_expires():
     (track,) = agg.expire("run", 5000)
     assert track.track_id == "r_run_1_7"  # best shot = largest x (highest quality) at 1.5 s
     assert track.color == "white" and track.direction == "ltr" and track.frames == 4
+    assert [box[0] for box in track.boxes] == [0, 500, 1000, 1500]
+    assert track.boxes[-1][1:] == pytest.approx([300 / 640, 10 / 360, 350 / 640, 40 / 360], abs=1e-6)
+    assert len(track.embeddings) == 4  # all best shots are kept separately for multi-shot Re-ID
     assert direction_of([[0, 0.5, 0.2], [1, 0.5, 0.8]]) == "down"
+
+
+def test_aggregator_resumes_checkpoint_without_boxes():
+    agg = TrackAggregator(timeout_seconds=3, min_frames=2)
+    agg.observe("run", "CAM-01", "src", 7, _obs(0, 10))
+    del agg._tracks["run"][7].boxes  # checkpoint from before box storage
+    agg.observe("run", "CAM-01", "src", 7, _obs(500, 20))
+    (track,) = agg.flush("run")
+    assert [box[0] for box in track.boxes] == [500]
 
 
 def test_link_score_rules():

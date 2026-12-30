@@ -14,13 +14,18 @@ from __future__ import annotations
 
 from ..core.performance import emit, timed
 
+import base64
 import logging
+import math
 import time
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import cv2
+import numpy as np
 from sqlalchemy.orm import Session
 
 from ..core.errors import DomainError, ServiceUnavailableError
@@ -38,6 +43,7 @@ from ..repositories.tracks import TrackQuery, TrackRepository
 from ..schemas.state import ParsedQuery, SearchState, SearchStats
 from .context import AppContext
 from .results import default_score
+from ..ai.appearance import detail_features, verified_detail_similarity
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +60,11 @@ class PreparedQuery:
     reference_id: str | None = None
     parsed: ParsedQuery | None = None
     vector: list[float] | None = None
+    image_vehicle_type: str | None = None
+    image_color: str | None = None
+    image_description: dict[str, Any] = field(default_factory=dict)
+    image_scores: dict[str, float] = field(default_factory=dict)
+    image_scope: tuple[str, ...] = ()
     embed_failed: bool = False
     notes: list[str] = field(default_factory=list)
 
@@ -78,14 +89,7 @@ class SearchService:
             image_name=q.image_name, reference_id=q.reference_id,
         )
         if q.mode != "text":
-            if not q.reference_id:
-                if not image_b64:
-                    raise DomainError("Chọn lại ảnh từ máy để tìm kiếm.")
-                try:
-                    prepared.vector = self.ctx.ai.embed_image(image_b64)
-                except ValueError as exc:
-                    raise DomainError("Ảnh tải lên không hợp lệ hoặc không đọc được.") from exc
-            return prepared
+            return self.prepare_image(q, image_b64, started)
         prepared.parsed = self.understanding.parse(q.query, datetime.now(self.tz), names)
         if prepared.parsed.semantic_text:
             try:
@@ -93,6 +97,32 @@ class SearchService:
             except ServiceUnavailableError as exc:
                 prepared.embed_failed = True
                 logger.warning("%s", exc.message)
+        return prepared
+
+    def prepare_image(self, q: SearchState, image_b64: str | None, started: float | None = None) -> PreparedQuery:
+        """Read-only image query, also used by the labelled offline evaluation tool.
+
+        No search document, history, tracker or index is changed here. All slow work
+        must run before execute() takes the global state lock.
+        """
+        self._validate(q)
+        prepared = PreparedQuery(q.mode, q.query, started if started is not None else time.perf_counter(),
+                                 image_name=q.image_name, reference_id=q.reference_id,
+                                 image_scope=(q.camera, q.date, q.start, q.end))
+        if not q.reference_id:
+            if not image_b64:
+                raise DomainError("Chọn lại ảnh từ máy để tìm kiếm.")
+            try:
+                description = self.ctx.ai.describe_image(image_b64)
+                prepared.vector = description["vector"]
+                prepared.image_vehicle_type = description["vehicleType"]
+                prepared.image_color = description.get("color")
+                prepared.image_description = description
+            except ValueError as exc:
+                raise DomainError(str(exc)) from exc
+        with self.ctx.db.session() as session:
+            candidates, scores = self._similar_candidates(session, q, self._searchable_runs(session), prepared)
+            prepared.image_scores = self._rerank_image_candidates(session, q, candidates, scores, prepared)
         return prepared
 
     @timed("search", "execute")
@@ -105,6 +135,8 @@ class SearchService:
             q.mode, q.query, q.image_name, q.reference_id
         ):
             prepared = None  # the question changed in between: fall back to the in-lock path
+        if prepared is not None and q.mode == "image" and prepared.image_scope != (q.camera, q.date, q.start, q.end):
+            raise DomainError("Bộ lọc đã thay đổi trong lúc tìm ảnh. Bấm Tìm kiếm lại.")
         if prepared is not None:
             started = prepared.started
 
@@ -117,14 +149,21 @@ class SearchService:
             else:
                 parsed = self.understanding.parse(q.query, datetime.now(self.tz), CameraRepository(session).names())
             candidates, scores = self._text_candidates(session, q, parsed, searchable, prepared)
+            if parsed.relation is not None and candidates:
+                candidates, scores = self._apply_relation(session, parsed, candidates, scores, searchable)
         else:
             candidates, scores = self._similar_candidates(session, q, searchable, prepared)
+            if prepared is not None:
+                scores = {t.id: prepared.image_scores.get(t.id, scores.get(t.id, 0.0)) for t in candidates}
+            minimum = self.ctx.settings.image_min_score
+            if minimum is not None:
+                candidates = [t for t in candidates if scores.get(t.id, -1.0) >= minimum]
 
         candidates = self._apply_ui_filters(q, candidates)
         stats = self._stats(candidates)
         ranked = sorted(candidates, key=lambda t: (-scores.get(t.id, 0.0), -t.best_time.timestamp()))
         if q.group:
-            ranked = self._group(ranked)
+            ranked = self._group(ranked, by_identity=q.mode == "image")
         ranked = ranked[: (parsed.limit if parsed and parsed.intent == "search" else self.ctx.settings.search_limit)]
 
         elapsed_ms = int((time.perf_counter() - started) * 1000)
@@ -277,6 +316,13 @@ class SearchService:
             tracks = [t for t in tracks if distance.get(t.id, 9) <= 1]
             scores = {t.id: (1.0 - 0.2 * distance[t.id]) * max(t.plate_conf, 0.5) for t in tracks}
         if parsed.semantic_text and tracks:
+            if self.ctx.settings.embedding_backend == "reid":
+                # In Re-ID mode the vector collection stores fine-tuned vehicle appearance vectors
+                # (OSNet/MobileNetV2), not CLIP text vectors; attribute filters still apply.
+                parsed.notes.append(
+                    "Đang dùng vector Re-ID (OSNet/MobileNetV2) nên phần mô tả mở không xếp hạng ngữ nghĩa; hiển thị theo thuộc tính."
+                )
+                return tracks, scores
             unavailable = "AI service chưa sẵn sàng; chỉ lọc theo thuộc tính, chưa xếp hạng ngữ nghĩa."
             if prepared is not None and prepared.vector is not None:
                 vector = prepared.vector
@@ -302,27 +348,206 @@ class SearchService:
             scores = semantic
         return tracks, scores
 
+    @staticmethod
+    def _relation_points(path: Any) -> list[tuple[int, float, float, float | None, float | None]]:
+        points: list[tuple[int, float, float, float | None, float | None]] = []
+        if not isinstance(path, list):
+            return points
+        for item in path:
+            if isinstance(item, (list, tuple)) and len(item) >= 3:
+                try:
+                    t, x, y = int(item[0]), float(item[1]), float(item[2])
+                    if len(item) >= 5 and float(item[3]) > 0 and float(item[4]) > 0:
+                        points.append((t, x, y, float(item[3]), float(item[4])))
+                    else:
+                        points.append((t, x, y, None, None))
+                except (TypeError, ValueError):
+                    continue
+        points.sort(key=lambda p: p[0])
+        return points
+
+    def _points_next_to(self, a, b) -> bool:
+        """Box-aware proximity for one timestamp pair; falls back to center distance for old paths."""
+        _, ax, ay, aw, ah = a
+        _, bx, by, bw, bh = b
+        if aw is not None and ah is not None and bw is not None and bh is not None:
+            gap_x = max(0.0, abs(ax - bx) - (aw + bw) / 2.0)
+            gap_y = max(0.0, abs(ay - by) - (ah + bh) / 2.0)
+            if math.hypot(gap_x, gap_y) > float(self.ctx.settings.relation_max_gap):
+                return False
+            overlap_y = max(0.0, min(ay + ah / 2, by + bh / 2) - max(ay - ah / 2, by - bh / 2))
+            ratio = overlap_y / max(min(ah, bh), 1e-6)
+            return ratio >= float(self.ctx.settings.relation_min_vertical_overlap)
+        return math.hypot(ax - bx, ay - by) <= float(self.ctx.settings.relation_max_distance)
+
+    def _paths_next_to(self, pa, pb) -> bool:
+        """True if two path sequences are consistently close at overlapping timestamps."""
+        if not pa or not pb:
+            return False
+        tol = int(self.ctx.settings.relation_time_tolerance_ms)
+        need = max(1, int(self.ctx.settings.relation_min_matches))
+        min_ratio = float(self.ctx.settings.relation_min_overlap_ratio)
+        i = j = matches = overlap = 0
+        while i < len(pa) and j < len(pb):
+            ta = pa[i][0]
+            tb = pb[j][0]
+            if ta < tb - tol:
+                i += 1
+                continue
+            if tb < ta - tol:
+                j += 1
+                continue
+            overlap += 1
+            if self._points_next_to(pa[i], pb[j]):
+                matches += 1
+            if ta <= tb:
+                i += 1
+            else:
+                j += 1
+        if matches < need or overlap == 0:
+            return False
+        return (matches / overlap) >= min_ratio - 1e-9
+
+    def _apply_relation(
+        self,
+        session: Session,
+        parsed: ParsedQuery,
+        tracks: list[TrackRow],
+        scores: dict[str, float],
+        searchable: list[str],
+    ) -> tuple[list[TrackRow], dict[str, float]]:
+        """Keep anchor tracks that have a target track in the same run/camera close beside them."""
+        relation = parsed.relation
+        assert relation is not None
+        tf = relation.target
+        plate_like = None
+        if tf.plate and ("*" in tf.plate or len(tf.plate) < 7):
+            plate_like = "%" + tf.plate.replace("*", "%").strip("%") + "%"
+        time_from = time_to = None
+        if tf.time_range:
+            time_from, time_to = (parse_iso(v) for v in tf.time_range)
+        motions, activities = _motion_filters(tf.vehicle_type, tf.motion, tf.activity)
+        target_query = TrackQuery(
+            camera_ids=list(tf.cameras),
+            vehicle_types=list(tf.vehicle_type),
+            colors=list(tf.color),
+            motions=motions,
+            activities=activities,
+            plate_like=plate_like,
+            time_from=time_from,
+            time_to=time_to,
+            run_ids=searchable,
+            limit=5000,
+        )
+        targets = TrackRepository(session).query(target_query)
+        if tf.direction:
+            targets = [t for t in targets if t.direction == tf.direction]
+        if tf.plate and plate_like is None:
+            targets = [t for t in targets if t.plate and plate_distance(t.plate, tf.plate) <= 1]
+        # Precompute path points once (avoids reparsing geometry for every candidate pair).
+        by_run: dict[str, list[tuple[TrackRow, list[tuple[int, float, float, float | None, float | None]]]]] = defaultdict(list)
+        for track in targets:
+            points = self._relation_points(track.path)
+            if points:
+                by_run[track.run_id].append((track, points))
+
+        kept: list[TrackRow] = []
+        pairs = 0
+        for anchor in tracks:
+            anchor_points = self._relation_points(anchor.path)
+            if not anchor_points:
+                continue
+            matched = False
+            for target, target_points in by_run.get(anchor.run_id, []):
+                if target.id == anchor.id:
+                    continue
+                if self._paths_next_to(anchor_points, target_points):
+                    matched = True
+                    pairs += 1
+                    break
+            if matched:
+                kept.append(anchor)
+        if kept:
+            parsed.notes.append(
+                f"Đã lọc theo quan hệ bên cạnh: {len(kept)} đối tượng chính có đối tượng đi kèm gần bên."
+            )
+        else:
+            parsed.notes.append("Không tìm thấy cặp đối tượng nào thỏa quan hệ bên cạnh.")
+        return kept, {t.id: scores.get(t.id, 0.0) for t in kept}
+
     def _similar_candidates(
         self, session: Session, q: SearchState, searchable: list[str], prepared: PreparedQuery | None = None
     ) -> tuple[list[TrackRow], dict[str, float]]:
         reference = TrackRepository(session).get(q.reference_id or "")
         vector = self.ctx.vectors.vector_of(q.reference_id or "") if reference else None
+        vehicle_type = reference.vehicle_type if reference else None
+        color = reference.color if reference else None
         if not q.reference_id:
             vector = prepared.vector if prepared else None
             if vector is None:
                 raise DomainError("Chọn lại ảnh từ máy để tìm kiếm.")
+            vehicle_type, color = prepared.image_vehicle_type, prepared.image_color
+            if not vehicle_type:
+                raise DomainError("Chưa xác định rõ loại đối tượng. Chọn ảnh cận cảnh một đối tượng.")
         elif reference is None or vector is None:
             raise DomainError("Khung hình tham chiếu không còn trong chỉ mục.")
         if not searchable:
             return [], {}
-        flt = VectorFilter(
-            run_ids=searchable,
-            camera_ids=[q.camera] if q.camera != "all" else None,
-            exclude_track_ids=[reference.id] if reference else None,
-        )
-        hits = self.ctx.vectors.search(vector, flt, limit=self.ctx.settings.search_limit)
-        tracks = TrackRepository(session).get_many(h.track_id for h in hits)
-        return [tracks[h.track_id] for h in hits if h.track_id in tracks], {h.track_id: h.score for h in hits}
+        # SQL is authoritative for type/camera/time, including when vector payloads
+        # are stale. Unknown/wrong colour must not delete the correct identity.
+        eligible = TrackRepository(session).query(TrackQuery(
+            run_ids=searchable, camera_ids=[q.camera] if q.camera != "all" else [],
+            vehicle_types=[vehicle_type] if vehicle_type else [], limit=None,
+        ))
+        eligible = [t for t in self._apply_ui_filters(q, eligible) if reference is None or t.id != reference.id]
+        if not eligible:
+            return [], {}
+        flt = VectorFilter(track_ids=[t.id for t in eligible])
+        limit = min(len(eligible), max(self.ctx.settings.search_limit, self.ctx.settings.image_candidate_limit))
+        hits = self.ctx.vectors.search(vector, flt, limit=limit)
+        tracks = {t.id: t for t in eligible}
+        kept = [tracks[h.track_id] for h in hits if h.track_id in tracks]
+        ids = {t.id for t in kept}
+        return kept, {h.track_id: h.score for h in hits if h.track_id in ids}
+
+    def _rerank_image_candidates(self, session, q, tracks, scores, prepared) -> dict[str, float]:
+        """Weak colour evidence and verified local detail; unavailable evidence is neutral.
+
+        Overlays can replace the incoming appearance scores with compatible per-shot
+        or trained Re-ID scores before calling this method. No raw images enter state/history.
+        """
+        description = prepared.image_description
+        reference = TrackRepository(session).get(q.reference_id or "")
+        color = reference.color if reference else prepared.image_color
+        color_conf = reference.color_conf if reference else description.get("colorConf", 0.0)
+        query_image = None
+        if description.get("cropB64"):
+            query_image = cv2.imdecode(np.frombuffer(base64.b64decode(description["cropB64"]), np.uint8), cv2.IMREAD_COLOR)
+        elif reference and reference.thumbnail_key:
+            query_image = self._thumbnail(reference)
+        query_features = detail_features(query_image) if query_image is not None else None
+        ranked = dict(scores)
+        for track in tracks:
+            score = ranked.get(track.id, 0.0)
+            if color and track.color and color_conf >= 0.4 and track.color_conf >= 0.4:
+                weight = self.ctx.settings.image_color_weight * min(color_conf, track.color_conf)
+                score += weight if color == track.color else -weight
+            if query_features is not None and track.thumbnail_key and self.ctx.settings.image_detail_weight:
+                candidate = self._thumbnail(track)
+                detail = verified_detail_similarity(query_features, detail_features(candidate)) if candidate is not None else None
+                if detail is not None:
+                    weight = self.ctx.settings.image_detail_weight
+                    score = (1.0 - weight) * score + weight * max(score, detail)
+            ranked[track.id] = min(1.0, max(-1.0, float(score)))
+        return ranked
+
+    def _thumbnail(self, track):
+        try:
+            data = self.ctx.store.read_bytes(track.thumbnail_key)
+            return cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+        except (OSError, ValueError, cv2.error):
+            logger.warning("Image reranking: thumbnail unavailable for %s", track.id)
+            return None
 
     def _apply_ui_filters(self, q: SearchState, tracks: list[TrackRow]) -> list[TrackRow]:
         """Date / hour filters of the search form, applied on the event time in Asia/Ho_Chi_Minh."""
@@ -340,12 +565,13 @@ class SearchService:
         return out
 
     @staticmethod
-    def _group(tracks: list[TrackRow]) -> list[TrackRow]:
+    def _group(tracks: list[TrackRow], by_identity: bool = False) -> list[TrackRow]:
         """"Gộp các khung hình gần nhau": one result per vehicle look-alike within 24 s of the same run."""
         seen: set[tuple[Any, ...]] = set()
         out: list[TrackRow] = []
         for t in tracks:
-            key = (t.run_id, t.vehicle_type, t.color, t.plate, t.motion, t.best_offset_ms // 24000)
+            key = ((t.camera_id, t.source_id, t.global_id or t.id, t.best_offset_ms // 24000) if by_identity else
+                   (t.run_id, t.vehicle_type, t.color, t.plate, t.motion, t.best_offset_ms // 24000))
             if key in seen:
                 continue
             seen.add(key)

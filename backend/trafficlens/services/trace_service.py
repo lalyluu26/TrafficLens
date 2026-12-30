@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from ..core.errors import DomainError
 from ..core.util import iso, utcnow
 from ..db.models import TrackRow, RunRow
-from ..pipeline.linking import CrossCameraLinker, LinkWeights, TrackSignature
+from ..pipeline.linking import CrossCameraLinker, LinkWeights, TrackSignature, colors_compatible
 from ..repositories.catalog import CameraRepository
 from ..repositories.library import DocumentRepository
 from ..repositories.tracks import TrackRepository
@@ -37,6 +37,8 @@ def signature(track: TrackRow) -> TrackSignature:
         first_ts=track.first_time.timestamp(),
         last_ts=track.last_time.timestamp(),
         global_id=track.global_id,
+        color=track.color,
+        color_conf=track.color_conf,
     )
 
 
@@ -47,7 +49,16 @@ class TraceService:
         self.linker = CrossCameraLinker(
             ctx.vectors,
             ctx.topology,
-            LinkWeights(s.link_weight_appearance, s.link_weight_spatiotemporal, s.link_weight_plate, s.plate_confidence),
+            LinkWeights(
+                s.link_weight_appearance,
+                s.link_weight_spatiotemporal,
+                s.link_weight_plate,
+                s.plate_confidence,
+                min_appearance=s.reid_min_similarity if s.embedding_backend == "reid" else 0.0,
+                same_type_only=s.link_same_type_only,
+                same_color_only=s.link_same_color_only,
+                color_min_confidence=s.link_color_min_confidence,
+            ),
         )
 
     def start(self, session: Session, result_id: str, query: str | None = None) -> TraceState:
@@ -59,7 +70,21 @@ class TraceService:
         steps: list[tuple[TrackRow, float, str]] = []
         method = "none"
         if seed.global_id:
-            linked = [row for row in repo.by_global(seed.global_id) if session.get(RunRow, row.run_id) is not None]
+            threshold = self.ctx.settings.link_color_min_confidence
+            linked = [
+                row for row in repo.by_global(seed.global_id)
+                if session.get(RunRow, row.run_id) is not None
+                and (
+                    not seed.vehicle_type or not row.vehicle_type or seed.vehicle_type == row.vehicle_type
+                    or not self.ctx.settings.link_same_type_only
+                )
+                and (
+                    not self.ctx.settings.link_same_color_only
+                    or not seed.color or not row.color
+                    or min(seed.color_conf, row.color_conf) < threshold
+                    or colors_compatible(seed.color, row.color)
+                )
+            ]
             if len(linked) > 1:
                 method = "global_id"
                 steps = [(t, t.link_score or 1.0, "seed" if t.id == seed.id else "global_id") for t in linked]
@@ -102,6 +127,10 @@ class TraceService:
         vector = self.ctx.vectors.vector_of(seed.id)
         if vector is None:
             return [(seed, 1.0, "seed")]
+        getter = getattr(self.ctx.vectors, "track_embeddings", None)
+        seed_embeddings = getter(seed.id) if callable(getter) else None
+        if not seed_embeddings:
+            seed_embeddings = [vector]
         repo = TrackRepository(session)
         cameras = CameraRepository(session).ids()
         threshold = self.ctx.settings.trace_threshold
@@ -109,7 +138,9 @@ class TraceService:
         forward: list[tuple[TrackRow, float, str]] = []
         current = signature(seed)
         for _ in range(self.ctx.settings.trace_max_steps):
-            found = self.linker.best_successor(current, vector, cameras, threshold, exclude=visited)
+            found = self.linker.best_successor(
+                current, vector, cameras, threshold, exclude=visited, embeddings=seed_embeddings
+            )
             if not found:
                 break
             row = repo.get(found[0].track_id)
@@ -121,7 +152,9 @@ class TraceService:
         backward: list[tuple[TrackRow, float, str]] = []
         current = signature(seed)
         for _ in range(self.ctx.settings.trace_max_steps):
-            found = self.linker.best_previous(current, vector, cameras, threshold, exclude=visited)
+            found = self.linker.best_previous(
+                current, vector, cameras, threshold, exclude=visited, embeddings=seed_embeddings
+            )
             if not found:
                 break
             row = repo.get(found[0].track_id)

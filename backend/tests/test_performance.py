@@ -63,6 +63,17 @@ def test_disabled_does_no_io_and_preserves_result(monkeypatch, tmp_path):
     assert list(tmp_path.iterdir()) == []
 
 
+def test_disabled_measure_yields_mutable_fields(monkeypatch):
+    # Regression: spark stream_job does `sample['input_count'] += 1` inside measure(); disabled must not KeyError.
+    monkeypatch.setenv("TL_PERF_ENABLED", "false")
+    monkeypatch.setattr(perf, "Recorder", lambda *a: pytest.fail("disabled logger opened files"))
+    monkeypatch.setattr(perf, "emit", lambda **_: pytest.fail("disabled measure emitted"))
+    with perf.measure("spark", "micro_batch", input_count=0, unit="frames") as sample:
+        sample["input_count"] += 1
+        sample["input_count"] += 1
+    assert sample["input_count"] == 2
+
+
 def test_manifest_error_does_not_break_business(monkeypatch, tmp_path):
     monkeypatch.setenv("TL_PERF_ENABLED", "true")
     monkeypatch.setenv("TL_PERF_DIR", str(tmp_path / "missing"))

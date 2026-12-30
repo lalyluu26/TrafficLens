@@ -87,10 +87,12 @@ def create_app(
         container = request.app.state.container
         monitor = container.monitor
         monitor.probe()
-        checks = {name: bool(monitor._probes.get(name)) for name in ("database", "vectors", "store", "kafka")}
+        dependencies = ("database", "vectors", "store", "kafka") if settings.streaming_enabled else ("database", "vectors", "store")
+        checks = {name: bool(monitor._probes.get(name)) for name in dependencies}
         checks["workers"] = bool(monitor.worker_health) and all(w["healthy"] for w in monitor.worker_health)
-        checks["spark"] = monitor._heartbeat("spark.heartbeat") == "ok"
-        checks["simulator"] = monitor._heartbeat("simulator.heartbeat") == "ok"
+        if settings.streaming_enabled:
+            checks["spark"] = monitor._heartbeat("spark.heartbeat") == "ok"
+            checks["simulator"] = monitor._heartbeat("simulator.heartbeat") == "ok"
         return {"ready": all(checks.values()), "checks": checks, "workers": monitor.worker_health,
                 "kafka_lag": monitor.kafka_lag}
 

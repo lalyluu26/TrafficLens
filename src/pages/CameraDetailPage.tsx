@@ -55,14 +55,14 @@ export default function CameraDetailPage() {
         }
       />
       <HistoryTable camera={c} />
-      <div className="section-gap">
+      {s.streamingEnabled !== false && <><div className="section-gap">
         <StreamingPanel camera={c} />
       </div>
-      <QueueTable camera={c} />
+      <QueueTable camera={c} /></>}
       <div className="camera-detail-footer">
         <p className="muted small">
-          Reset phục vụ kiểm thử pipeline. File gốc, dữ liệu Offline và các
-          video khác luôn được giữ.
+          {s.streamingEnabled === false ? "Chọn Thêm video để phân tích dữ liệu đã lưu." :
+            "Reset phục vụ kiểm thử pipeline. File gốc, dữ liệu Offline và các video khác luôn được giữ."}
         </p>
         <Button
           variant="ghost danger-text"

@@ -8,6 +8,9 @@ export class FastApiTrafficLensService implements TrafficLensService {
   private state: AppState = createSeed();
   private listeners = new Set<() => void>();
   private timer?: ReturnType<typeof setInterval>;
+  private searchCommands: Promise<void> = Promise.resolve();
+  private refreshId = 0;
+  private appliedRefreshId = 0;
   constructor(private base: string) {}
   getSnapshot = () => this.state;
   subscribe = (fn: () => void) => {
@@ -17,10 +20,22 @@ export class FastApiTrafficLensService implements TrafficLensService {
     };
   };
   private refresh = async () => {
-    this.state = await request<AppState>(this.base, "/state");
+    const id = ++this.refreshId;
+    const state = await request<AppState>(this.base, "/state");
+    // A poll started before an update can finish after the update's own refresh.
+    if (id < this.appliedRefreshId) return;
+    this.appliedRefreshId = id;
+    this.state = state;
     this.listeners.forEach((fn) => fn());
   };
-  command = async (command: DomainCommand) => {
+  command = (command: DomainCommand): Promise<void> => {
+    if (!command.type.startsWith("search.")) return this.sendCommand(command);
+    // Search execution reads server state: finish pending selection/filter updates first.
+    const pending = this.searchCommands.then(() => this.sendCommand(command));
+    this.searchCommands = pending.catch(() => undefined);
+    return pending;
+  };
+  private sendCommand = async (command: DomainCommand) => {
     if (command.type === "video.reselect")
       throw new Error(
         "FastAPI dùng URL video từ server; không cần chọn lại file.",

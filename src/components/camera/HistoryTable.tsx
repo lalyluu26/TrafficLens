@@ -86,7 +86,11 @@ export function HistoryTable({ camera: c }: { camera: Camera }) {
                         </>
                       )}
                       {error && <div className="small danger-text">{error}</div>}
-                      {p.progress?.committed && <div className="small muted">{pipelineStatus(p)}</div>}
+                      {(p.execution === "direct" || p.progress?.committed) && <div className="small muted">{pipelineStatus(p)}</div>}
+                      {p.execution === "direct" && <div className="small muted">
+                        Đã đọc {stageFrames(p, "camera", c.fps)?.toLocaleString("vi-VN") ?? "—"} khung hình
+                        {" · "}AI đã xử lý {stageFrames(p, "ai", c.fps)?.toLocaleString("vi-VN") ?? "—"}
+                      </div>}
                     </td>
                     <td>
                       {p.progress ? <DatabaseProgress run={p} /> : stageFrames(p, "indexed", c.fps)?.toLocaleString("vi-VN")}
@@ -128,7 +132,7 @@ export function HistoryTable({ camera: c }: { camera: Camera }) {
                             )}
                           </>
                         )}
-                        {p.mode === "streaming" && (
+                        {p.mode === "streaming" && s.streamingEnabled !== false && (
                           <>
                             <Button
                               variant="ghost danger-text"
@@ -156,8 +160,7 @@ export function HistoryTable({ camera: c }: { camera: Camera }) {
                 <td colSpan={7}>
                   <Empty title="Chưa có dữ liệu lịch sử">
                     <p>
-                      Xử lý Offline hoặc hoàn tất một lượt Streaming để bổ sung
-                      dữ liệu.
+                      Thêm video để phân tích và tra cứu dữ liệu lịch sử.
                     </p>
                   </Empty>
                 </td>

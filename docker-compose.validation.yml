@@ -16,6 +16,7 @@ x-env: &env
   TL_AI_SERVICE_URL: http://trafficlens-validation-ai:8100
   TL_AI_WORKER_URLS: ${TL_VALIDATION_AI_WORKER_URLS:-["http://trafficlens-validation-ai:8100"]}
   TL_AIRFLOW_ENABLED: "true"
+  TL_OFFLINE_BACKEND: spark
   TL_DATASET_CONFIG: /app/config/dataset.yaml
   TL_SAMPLE_FPS: ${TL_SAMPLE_FPS:-2}
 
@@ -52,7 +53,7 @@ services:
       - validation-objects:/objects
       - model-cache:/models
     ports: ["18100:8100"]
-    restart: on-failure
+    restart: "no"
 
   validation-api:
     image: trafficlens-api:latest

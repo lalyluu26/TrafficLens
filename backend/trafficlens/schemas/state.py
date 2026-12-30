@@ -40,6 +40,7 @@ class PlaybackRun(ApiModel):
     id: str
     source_id: str
     mode: ProcessingMode
+    execution: Literal["direct", "spark"] | None = optional()
     status: RunStatus
     elapsed: int
     indexed: int
@@ -68,7 +69,8 @@ class SearchResult(ApiModel):
     source_id: str
     camera_id: str
     title: str
-    offset: int
+    offset: float
+    best_offset_ms: int | None = optional()
     available_until: int
     indexed_until: int
     time: str
@@ -77,8 +79,11 @@ class SearchResult(ApiModel):
     match: float | None = optional()
     # additive: real AI metadata
     thumbnail_url: str | None = optional()
+    boxes_url: str | None = optional()
     vehicle_type: str | None = optional()
     color: str | None = optional()
+    color_confidence: float | None = optional()
+    color_evidence: dict | None = optional()
     plate: str | None = optional()
     track_id: str | None = optional()
     global_id: str | None = optional()
@@ -115,6 +120,14 @@ class QueryFilters(ApiModel):
     activity: str | None = optional()
 
 
+class RelationQuery(ApiModel):
+    """Spatial relation between the primary object (``anchor``) and another object (``target``)."""
+
+    type: Literal["next_to"] = "next_to"
+    anchor: QueryFilters = Field(default_factory=QueryFilters)
+    target: QueryFilters = Field(default_factory=QueryFilters)
+
+
 class ParsedQuery(ApiModel):
     """Intermediate representation of a natural-language question (thesis section 2.5.3)."""
 
@@ -124,6 +137,8 @@ class ParsedQuery(ApiModel):
     limit: int = 60
     parser: Literal["rules", "llm"] = "rules"
     notes: list[str] = Field(default_factory=list)
+    # e.g. "xe đỏ đi bên cạnh xe trắng": filters = anchor (xe đỏ), relation.target = xe trắng.
+    relation: RelationQuery | None = optional()
 
 
 class SearchStats(ApiModel):
@@ -229,6 +244,7 @@ class MonitorState(ApiModel):
 
 class AppState(ApiModel):
     version: Literal[3] = 3
+    streaming_enabled: bool = True
     sources: list[SourceVideo]
     cameras: list[Camera]
     search: SearchState

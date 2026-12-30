@@ -1,0 +1,18 @@
+# Việc 2 (E4, E6): AI worker started through backend/scripts/eval/reid_overlay — the original FastAPI app and
+# InferenceEngine, plus two evaluation knobs that core/config.py does not expose. Added AFTER the eval stack files:
+#
+#   docker compose -p trafficlens-eval -f docker-compose.yml -f docker-compose.detrac.yml -f docker-compose.eval.yml \
+#       -f docker-compose.eval-overlay.yml --profile ai-pipeline up -d ai
+#
+#   TL_EVAL_DETECTOR_IMGSZ   YOLO inference size (ultralytics default 640)          E4: 960 / 1280
+#   TL_EVAL_TRACK_HIGH_CONF  ByteTrack high_conf_det_threshold (original 0.5)         E6: 0.35
+# Empty = unchanged. The active values are written to performance_logs/<id>/ai-*.eval-overlay.json.
+services:
+  ai:
+    command: ["uvicorn", "reid_overlay.ai:app", "--host", "0.0.0.0", "--port", "8100", "--workers", "1"]
+    environment:
+      PYTHONPATH: /opt/overlay  # only the overlay package; /app (cwd) still provides "trafficlens"
+      TL_EVAL_DETECTOR_IMGSZ: ${TL_EVAL_DETECTOR_IMGSZ:-}
+      TL_EVAL_TRACK_HIGH_CONF: ${TL_EVAL_TRACK_HIGH_CONF:-}
+    volumes:
+      - ./backend/scripts/eval/reid_overlay:/opt/overlay/reid_overlay:ro

@@ -7,7 +7,7 @@ import type {
   SourceVideo,
 } from "../../types";
 import { useTrafficLens } from "../../hooks/useTrafficLens";
-import { service } from "../../services";
+import { demoMode, service } from "../../services";
 import { reprocessReason, resetReason } from "../../services/selectors";
 import { useFeedback } from "../../app/Feedback";
 import { Button, Empty, Field, Icon } from "../ui/primitives";
@@ -97,7 +97,7 @@ function UploadForm() {
         void ui
           .attempt(
             () => service.upload(files),
-            "Đã thêm video nguồn. Chọn Xử lý Offline hoặc Thêm vào hàng chờ Streaming.",
+            "Đã thêm video nguồn. Chọn video để bắt đầu phân tích.",
           )
           .finally(() => setBusy(false));
       }}
@@ -197,7 +197,7 @@ function AssignForm({
             if (offline) navigate(`/camera/${cameraId}`);
           },
           offline
-            ? "Đã gửi yêu cầu Offline. Yêu cầu sẽ chờ nếu Streaming chưa kết thúc."
+            ? "Đã thêm video vào hàng chờ phân tích Offline."
             : "Đã thêm vào cuối hàng chờ. Chưa bắt đầu phát.",
         );
       }}
@@ -232,7 +232,7 @@ function AssignForm({
       )}
       <p className="small muted">
         {offline
-          ? "Xử lý toàn bộ video trước khi tra cứu. Yêu cầu chờ đến khi Streaming kết thúc; theo dõi tại Dữ liệu lịch sử."
+          ? "Phân tích toàn bộ video đã lưu trước khi tra cứu; theo dõi tiến độ tại Dữ liệu lịch sử."
           : "Chỉ thêm vào cuối hàng chờ; chưa chạy AI và không tự bắt đầu phát."}
       </p>
       <p className="section-note">
@@ -548,9 +548,10 @@ export function useCameraDialogs() {
             </p>
             <p className="notice">
               Chỉ xem lại nguồn, không chạy AI hoặc thêm dữ liệu vào DB.{" "}
-              {video.local
-                ? "Video thật bạn chọn; kết quả AI vẫn là mô phỏng."
-                : "Video mẫu dùng cảnh minh họa có trình phát mô phỏng."}
+              {demoMode &&
+                (video.local
+                  ? "Video thật bạn chọn; kết quả AI vẫn là mô phỏng."
+                  : "Video mẫu dùng cảnh minh họa có trình phát mô phỏng.")}
             </p>
           </>
         ),
@@ -674,8 +675,8 @@ export function useCameraDialogs() {
                 lượt, video được Streaming và AI xử lý lại từ đầu.
               </li>
               <li>
-                Số lượng dữ liệu trong DB mô phỏng giảm ngay sau Reset và tăng
-                dần khi Streaming lại.
+                Số lượng dữ liệu trong DB{demoMode && " mô phỏng"} giảm ngay sau
+                Reset và tăng dần khi Streaming lại.
               </li>
               <li>
                 Nếu có kết quả đã lưu trong Kho cá nhân hoặc Bộ sưu tập tham
@@ -683,8 +684,8 @@ export function useCameraDialogs() {
               </li>
             </ul>
             <p className="section-note">
-              Phục vụ kiểm thử, đánh giá và demo pipeline Big Data. Chưa kết nối
-              DB hoặc AI thật.
+              Phục vụ kiểm thử, đánh giá và demo pipeline Big Data.
+              {demoMode && " Chưa kết nối DB hoặc AI thật."}
             </p>
           </>
         ),

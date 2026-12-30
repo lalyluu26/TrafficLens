@@ -9,10 +9,21 @@ from fastapi.responses import StreamingResponse
 
 from ...core.errors import NotFoundError
 from ...db.models import SourceRow, TrackRow
+from ...services.results import ResultMapper
 from ..deps import container_of
 
 router = APIRouter(tags=["media"])
 RANGE_RE = re.compile(r"bytes=(\d*)-(\d*)")
+
+
+@router.get("/media/tracks/{track_id}/boxes")
+def track_boxes(track_id: str, request: Request) -> dict[str, list[list[float]]]:
+    container = container_of(request)
+    with container.ctx.db.session() as session:
+        track = session.get(TrackRow, track_id)
+        if track is None:
+            raise NotFoundError("Không tìm thấy đối tượng.")
+        return {"samples": ResultMapper(container.ctx).boxes(session, track)}
 
 
 @router.get("/media/videos/{source_id}")

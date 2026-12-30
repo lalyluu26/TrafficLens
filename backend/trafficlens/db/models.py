@@ -86,6 +86,8 @@ class RunRow(Base):
     camera_id: Mapped[str] = mapped_column(ForeignKey("cameras.id"), index=True)
     source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"), index=True)
     mode: Mapped[str] = mapped_column(String(16))
+    # NULL identifies historical Kafka/Spark runs; never reinterpret their checkpoints.
+    execution: Mapped[str | None] = mapped_column(String(16), nullable=True)
     status: Mapped[str] = mapped_column(String(16))
     elapsed: Mapped[int] = mapped_column(Integer, default=0)
     indexed: Mapped[int] = mapped_column(Integer, default=0)
@@ -151,6 +153,7 @@ class TrackRow(Base):
     vehicle_conf: Mapped[float] = mapped_column(Float, default=0.0)
     color: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     color_conf: Mapped[float] = mapped_column(Float, default=0.0)
+    color_evidence: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     plate: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     plate_conf: Mapped[float] = mapped_column(Float, default=0.0)
     first_offset_ms: Mapped[int] = mapped_column(Integer)
@@ -170,6 +173,7 @@ class TrackRow(Base):
     global_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     link_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     path: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    boxes: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True, deferred=True)
     indexed_at: Mapped[datetime | None] = mapped_column(UtcDateTime(), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UtcDateTime())
 
@@ -177,9 +181,9 @@ class TrackRow(Base):
 # Columns added to existing tables after the first release. ``create_all`` never alters a table that
 # already exists, so Database.create_schema adds them (nullable, no data rewrite) on older databases.
 ADDED_COLUMNS: dict[str, tuple[str, ...]] = {
-    "runs": ("progress",),
+    "runs": ("progress", "execution"),
     "pipeline_states": ("summary",),
-    "tracks": ("motion", "stop_seconds", "activity", "indexed_at"),
+    "tracks": ("motion", "stop_seconds", "activity", "indexed_at", "boxes", "color_evidence"),
     "pipeline_cleanup": ("completed_at",),
 }
 

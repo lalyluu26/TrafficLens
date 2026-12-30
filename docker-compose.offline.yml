@@ -1,0 +1,51 @@
+# Stored video -> durable AI worker -> PostgreSQL / Qdrant / evidence.
+# docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.offline.yml up -d --wait
+# When switching from the full stack, stop its Streaming/Airflow services first (npm run dev:offline does this).
+x-offline-env: &offline-env
+  TL_STREAMING_ENABLED: "false"
+  TL_OFFLINE_BACKEND: direct
+  TL_BUS_BACKEND: memory
+  TL_AIRFLOW_ENABLED: "false"
+  TL_SAMPLE_FPS: ${TL_SAMPLE_FPS:-1}
+
+services:
+  api:
+    volumes:
+      - ./backend/trafficlens:/app/trafficlens:ro
+    environment:
+      <<: *offline-env
+      # Uploaded-video mode does not require the optional demo files in /dataset.
+      TL_DATASET_CONFIG: ${TL_DATASET_CONFIG:-/app/config/dataset.no-offline.yaml}
+    depends_on: !override
+      postgres: {condition: service_healthy}
+      qdrant: {condition: service_started}
+      ai: {condition: service_healthy}
+  ai:
+    volumes:
+      - ./backend/trafficlens:/app/trafficlens:ro
+      - ./backend/config:/app/config:ro
+    environment:
+      <<: *offline-env
+    depends_on: !override
+      postgres: {condition: service_healthy}
+      qdrant: {condition: service_started}
+  kafka:
+    profiles: [streaming]
+  kafka-init:
+    profiles: [streaming]
+  simulator:
+    profiles: [streaming]
+  spark-master:
+    profiles: [streaming]
+  spark-worker:
+    profiles: [streaming]
+  spark-stream:
+    profiles: [streaming]
+  airflow-db:
+    profiles: [streaming]
+  airflow-init:
+    profiles: [streaming]
+  airflow-scheduler:
+    profiles: [streaming]
+  airflow-webserver:
+    profiles: [streaming]

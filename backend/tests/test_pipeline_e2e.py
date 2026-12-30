@@ -54,6 +54,21 @@ def test_offline_upload_to_search_and_cross_camera_trace(client, container, bus,
     assert result["time"].startswith("2026-11-30T00:00:0")  # event time = recorded_at + offset
     thumb = client.get(result["thumbnailUrl"].replace("http://testserver", ""))
     assert thumb.status_code == 200 and thumb.headers["content-type"] == "image/jpeg"
+    boxes_url = result["boxesUrl"].replace("http://testserver", "")
+    response = client.get(boxes_url)
+    assert response.status_code == 200
+    samples = response.json()["samples"]
+    assert len(samples) >= 2 and samples[0][0] < samples[-1][0]
+    assert all(0 <= x1 < x2 <= 1 and 0 <= y1 < y2 <= 1 for _, x1, y1, x2, y2 in samples)
+    assert samples[0][1] < samples[-1][1]  # moving left to right, in original-video time
+    assert any(sample[0] == result["offset"] * 1000 for sample in samples)
+    assert "boxes" not in result and "samples" not in result  # polling stays small
+
+    from trafficlens.db.models import TrackRow
+    with container.ctx.db.session() as session:
+        session.get(TrackRow, result["id"]).boxes = None  # existing result before this feature
+    assert client.get(boxes_url).json() == {"samples": []}
+    assert client.get("/api/media/tracks/missing/boxes").status_code == 404
 
     # Online MTMC linking gave the three sightings one global identity.
     globals_ = {r["globalId"] for r in s["results"]}

@@ -129,9 +129,14 @@ class Recorder:
         s = get_settings()
         keys = ["sample_fps", "ai_batch_size", "spark_max_offsets_per_trigger",
                 "spark_trigger_seconds", "offline_speed", "device", "detector_weights",
-                "detector_confidence", "image_embed_model", "text_embed_model", "enable_ocr",
+                "detector_confidence", "embedding_backend", "reid_model", "reid_weights",
+                "reid_min_similarity", "link_same_type_only", "link_same_color_only",
+                "link_color_min_confidence", "tracker_backend",
+                "image_embed_model", "foreground_color", "color_min_conf",
+                "max_shot_embeddings", "shot_min_quality_ratio", "shot_min_gap_ms",
+                "text_embed_model", "enable_ocr",
                 "track_timeout_seconds", "track_min_frames", "frame_max_width", "frame_jpeg_quality",
-                "vector_dim", "bus_backend", "storage_backend", "dataset_config", "llm_model"]
+                "vector_dim", "bus_backend", "storage_backend", "dataset_config", "llm_model", "llm_local"]
         versions = {}
         for package in ["ultralytics", "trackers", "sentence-transformers", "paddleocr", "qdrant-client", "pymilvus", "torch"]:
             try:
@@ -230,7 +235,8 @@ def emit(**fields):
 @contextmanager
 def measure(component, operation, **fields):
     if not enabled():
-        yield {}
+        # Callers may mutate the yielded fields (e.g. input_count += 1); keep the same shape, emit nothing.
+        yield {"component": component, "operation": operation, "status": "ok", **fields}
         return
     start = time.perf_counter()
     values = {"component": component, "operation": operation, "status": "ok", **fields}

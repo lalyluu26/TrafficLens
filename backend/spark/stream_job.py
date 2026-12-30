@@ -139,7 +139,7 @@ def main() -> None:
                                                 'produced_at').toLocalIterator():
                             record = row.asDict()
                             if not record['final']:
-                                sample['input_count'] += 1
+                                sample['input_count'] = sample.get('input_count', 0) + 1
                                 wall_latency(record['produced_at'], time.time(), operation='produced_to_spark_dispatch',
                                              **identity(record), input_count=1, unit='frames',
                                              boundary='post-JPEG to driver metadata receipt; Kafka/Spark wait combined')

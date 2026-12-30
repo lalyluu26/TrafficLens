@@ -1,4 +1,4 @@
-"""High-level Offline coordination; inference continues through Kafka -> Spark -> run workers."""
+"""Dataset import, output verification and legacy Spark Offline coordination."""
 from pathlib import Path
 import hashlib
 import time
@@ -74,6 +74,7 @@ class OfflineCoordinator:
             # them as new DAG work or blocking every new request until old footage is reprocessed.
             runs = list(s.scalars(select(RunRow).where(
                 RunRow.mode == "offline",
+                (RunRow.execution.is_(None)) | (RunRow.execution != "direct"),
                 (RunRow.status != "played") | RunRow.id.in_(select(PipelineStateRow.run_id)),
             )))
             for run in runs:
@@ -97,6 +98,8 @@ class OfflineCoordinator:
                     continue
                 if run.mode != "offline":
                     raise DomainError("Airflow only coordinates Offline runs")
+                if run.execution == "direct":
+                    continue
                 if s.scalar(select(CleanupRow.run_id).where(CleanupRow.source_id == run.source_id, CleanupRow.completed_at.is_(None))):
                     complete = False
                     continue
@@ -130,11 +133,19 @@ class OfflineCoordinator:
                 checkpoint = s.get(PipelineStateRow, run_id)
                 if not checkpoint or not checkpoint.finished:
                     return False
+                if run.execution == "direct":
+                    expected = checkpoint.last_frame + 1
+                    if any(not run.progress.get(stage, {}).get("finished") or
+                           run.progress.get(stage, {}).get("frames") != expected
+                           for stage in ("camera", "ai", "indexed")):
+                        return False
                 if any((checkpoint.summary or {}).get(key) for key in ("error", "failed", "pending", "aggregating")) or any(
                     stage.get("error") for stage in (run.progress or {}).values()
                 ):
                     return False
                 tracks = list(s.scalars(select(TrackRow).where(TrackRow.run_id == run_id)))
+                if run.execution == "direct" and len(tracks) != (checkpoint.summary or {}).get("saved"):
+                    raise DomainError(f"Incomplete Offline output: {run_id}")
                 points = self.ctx.vectors.client.retrieve(self.ctx.vectors.collection,
                     ids=[point_id(t.id) for t in tracks], with_payload=True, with_vectors=True) if tracks else []
                 if len(points) != len(tracks):

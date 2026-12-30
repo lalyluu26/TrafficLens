@@ -1,16 +1,16 @@
 import type { Camera, PlaybackRun } from "../../types";
-import { activeRun, stageFrames, pipelineStatus, queue } from "../../services/selectors";
+import { activeRun, lastStreamingRun, stageFrames, pipelineStatus, queue } from "../../services/selectors";
 export function DatabaseProgress({ run }: { run: PlaybackRun }) {
   const db = run.database;
   if (!db) return <small>Chưa có thống kê track</small>;
   return <>
     <strong>{db.saved.toLocaleString("vi-VN")} track đã lưu</strong>
-    <small>{db.aggregating} đang tổng hợp · {db.pending} chờ lưu · {db.failed} lưu thất bại</small>
+    <div><small>{db.aggregating} đang tổng hợp · {db.pending} chờ lưu · {db.failed} lưu thất bại</small></div>
     {db.error && <small className="danger-text">{db.error}</small>}
   </>;
 }
 export function Pipeline({ camera }: { camera: Camera }) {
-  const p = activeRun(camera) || queue(camera)[0] || [...camera.playlist].reverse().find((run) => run.mode === "streaming" && run.status === "played");
+  const p = activeRun(camera) || queue(camera)[0] || lastStreamingRun(camera);
   const counters = p?.frameStatistics;
   return <>
     <p role="status">{pipelineStatus(p)}</p>

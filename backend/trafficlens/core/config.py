@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -47,6 +48,8 @@ class Settings(BaseSettings):
     vector_dim: int = 512
 
     # --- Streaming -----------------------------------------------------------------------------
+    streaming_enabled: bool = True
+    offline_backend: Literal["direct", "spark"] = "direct"
     bus_backend: str = "kafka"  # "kafka" or "memory" (tests / single-process)
     kafka_bootstrap: str = "localhost:9092"
     consumer_group_prefix: str = "trafficlens"
@@ -69,12 +72,42 @@ class Settings(BaseSettings):
     ai_worker_urls: list[str] = Field(default_factory=list)
     airflow_enabled: bool = False
     ai_timeout_seconds: float = 180.0
-    ai_batch_size: int = 16  # frames per /v1/detect request
+    ai_batch_size: int = 16  # frames per AI request
     ai_retries: int = 3  # attempts per request before the chunk is reported as failed
     ai_retry_backoff_seconds: float = 2.0
-    detector_weights: str = "yolov8n.pt"
-    detector_confidence: float = 0.35
+    # Fine-tuned YOLOv5n detector from another project/master (2 classes xe_may/o_to); its class
+    # names are mapped to TrafficLens' canonical car/motorcycle vocabulary. Set to yolov8n.pt to
+    # use the generic COCO detector instead.
+    detector_weights: str = "models/yolo_weight.pt"
+    detector_confidence: float = 0.4
+    # "reid": index/link/search tracks with the fine-tuned vehicle Re-ID model (OSNet/MobileNetV2);
+    # CLIP is still loaded for zero-shot colour classification. "clip": original CLIP embedding.
+    embedding_backend: Literal["clip", "reid"] = "reid"
+    reid_model: str = "osnet_x1_0"
+    reid_weights: str = "models/osnet_x1_0_mytrained.pth"
+    # Fine-tuned OSNet/MobileNetV2 cosine similarity (master used cosine >= 0.7).  The generic
+    # link/trace thresholds were tuned for CLIP scores, so an explicit appearance floor prevents
+    # spatiotemporal weighting from promoting unrelated vehicles in Re-ID mode.
+    reid_min_similarity: float = Field(default=0.7, ge=0.0, le=1.0)
+    link_same_type_only: bool = True
+    link_same_color_only: bool = True
+    # Stored colours already passed color_min_conf and multi-view consensus; keep this low so an
+    # accepted (but low-agreement) colour is still checked by the linker/trace.
+    link_color_min_confidence: float = Field(default=0.2, ge=0.0, le=1.0)
+    # "deepsort": DeepSORT from master (appearance + IoU + Kalman, paper pipeline);
+    # "bytetrack": original Lightweight ByteTrack tracker.
+    tracker_backend: Literal["bytetrack", "deepsort"] = "deepsort"
+    deepsort_max_age: int = 12
+    deepsort_n_init: int = 3
+    deepsort_max_iou_distance: float = 0.7
+    deepsort_max_cosine_distance: float = 0.2
     image_embed_model: str = "clip-ViT-B-32"
+    foreground_color: bool = True
+    color_min_conf: float = Field(default=0.4, ge=0.0, le=1.0)
+    # Multi-shot Re-ID feature bank per track (best-quality shots kept separately).
+    max_shot_embeddings: int = Field(default=8, ge=1, le=20)
+    shot_min_quality_ratio: float = Field(default=0.85, ge=0.0, le=1.0)
+    shot_min_gap_ms: int = Field(default=500, ge=0)
     text_embed_model: str = "sentence-transformers/clip-ViT-B-32-multilingual-v1"
     enable_ocr: bool = False
     device: str = "cpu"
@@ -95,6 +128,15 @@ class Settings(BaseSettings):
     link_weight_spatiotemporal: float = 0.2
     link_weight_plate: float = 0.2
     trace_max_steps: int = 12
+    # Spatial relation search ("xe đỏ đi bên cạnh xe trắng"): bbox-aware proximity using normalized
+    # path boxes (falls back to normalized centers for old tracks without bbox), matched timestamps
+    # within tolerance, minimum close frames and minimum share of overlapping samples.
+    relation_max_distance: float = 0.25          # fallback center distance when no bbox in path
+    relation_max_gap: float = 0.15               # max normalized gap between the two boxes
+    relation_min_vertical_overlap: float = 0.2   # vertical overlap / smaller box height
+    relation_time_tolerance_ms: int = 1000
+    relation_min_matches: int = 1
+    relation_min_overlap_ratio: float = 0.25     # matching samples / overlapping samples
 
     # --- Natural language queries ------------------------------------------------------------
     dataset_config: Path = Path("config/dataset.yaml")
@@ -102,9 +144,47 @@ class Settings(BaseSettings):
     llm_base_url: str = ""
     llm_api_key: str = ""
     llm_model: str = ""
+    llm_local: bool = False  # true: run a local Hugging Face chat model instead of an HTTP endpoint
     llm_timeout_seconds: float = 20.0
     search_limit: int = 120
+    image_candidate_limit: int = Field(default=100, ge=1, le=1000)
+    image_detail_weight: float = Field(default=0.15, ge=0.0, le=1.0)
+    image_color_weight: float = Field(default=0.03, ge=0.0, le=0.2)
+    image_reid_weight: float = Field(default=0.7, ge=0.0, le=1.0)
+    image_min_score: float | None = Field(default=None, ge=-1.0, le=1.0)
     semantic_min_score: float = 0.18
+
+    @field_validator("image_min_score", mode="before")
+    @classmethod
+    def optional_image_threshold(cls, value):
+        return None if value == "" else value
+
+    @model_validator(mode="after")
+    def _align_reid_vector_dim(self) -> "Settings":
+        """Keep the Qdrant collection dimension in sync with the selected Re-ID checkpoint."""
+        if self.embedding_backend == "reid":
+            defaults = {
+                "osnet_x1_0": "models/osnet_x1_0_mytrained.pth",
+                "mobilenetv2_x1_0": "models/mobilenetv2_x1_0_mytrained.pth",
+                "mobilenetv2_bottle": "models/embedding_model.pth",
+            }
+            name = (self.reid_model or "").strip().lower().replace("-", "_")
+            weights = (self.reid_weights or "").lower()
+            if not name:
+                if "embedding_model" in weights or "bottleneck" in weights:
+                    name = "mobilenetv2_bottle"
+                elif "mobilenet" in weights:
+                    name = "mobilenetv2_x1_0"
+                else:
+                    name = "osnet_x1_0"
+            # Choosing only TL_REID_MODEL=... should pick the matching bundled checkpoint.
+            if "reid_weights" not in self.model_fields_set and name in defaults:
+                self.reid_weights = defaults[name]
+                self.reid_model = name
+            elif "reid_model" not in self.model_fields_set and "reid_weights" not in self.model_fields_set:
+                self.reid_model = name
+            self.vector_dim = 1280 if name in ("mobilenetv2_x1_0", "mobilenetv2_bottle") else 512
+        return self
 
 
 @lru_cache

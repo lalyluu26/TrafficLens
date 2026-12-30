@@ -38,6 +38,9 @@ class AppContext:
     def thumbnail_url(self, track_id: str) -> str:
         return f"{self.settings.public_api_url.rstrip('/')}/media/thumbnails/{track_id}"
 
+    def boxes_url(self, track_id: str) -> str:
+        return f"{self.settings.public_api_url.rstrip('/')}/media/tracks/{track_id}/boxes"
+
     def publish_control(self, messages: list[ControlMessage]) -> None:
         from sqlalchemy import select
         from ..db.locking import pipeline_lock
@@ -51,6 +54,11 @@ class AppContext:
             for row in session.scalars(select(ControlOutboxRow).order_by(ControlOutboxRow.issued_at).with_for_update()):
                 msg = ControlMessage.model_validate(row.payload)
                 run = session.get(RunRow, msg.run_id)
+                if run and run.execution == "direct":
+                    session.delete(row)
+                    continue
+                if not self.settings.streaming_enabled:
+                    continue  # Keep legacy Streaming controls for the next full-stack start.
                 if msg.action != "start" or (run and run.status in ("playing", "processing")):
                     self.bus.publish(self.settings.topic_control, msg.camera_id, msg.model_dump())
                     self.bus.flush(30)

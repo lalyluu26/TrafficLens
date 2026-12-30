@@ -13,8 +13,12 @@ import math
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 
 from ..domain.vocabulary import activity_of
+
+
+COLOUR_VIEWS = 5  # clearest crops that vote on the colour; the Re-ID shot bank (max_embeddings) is larger
 
 
 @dataclass
@@ -33,6 +37,7 @@ class Observation:
     plate: str | None = None
     plate_conf: float = 0.0
     thumbnail_b64: str | None = None
+    color_evidence: dict[str, Any] | None = None
 
 
 @dataclass
@@ -47,10 +52,13 @@ class _TrackState:
     type_votes: Counter = field(default_factory=Counter)
     color_votes: Counter = field(default_factory=Counter)
     color_weight: float = 0.0
+    color_samples: dict[str, list[Observation]] = field(default_factory=dict)
     plates: list[tuple[str, float]] = field(default_factory=list)
     embeddings: list[tuple[float, list[float]]] = field(default_factory=list)
     best: Observation | None = None
     path: list[list[float]] = field(default_factory=list)
+    # [offset_ms, x1, y1, x2, y2], normalised to the analysed frame.
+    boxes: list[list[float]] = field(default_factory=list)
     # (offset_ms, centre x px, centre y px, object size px) of every observation, for the motion state
     motion: list[tuple[int, float, float, float]] = field(default_factory=list)
 
@@ -82,6 +90,9 @@ class FinalTrack:
     motion: str | None = None
     stop_seconds: float = 0.0
     activity: str | None = None
+    boxes: list[list[float]] = field(default_factory=list)
+    color_evidence: dict[str, Any] | None = None
+    embeddings: list[list[float]] = field(default_factory=list)  # best shots, kept apart for multi-shot Re-ID
 
     @property
     def track_id(self) -> str:
@@ -94,7 +105,7 @@ class TrackAggregator:
         self,
         timeout_seconds: float,
         min_frames: int,
-        max_embeddings: int = 5,
+        max_embeddings: int = 8,
         still_speed: float = 0.25,
         min_stop_seconds: float = 3.0,
     ) -> None:
@@ -117,6 +128,12 @@ class TrackAggregator:
         if obs.color:
             state.color_votes[obs.color] += obs.color_conf
             state.color_weight += obs.color_conf
+        if obs.embedding or obs.color_evidence:
+            samples = state.__dict__.setdefault("color_samples", {}).setdefault(obs.vehicle_type, [])
+            samples.append(obs)
+            # A long run of blurry/occluded frames must not outvote a few clear views.
+            samples.sort(key=lambda item: -item.quality)
+            del samples[COLOUR_VIEWS:]
         if obs.plate:
             state.plates.append((obs.plate, obs.plate_conf))
         if obs.embedding:
@@ -126,9 +143,19 @@ class TrackAggregator:
         if obs.thumbnail_b64 and (state.best is None or obs.quality >= state.best.quality):
             state.best = obs
         x1, y1, x2, y2 = obs.bbox
-        state.path.append(
-            [obs.offset_ms, round((x1 + x2) / 2 / max(obs.frame_w, 1), 4), round((y1 + y2) / 2 / max(obs.frame_h, 1), 4)]
-        )
+        # setdefault also upgrades trusted checkpoints made before boxes were retained.
+        state.__dict__.setdefault("boxes", []).append([
+            obs.offset_ms,
+            *(round(min(1.0, max(0.0, value / max(size, 1))), 6)
+              for value, size in zip(obs.bbox, (obs.frame_w, obs.frame_h, obs.frame_w, obs.frame_h))),
+        ])
+        state.path.append([
+            obs.offset_ms,
+            round((x1 + x2) / 2 / max(obs.frame_w, 1), 4),
+            round((y1 + y2) / 2 / max(obs.frame_h, 1), 4),
+            round(abs(x2 - x1) / max(obs.frame_w, 1), 4),
+            round(abs(y2 - y1) / max(obs.frame_h, 1), 4),
+        ])
         size = math.sqrt(max(x2 - x1, 1.0) * max(y2 - y1, 1.0))
         state.motion.append((obs.offset_ms, (x1 + x2) / 2, (y1 + y2) / 2, size))
 
@@ -171,6 +198,29 @@ class TrackAggregator:
         if st.color_votes:
             color, weight = st.color_votes.most_common(1)[0]
             color_conf = weight / max(st.color_weight, 1e-6)
+        evidence = None
+        samples = st.__dict__.get("color_samples", {}).get(vehicle_type, [])
+        if samples:
+            votes: Counter = Counter()
+            for sample in samples:
+                if sample.color:
+                    votes[sample.color] += sample.color_conf * max(sample.quality, 0.001)
+            total = sum(votes.values())
+            top = votes.most_common(2)
+            color, color_conf = (top[0][0], top[0][1] / total) if top else (None, 0.0)
+            # A tie between good views is uncertainty, not an arbitrary winning label.
+            if color_conf < 0.6:
+                color = None
+            supporting = [s for s in samples if s.color == color] if color else samples
+            chosen = max(supporting, key=lambda s: s.quality)
+            evidence = dict(chosen.color_evidence or {})
+            evidence.update({"samples": len(samples), "acceptedSamples": sum(s.color is not None for s in samples),
+                             "consensus": round(color_conf, 4),
+                             "reason": None if color else ("conflicting_views" if top else evidence.get("reason") or "low_confidence")})
+            # Retain absolute model confidence; agreement alone is not 100% certainty.
+            if color:
+                weights = [max(s.quality, 0.001) for s in supporting]
+                color_conf *= sum(s.color_conf * w for s, w in zip(supporting, weights)) / sum(weights)
         plate, plate_conf = vote_plate(st.plates)
         motion, stop_seconds, speed = motion_of(st.motion, self.still_speed, self.min_stop_seconds)
         visible_seconds = (st.last.offset_ms - st.first.offset_ms) / 1000.0
@@ -195,8 +245,11 @@ class TrackAggregator:
             quality=round(best.quality, 4),
             direction=direction_of(st.path),
             embedding=mean_vector([v for _, v in st.embeddings]),
+            embeddings=[v for _, v in st.embeddings],
             thumbnail_b64=best.thumbnail_b64,
             path=st.path[-200:],
+            boxes=getattr(st, "boxes", []),
+            color_evidence=evidence,
             motion=motion,
             stop_seconds=stop_seconds,
             activity=activity_of(vehicle_type, motion, speed, stop_seconds / max(visible_seconds, 1e-6)),

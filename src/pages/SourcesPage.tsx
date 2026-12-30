@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTrafficLens } from "../hooks/useTrafficLens";
-import { service } from "../services";
+import { demoMode, service } from "../services";
 import { bytes, date, norm, time } from "../utils/format";
 import { useCameraDialogs } from "../components/camera/CameraDialogs";
 import { Button, Empty, Icon, Tag } from "../components/ui/primitives";
@@ -16,7 +16,7 @@ export default function SourcesPage() {
         <div>
           <h2>Kho video nguồn</h2>
           <p className="muted">
-            Tải file lên một lần, chọn video để cấp cho camera giả lập.
+            Tải file lên một lần, chọn video và camera để phân tích.
           </p>
         </div>
         <Button variant="primary" onClick={d.upload}>
@@ -41,9 +41,10 @@ export default function SourcesPage() {
           <Icon name="info" />
         </span>
         <p>
-          Một file nguồn dùng chung cho Offline và Streaming. Offline xử lý toàn
-          bộ trước khi tra cứu; Streaming chỉ tra cứu phần đã lập chỉ mục. Mọi
-          tiến độ và kết quả AI trong bản mẫu đều là mô phỏng.
+          {s.streamingEnabled === false ? "Phân tích toàn bộ video đã lưu trước khi tra cứu kết quả." :
+            "Một file nguồn dùng chung cho Offline và Streaming. Offline xử lý toàn bộ trước khi tra cứu; Streaming chỉ tra cứu phần đã lập chỉ mục."}
+          {demoMode &&
+            " Mọi tiến độ và kết quả AI trong bản mẫu đều là mô phỏng."}
         </p>
       </div>
       {list.length ? (
@@ -117,14 +118,14 @@ export default function SourcesPage() {
                                 <Icon name="spark" />
                                 Xử lý Offline
                               </Button>
-                              <Button
+                              {s.streamingEnabled !== false && <Button
                                 title="Thêm vào hàng chờ Streaming"
                                 aria-label="Thêm Streaming vào hàng chờ"
                                 onClick={() => d.assign(v, "streaming")}
                               >
                                 <Icon name="plus" />
                                 Thêm Streaming
-                              </Button>
+                              </Button>}
                             </>
                           )}
                         </div>

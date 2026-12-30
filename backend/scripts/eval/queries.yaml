@@ -1,0 +1,147 @@
+# Câu hỏi đánh giá tra cứu và hiểu câu hỏi trên MVI_20011 (DETRAC-20011, "Đông Đơn") và MVI_20032 (DETRAC-20032, "Đông Tứ").
+#
+# Nhãn (expected, relevant) do Claude viết theo NGHĨA của câu hỏi, chưa có người duyệt. Trước khi viết file này,
+# Claude đã xem đầu ra của bộ phân tích luật cho 14 câu nháp (một phần trùng các câu dưới đây): có thể thiên lệch
+# về những cách diễn đạt mà bộ phân tích hiểu được. Bản "vi_nodiac" là bản "vi" bỏ dấu, để tách riêng ảnh hưởng của dấu.
+#
+# Thời gian: recorded_at giả lập theo giờ Bắc Kinh (+08:00); hệ thống dùng Asia/Ho_Chi_Minh, nên MVI_20011 bắt đầu
+# 07:00:00 và MVI_20032 lúc 07:20:00 giờ VN ngày 30/11/2026.
+#
+# relevant: tiêu chí suy tập kết quả đúng từ GT UA-DETRAC (types sau ánh xạ van→car, others→truck; motions theo
+# eval_common.gt_motion; window theo giờ VN). relevant: null = không chấm truy hồi (UA-DETRAC không có nhãn người,
+# xe máy hay màu); câu đó vẫn được chấm phần hiểu câu hỏi.
+version: 1
+labels_author: "Claude (chưa có người duyệt)"
+needs:
+  - id: N01
+    description: Mọi xe buýt
+    expected: {intent: search, vehicle_type: [bus], cameras: [], color: [], motion: null, activity: null, time_range: null, semantic: false}
+    relevant: {types: [bus], cameras: [DETRAC-20011, DETRAC-20032]}
+    queries:
+      - {lang: vi, text: "tìm các xe buýt"}
+      - {lang: vi_nodiac, text: "tim cac xe buyt"}
+      - {lang: en, text: "show all buses"}
+  - id: N02
+    description: Xe tải ở Đông Đơn
+    expected: {intent: search, vehicle_type: [truck], cameras: [DETRAC-20011], color: [], motion: null, activity: null, time_range: null, semantic: false}
+    relevant: {types: [truck], cameras: [DETRAC-20011]}
+    queries:
+      - {lang: vi, text: "xe tải ở ngã tư Đông Đơn"}
+      - {lang: vi_nodiac, text: "xe tai o nga tu Dong Don"}
+      - {lang: en, text: "trucks at the Dongdan intersection"}
+  - id: N03
+    description: Ô tô ở Đông Tứ
+    expected: {intent: search, vehicle_type: [car], cameras: [DETRAC-20032], color: [], motion: null, activity: null, time_range: null, semantic: false}
+    relevant: {types: [car], cameras: [DETRAC-20032]}
+    queries:
+      - {lang: vi, text: "xe hơi ở Đông Tứ"}
+      - {lang: vi_nodiac, text: "xe hoi o Dong Tu"}
+      - {lang: en, text: "cars at Dongsi"}
+  - id: N04
+    description: Ô tô đang dừng ở Đông Đơn
+    expected: {intent: search, vehicle_type: [car], cameras: [DETRAC-20011], color: [], motion: stopped, activity: null, time_range: null, semantic: false}
+    relevant: {types: [car], cameras: [DETRAC-20011], motions: [stopped, stop_go]}
+    queries:
+      - {lang: vi, text: "ô tô đang dừng ở Đông Đơn"}
+      - {lang: vi_nodiac, text: "o to dang dung o Dong Don"}
+      - {lang: en, text: "stopped cars at Dongdan"}
+  - id: N05
+    description: Ô tô đang chạy ở Đông Tứ
+    expected: {intent: search, vehicle_type: [car], cameras: [DETRAC-20032], color: [], motion: moving, activity: null, time_range: null, semantic: false}
+    relevant: {types: [car], cameras: [DETRAC-20032], motions: [moving, stop_go]}
+    queries:
+      - {lang: vi, text: "ô tô đang chạy ở Đông Tứ"}
+      - {lang: vi_nodiac, text: "o to dang chay o Dong Tu"}
+      - {lang: en, text: "moving cars at Dongsi"}
+  - id: N06
+    description: Đếm ô tô ở Đông Tứ
+    expected: {intent: count, vehicle_type: [car], cameras: [DETRAC-20032], color: [], motion: null, activity: null, time_range: null, semantic: false}
+    relevant: {types: [car], cameras: [DETRAC-20032]}
+    queries:
+      - {lang: vi, text: "có bao nhiêu ô tô ở Đông Tứ"}
+      - {lang: vi_nodiac, text: "co bao nhieu o to o Dong Tu"}
+      - {lang: en, text: "how many cars at Dongsi"}
+  - id: N07
+    description: Ô tô từ 7:00 đến 7:10 sáng 30/11/2026 (chỉ MVI_20011 nằm trong khoảng này)
+    expected: {intent: search, vehicle_type: [car], cameras: [], color: [], motion: null, activity: null,
+               time_range: ["2026-11-30T07:00:00+07:00", "2026-11-30T07:10:00+07:00"], semantic: false}
+    relevant: {types: [car], cameras: [DETRAC-20011, DETRAC-20032], window: ["2026-11-30T07:00:00+07:00", "2026-11-30T07:10:00+07:00"]}
+    queries:
+      - {lang: vi, text: "ô tô từ 7 giờ đến 7 giờ 10 sáng ngày 30/11/2026"}
+      - {lang: vi_nodiac, text: "o to tu 7 gio den 7 gio 10 sang ngay 30/11/2026"}
+      - {lang: en, text: "cars from 7:00 to 7:10 am on 30/11/2026"}
+  - id: N08
+    description: Mọi phương tiện ở Đông Đơn
+    expected: {intent: search, vehicle_type: [], cameras: [DETRAC-20011], color: [], motion: null, activity: null, time_range: null, semantic: false}
+    relevant: {types: [car, bus, truck], cameras: [DETRAC-20011]}
+    queries:
+      - {lang: vi, text: "các phương tiện ở Đông Đơn"}
+      - {lang: vi_nodiac, text: "cac phuong tien o Dong Don"}
+      - {lang: en, text: "all vehicles at Dongdan"}
+  - id: N09
+    description: Người đi bộ ở Đông Tứ (không có GT người → chỉ chấm hiểu câu hỏi)
+    expected: {intent: search, vehicle_type: [person], cameras: [DETRAC-20032], color: [], motion: moving, activity: null, time_range: null, semantic: false}
+    relevant: null
+    queries:
+      - {lang: vi, text: "người đi bộ ở Đông Tứ"}
+      - {lang: vi_nodiac, text: "nguoi di bo o Dong Tu"}
+      - {lang: en, text: "pedestrians at Dongsi"}
+  - id: N10
+    description: Ô tô màu trắng ở Đông Đơn (không có GT màu → chỉ chấm hiểu câu hỏi cho tới khi có nhãn màu)
+    expected: {intent: search, vehicle_type: [car], cameras: [DETRAC-20011], color: [white], motion: null, activity: null, time_range: null, semantic: false}
+    relevant: null
+    queries:
+      - {lang: vi, text: "ô tô màu trắng ở Đông Đơn"}
+      - {lang: vi_nodiac, text: "o to mau trang o Dong Don"}
+      - {lang: en, text: "white cars at Dongdan"}
+  # ---------------------------------------------------------------------------------------------------------------
+  # set: semantic (thêm ngày 2026-12-17). Loại xe được MÔ TẢ, không dùng từ khóa loại xe, để phần mô tả đi vào xếp hạng
+  # ngữ nghĩa (CLIP + Qdrant) thay vì bộ lọc luật. Quy ước nhãn: expected.vehicle_type = [] và semantic = true (cách xử lý
+  # đúng là xếp hạng ngữ nghĩa); relevant vẫn suy từ loại xe trong GT UA-DETRAC. Claude đã chạy bộ phân tích gốc trên các
+  # câu này trước khi viết nhãn (mọi câu đều cho semantic khác rỗng). Báo cáo tách riêng set "core" (N01–N10, so được với
+  # baseline) và set "semantic" (N11–N15).
+  - id: N11
+    set: semantic
+    description: Xe con bốn chỗ, mọi camera (mô tả, không có từ khóa loại xe)
+    expected: {intent: search, vehicle_type: [], cameras: [], color: [], motion: null, activity: null, time_range: null, semantic: true}
+    relevant: {types: [car], cameras: [DETRAC-20011, DETRAC-20032]}
+    queries:
+      - {lang: vi, text: "xe bốn chỗ nhỏ gọn"}
+      - {lang: vi_nodiac, text: "xe bon cho nho gon"}
+      - {lang: en, text: "a compact four-seat vehicle"}
+  - id: N12
+    set: semantic
+    description: Xe con bốn chỗ ở Đông Tứ (ứng viên gồm cả người → CLIP phải xếp xe lên trước)
+    expected: {intent: search, vehicle_type: [], cameras: [DETRAC-20032], color: [], motion: null, activity: null, time_range: null, semantic: true}
+    relevant: {types: [car], cameras: [DETRAC-20032]}
+    queries:
+      - {lang: vi, text: "xe bốn chỗ nhỏ gọn ở Đông Tứ"}
+      - {lang: vi_nodiac, text: "xe bon cho nho gon o Dong Tu"}
+      - {lang: en, text: "a compact four-seat vehicle at Dongsi"}
+  - id: N13
+    set: semantic
+    description: Xe chở khách cỡ lớn ở Đông Đơn (= xe buýt, mô tả)
+    expected: {intent: search, vehicle_type: [], cameras: [DETRAC-20011], color: [], motion: null, activity: null, time_range: null, semantic: true}
+    relevant: {types: [bus], cameras: [DETRAC-20011]}
+    queries:
+      - {lang: vi, text: "phương tiện chở khách cỡ lớn ở Đông Đơn"}
+      - {lang: vi_nodiac, text: "phuong tien cho khach co lon o Dong Don"}
+      - {lang: en, text: "a large passenger coach at Dongdan"}
+  - id: N14
+    set: semantic
+    description: Xe chở hàng ở Đông Đơn (= xe tải / "others" của UA-DETRAC, mô tả)
+    expected: {intent: search, vehicle_type: [], cameras: [DETRAC-20011], color: [], motion: null, activity: null, time_range: null, semantic: true}
+    relevant: {types: [truck], cameras: [DETRAC-20011]}
+    queries:
+      - {lang: vi, text: "xe chở hàng hóa ở Đông Đơn"}
+      - {lang: vi_nodiac, text: "xe cho hang hoa o Dong Don"}
+      - {lang: en, text: "a vehicle carrying goods at Dongdan"}
+  - id: N15
+    set: semantic
+    description: Phương tiện bốn bánh đang lưu thông ở Đông Tứ (mô tả + trạng thái chuyển động)
+    expected: {intent: search, vehicle_type: [], cameras: [DETRAC-20032], color: [], motion: moving, activity: null, time_range: null, semantic: true}
+    relevant: {types: [car, bus, truck], cameras: [DETRAC-20032], motions: [moving, stop_go]}
+    queries:
+      - {lang: vi, text: "phương tiện có bốn bánh đang lưu thông ở Đông Tứ"}
+      - {lang: vi_nodiac, text: "phuong tien co bon banh dang luu thong o Dong Tu"}
+      - {lang: en, text: "a four-wheeled vehicle driving at Dongsi"}

@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type ClipboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTrafficLens } from "../hooks/useTrafficLens";
 import { useDraft } from "../hooks/useDraft";
@@ -42,6 +42,31 @@ export default function SearchPage() {
     );
   const clear = () =>
     update({ camera: "all", date: "", start: "", end: "", executed: false });
+  const selectImage = (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      ui.toast("Chọn một file ảnh.");
+      return;
+    }
+    setImageQuery(file);
+    update({
+      imageName: file.name,
+      referenceId: null,
+      executed: false,
+    });
+  };
+  const pasteImage = (event: ClipboardEvent<HTMLElement>) => {
+    if (q.mode !== "image") return;
+    const file =
+      Array.from(event.clipboardData.items)
+        .find((item) => item.kind === "file" && item.type.startsWith("image/"))
+        ?.getAsFile() ??
+      Array.from(event.clipboardData.files).find((file) =>
+        file.type.startsWith("image/"),
+      );
+    if (!file) return;
+    event.preventDefault();
+    selectImage(file);
+  };
   let list = q.snapshotIds
     .map((id) => results.find((r) => r.id === id))
     .filter((r): r is NonNullable<typeof r> => !!r);
@@ -67,7 +92,7 @@ export default function SearchPage() {
           </Button>
         }
       />
-      <section className="panel hero-search">
+      <section className="panel hero-search" onPaste={pasteImage}>
         <div className="search-mode" role="tablist" aria-label="Cách tìm kiếm">
           {(["text", "image"] as const).map((mode) => (
             <button
@@ -103,7 +128,13 @@ export default function SearchPage() {
                 />
               </>
             ) : (
-              <div className="image-query">
+              <div
+                className="image-query"
+                tabIndex={0}
+                role="group"
+                aria-label="Ảnh tìm kiếm"
+                aria-describedby="image-query-hint"
+              >
                 {img ? (
                   <div className="image-query-thumb">
                     <ResultMedia result={img} scene={img.scene} label="" />
@@ -120,8 +151,9 @@ export default function SearchPage() {
                 )}
                 <div>
                   <strong>{q.imageName || "Chọn một ảnh giao thông"}</strong>
-                  <p className="muted small">
-                    Tìm các cảnh có nội dung hình ảnh tương tự.
+                  <p className="muted small" id="image-query-hint">
+                    Chọn ảnh từ máy hoặc bấm vào đây rồi nhấn Ctrl+V (⌘V trên
+                    Mac) để dán ảnh.
                   </p>
                   <input
                     ref={ref}
@@ -130,17 +162,8 @@ export default function SearchPage() {
                     hidden
                     onChange={(e) => {
                       const file = e.target.files?.[0];
-                      if (!file) return;
-                      if (!file.type.startsWith("image/")) {
-                        ui.toast("Chọn một file ảnh.");
-                        return;
-                      }
-                      setImageQuery(file);
-                      update({
-                        imageName: file.name,
-                        referenceId: null,
-                        executed: false,
-                      });
+                      e.target.value = "";
+                      if (file) selectImage(file);
                     }}
                   />
                   <Button

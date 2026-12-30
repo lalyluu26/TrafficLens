@@ -24,7 +24,7 @@ class TrackQuery:
     time_to: datetime | None = None
     run_ids: list[str] | None = None  # restrict to searchable runs
     created_after: datetime | None = None
-    limit: int = 500
+    limit: int | None = 500
 
 
 class TrackRepository:

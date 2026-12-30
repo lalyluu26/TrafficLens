@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
+
 # COCO classes kept by the detector → canonical object type ("vehicle_type" also holds "person").
 COCO_VEHICLES: dict[str, str] = {
     "car": "car",
@@ -11,6 +14,53 @@ COCO_VEHICLES: dict[str, str] = {
     "bicycle": "bicycle",
     "person": "person",
 }
+
+# Class names used by the fine-tuned detector from ``another project/master/yolo_weight.pt``
+# (2 classes: xe_may / o_to) and common Vietnamese/English aliases. The detector output is mapped
+# to TrafficLens' canonical vocabulary so the rest of the pipeline/UI works unchanged.
+VEHICLE_NAME_ALIASES: dict[str, str] = {
+    **COCO_VEHICLES,
+    "motorbike": "motorcycle",
+    "motor": "motorcycle",
+    "xe_may": "motorcycle",
+    "xemay": "motorcycle",
+    "xe_máy": "motorcycle",
+    "xe_gắn_máy": "motorcycle",
+    "o_to": "car",
+    "oto": "car",
+    "ô_tô": "car",
+    "automobile": "car",
+    "xe_hoi": "car",
+    "xe_hơi": "car",
+    "xe_buyt": "bus",
+    "xe_búyt": "bus",
+    "coach": "bus",
+    "xe_tai": "truck",
+    "xe_tải": "truck",
+    "xe_dap": "bicycle",
+    "xe_đạp": "bicycle",
+    "bike": "bicycle",
+    "nguoi": "person",
+    "người": "person",
+    "pedestrian": "person",
+}
+
+
+def _normalise_class_name(name: str) -> str:
+    text = unicodedata.normalize("NFD", str(name).strip().lower())
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
+    text = re.sub(r"[\s\-]+", "_", text)
+    return text.strip("_")
+
+
+def canonical_vehicle_name(name: str) -> str | None:
+    """Map a detector class name (COCO, Vietnamese or alias) to TrafficLens' object type."""
+    normalised = _normalise_class_name(name)
+    if normalised in VEHICLE_NAME_ALIASES:
+        return VEHICLE_NAME_ALIASES[normalised]
+    compact = normalised.replace("_", "")
+    aliases = {k.replace("_", ""): v for k, v in VEHICLE_NAME_ALIASES.items()}
+    return aliases.get(compact)
 
 VEHICLE_LABELS_VI: dict[str, str] = {
     "car": "Ô tô",
@@ -108,6 +158,19 @@ COLOR_LABELS_VI: dict[str, str] = {
 # Prompts for CLIP zero-shot colour classification on the vehicle crop (clothes for a person).
 COLOR_PROMPTS: dict[str, str] = {c: f"a photo of a {c} vehicle" for c in COLORS}
 PERSON_COLOR_PROMPTS: dict[str, str] = {c: f"a photo of a person wearing {c} clothes" for c in COLORS}
+
+# Tight reference crops can be missed by YOLO. Include non-object alternatives so a
+# zero-shot fallback can reject an empty scene instead of always choosing a vehicle.
+IMAGE_TYPE_PROMPTS: dict[str, str] = {
+    "car": "a photo of a car",
+    "truck": "a photo of a truck",
+    "bus": "a photo of a bus",
+    "motorcycle": "a photo of a motorcycle",
+    "bicycle": "a photo of a bicycle",
+    "person": "a photo of a person",
+    "background": "a photo of an empty road",
+    "unknown": "a photo of an unrecognizable object",
+}
 
 
 def result_title(

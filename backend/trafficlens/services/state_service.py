@@ -70,6 +70,7 @@ class StateService:
                 frame_stats[row.id] = counters
 
         return AppState(
+            streaming_enabled=self.ctx.settings.streaming_enabled,
             sources=[self._source(row) for row in SourceRepository(session).list()],
             cameras=[self._camera(row, database_summaries, frame_stats) for row in CameraRepository(session).list()],
             search=search,
@@ -109,6 +110,7 @@ class StateService:
             id=row.id,
             source_id=row.source_id,
             mode=row.mode,  # type: ignore[arg-type]
+            execution="direct" if row.execution == "direct" else "spark",
             status=row.status,  # type: ignore[arg-type]
             elapsed=row.elapsed,
             indexed=row.indexed,

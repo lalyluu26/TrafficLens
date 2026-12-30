@@ -4,7 +4,8 @@ Nothing of trafficlens/ or spark/ is modified. The overlay hands a ``MilvusVecto
 trafficlens.infra.vectors.VectorIndex) to the original code at its two injection points:
 
 * API      → ``uvicorn milvus_overlay.app:app``: the original create_app / Container.build with vectors=Milvus;
-* Spark    → ``scripts/milvus/spark_milvus_job.py``: the original spark/stream_job.py with a Milvus index.
+* AI       → ``uvicorn milvus_overlay.ai:app``: the original AI service; its lifespan calls build_worker_vectors(s),
+  which the overlay rebinds so the durable worker indexes traffic events in Milvus.
 
 Started by docker-compose.milvus.yml; settings come from the TL_MILVUS_* environment variables (config.py).
 """

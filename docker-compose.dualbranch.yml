@@ -1,0 +1,49 @@
+# Two-branch overlay (backend/scripts/dualbranch): car_vecs / moto_vecs, boxes of every track, and questions about two
+# objects ("xe máy đỏ cạnh ô tô xanh"). No existing file is modified. Added AFTER docker-compose.aifix.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.aifix.yml -f docker-compose.dualbranch.yml up -d --build
+#
+# Trained encoders (optional): put car_encoder.pt / moto_encoder.pt in backend/data/dualbranch, then restart "ai". Without
+# them the branches use CLIP. Runs processed earlier need "Xử lý lại" before they can answer a two-object question.
+# To remove: start again without this file. The original tables and the original index are complete without it.
+x-dual-env: &dual-env
+  PYTHONPATH: /opt/overlay
+  TL_DUAL_ENCODER_DIM: ${TL_DUAL_ENCODER_DIM:-512}
+  TL_DUAL_CAR_COLLECTION: ${TL_DUAL_CAR_COLLECTION:-car_vecs}
+  TL_DUAL_MOTO_COLLECTION: ${TL_DUAL_MOTO_COLLECTION:-moto_vecs}
+  TL_DUAL_VOTE: ${TL_DUAL_VOTE:-true}  # Re-ID voting between cameras; only acts on vectors of a trained encoder
+  TL_DUAL_VOTE_WINDOW: ${TL_DUAL_VOTE_WINDOW:-6}
+  TL_DUAL_VOTE_COUNT: ${TL_DUAL_VOTE_COUNT:-4}
+
+services:
+  ai:
+    command: ["uvicorn", "dualbranch_overlay.ai:app", "--host", "0.0.0.0", "--port", "8100", "--workers", "1"]
+    environment:
+      <<: *dual-env
+      TL_DUAL_AI_BASE: ${TL_DUAL_AI_BASE:-aifix_overlay.ai}
+      TL_DUAL_ENCODER_DIR: /encoders
+      TL_DUAL_REAR_PLATE_ONLY: ${TL_DUAL_REAR_PLATE_ONLY:-true}
+      TL_DUAL_TURN_ANGLE: ${TL_DUAL_TURN_ANGLE:-25}
+    volumes:
+      - ./backend/scripts/dualbranch/dualbranch_overlay:/opt/overlay/dualbranch_overlay:ro
+      - ./backend/data/dualbranch:/encoders:ro
+    mem_limit: ${TL_AI_MEMORY:-4g}  # 3g in docker-compose.yml; the two encoders come on top of YOLO and CLIP
+
+  api:
+    command: ["uvicorn", "dualbranch_overlay.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    environment:
+      <<: *dual-env
+      TL_DUAL_API_BASE: ${TL_DUAL_API_BASE:-aifix_overlay.app}
+      TL_DUAL_MAX_DT_MS: ${TL_DUAL_MAX_DT_MS:-1500}
+      TL_DUAL_BESIDE_GAP: ${TL_DUAL_BESIDE_GAP:-0.8}
+      TL_DUAL_NEAR_GAP: ${TL_DUAL_NEAR_GAP:-2.5}
+      TL_DUAL_LANE_GAP: ${TL_DUAL_LANE_GAP:-2.5}
+      TL_DUAL_WEIGHT_SUBJECT: ${TL_DUAL_WEIGHT_SUBJECT:-0.3}
+      TL_DUAL_WEIGHT_ANCHOR: ${TL_DUAL_WEIGHT_ANCHOR:-0.2}
+      TL_DUAL_WEIGHT_ATTRIBUTES: ${TL_DUAL_WEIGHT_ATTRIBUTES:-0.2}
+      TL_DUAL_WEIGHT_SPATIAL: ${TL_DUAL_WEIGHT_SPATIAL:-0.3}
+      TL_DUAL_MCS_PENALTY: ${TL_DUAL_MCS_PENALTY:-0}
+      TL_DUAL_CLIP_LOW: ${TL_DUAL_CLIP_LOW:-0.18}
+      TL_DUAL_CLIP_HIGH: ${TL_DUAL_CLIP_HIGH:-0.32}
+    volumes:
+      - ./backend/scripts/dualbranch/dualbranch_overlay:/opt/overlay/dualbranch_overlay:ro

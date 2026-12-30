@@ -1,0 +1,7 @@
+.venv/
+work/
+data/
+*.building/
+exports/
+*.sqlite*
+__pycache__/

@@ -7,7 +7,8 @@ Bản source frontend độc lập để nhóm SE363 chạy local và tiếp t�
 Có ba cách chạy, chọn theo mục đích:
 
 | Cách                     | Dùng khi                                                                                       | Cần cài                                                                                    |
-| ------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| ------------------------ | ---------------------------------------------------------------------------------------------- | 
+------------------------------------------------------------------------------------------ |
 | A. Chỉ giao diện (mock)  | Xem giao diện, thử các luồng thao tác; không có AI thật                                         | Node.js ≥ 20.19 (khuyến nghị 22 hoặc 24) và npm                                             |
 | B. Hệ thống đầy đủ       | Demo đồ án: tải video, camera ảo, Kafka → Spark → AI → PostgreSQL/Qdrant, tra cứu bằng AI thật | A + Docker Desktop (Compose v2), khoảng 10–12 GB RAM trống, Internet ở lần chạy đầu        |
 | C. Dữ liệu UA-DETRAC     | Chạy 3 video UA-DETRAC và API sự kiện GeoJSON (PostGIS)                                        | B + Python 3.11, ffmpeg/ffprobe, Git Bash (Windows)                                        |
@@ -20,6 +21,35 @@ npm run dev            # mở http://localhost:5173
 ```
 
 Dữ liệu mẫu nằm trong `src/data/seed.ts`. Nếu thư mục gốc có file `.env.local` chứa `VITE_SERVICE_MODE=api`, giao diện sẽ gọi backend thay vì mock: đổi tên hoặc xóa file đó rồi chạy lại `npm run dev`.
+
+### Phân tích video Offline trên máy cá nhân
+
+```bash
+npm install
+npm run dev:offline
+```
+
+Chế độ này đọc video đã lưu rồi gọi AI trực tiếp, lưu track, vector và ảnh minh chứng vào PostgreSQL/Qdrant/Object Storage. Chỉ chạy bốn dịch vụ `postgres`, `qdrant`, `ai`, `api`; không chạy Kafka, Spark, Simulator hay Airflow. Lệnh dừng các dịch vụ Streaming/Airflow của project `trafficlens` nếu đang mở, giữ nguyên volume và dữ liệu. Để các lượt Streaming đang chạy hoàn tất trước khi chuyển chế độ.
+
+Vào Kho video nguồn → tải video → **Xử lý Offline** → chọn camera. Tác vụ xử lý lần lượt từng video, không phát giả lập theo thời gian thực. Giao diện hiển thị số khung đã đọc, số khung AI đã xử lý và số track đã lưu. Kết quả chỉ tra được sau khi kiểm tra hoàn tất cả vector, metadata và ảnh minh chứng. `aifix` và `dualbranch` được bật trong lệnh này.
+
+API khởi động lại sẽ tiếp tục từ checkpoint AI đã lưu; chỉ giữ một lô ảnh trong bộ nhớ. Lỗi được hiển thị tại video, không báo thành công; dùng **Xử lý lại** khi cần chạy mới từ đầu. Các lượt cũ đã xử lý bằng Spark giữ nguyên; để chuyển một lượt cũ sang cách trực tiếp, chọn **Xử lý lại** (xóa kết quả phân tích cũ của chính lượt đó).
+
+Lệnh Offline dùng các image đã cài và mount code hiện tại vào API/AI, không tải lại PyTorch mỗi lần mở app. Nếu máy chưa có image, Compose sẽ build ở lần đầu. Khi chủ động thay đổi thư viện Python, dùng `npm run dev:offline -- --build` để build lại. Giao diện chỉ mở sau khi backend đã healthy.
+
+AI ưu tiên nạp CLIP từ cache trong volume `model-cache`; chỉ truy cập Hugging Face khi cache chưa đủ. Lần đầu cần Internet để tải mô hình. Nếu gặp `dependency ai failed to start`, lệnh sẽ in trạng thái container và log AI/API gần nhất để thấy lỗi gốc.
+
+Mặc định chế độ này dùng `backend/config/dataset.no-offline.yaml`, giữ cấu hình camera và tuyến đường nhưng không tự nhập ba video mẫu chưa có trong repository. Bạn có thể tải video qua giao diện ngay cả khi `backend/dataset` trống. Để tự nhập bộ mẫu, đặt đủ các file được khai báo trong `backend/config/dataset.yaml` vào `backend/dataset` (hoặc thư mục `TL_DATASET_DIR`), rồi đặt `TL_DATASET_CONFIG=/app/config/dataset.yaml` trước khi chạy lệnh. Trong PowerShell: `$env:TL_DATASET_CONFIG='/app/config/dataset.yaml'; npm run dev:offline`.
+
+Chạy backend riêng, không mở giao diện:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.aifix.yml -f docker-compose.dualbranch.yml -f docker-compose.offline.yml up -d --wait --wait-timeout 600
+```
+
+Khi chuyển từ stack đầy đủ bằng lệnh tay, chạy `docker compose stop simulator spark-stream spark-worker spark-master kafka kafka-init airflow-scheduler airflow-webserver airflow-init airflow-db` trước, vì Compose không tự dừng các container đã tồn tại khi đổi profile. `npm run dev:offline` làm bước này tự động.
+
+Các yêu cầu Offline mới mặc định dùng `TL_OFFLINE_BACKEND=direct` cả trong stack đầy đủ. Luồng Offline cũ qua Spark/Airflow chỉ được dùng khi đặt `TL_OFFLINE_BACKEND=spark` trước lúc tạo lượt. `TL_STREAMING_ENABLED=false` tắt các thao tác Streaming và loại các dependency Streaming khỏi health check; file `docker-compose.offline.yml` đã cấu hình sẵn.
 
 ### B. Hệ thống đầy đủ (backend + AI)
 
@@ -52,7 +82,7 @@ Các bước tương đương khi muốn chạy riêng từng phần:
 5. Theo dõi: `docker compose logs -f api simulator spark-stream ai`, trang Giám sát trong giao diện, Spark UI `http://localhost:8080`, tài liệu API `http://localhost:8000/docs`.
 6. Dừng: `docker compose down` (giữ dữ liệu) hoặc `docker compose down -v` (xóa cả CSDL, video đã tải và chỉ mục).
 
-Lượt **Offline** được Airflow điều phối qua pipeline `simulator` → Kafka `tl.frames` → Spark executor → AI Worker → PostgreSQL/Qdrant/Object Storage. Airflow chỉ đánh dấu hoàn tất sau khi checkpoint cuối, embedding, metadata và ảnh minh chứng đã được xác minh. Yêu cầu Offline mới nằm ở trạng thái chờ khi Streaming đang phát hoặc tạm dừng. DAG có retry và timeout; lỗi AI/lưu trữ không được chuyển thành thành công. Worker khởi động lại sẽ nạp checkpoint và ghi tiếp các kết quả đang chờ, không tự tạo tracker mới giữa lượt phát.
+Lượt **Offline mới** mặc định đọc video và gọi AI trực tiếp như mục trên. Khi chạy đồng thời với các dịch vụ Streaming, hàng đợi Offline chờ Streaming kết thúc hoặc được gỡ. Phần Airflow bên dưới mô tả chế độ Offline cũ (`TL_OFFLINE_BACKEND=spark`): Airflow điều phối `simulator` → Kafka `tl.frames` → Spark executor → AI Worker → PostgreSQL/Qdrant/Object Storage và xác minh checkpoint cuối trước khi đánh dấu hoàn tất. Cả hai cách đều giữ checkpoint tracker và ghi tiếp kết quả đang chờ khi worker khởi động lại.
 
 **Xử lý lại** cũng dùng để AI chạy lại một video đã xử lý Offline xong, chẳng hạn sau khi cập nhật mô hình hay thêm nhận dạng người và chuyển động. Lệnh xóa chỉ mục cũ của lượt (PostgreSQL, Qdrant, ảnh, liên kết vết) rồi tạo một lượt mới ở đúng vị trí trong lịch sử. AI xử lý lại từ giây 0, và kết quả chỉ tìm được khi lượt mới hoàn tất. Nút bị khóa khi Kho cá nhân hoặc Bộ sưu tập đang giữ kết quả của lượt đó, hoặc khi thiếu file nguồn. Lượt Streaming thì dùng Reset rồi phát lại.
 
@@ -405,6 +435,7 @@ Tùy chọn (đặt trong `.env` cạnh `docker-compose.yml`):
 | `TL_WITH_OCR`                                          | `false`                     | `true` để build kèm PaddleOCR và nhận dạng biển số                                                                                           |
 | `TL_DEVICE`                                            | `cpu`                       | `cuda` nếu build AI image với PyTorch CUDA (`TORCH_INDEX`)                                                                                   |
 | `TL_LLM_BASE_URL`, `TL_LLM_API_KEY`, `TL_LLM_MODEL`    | trống                       | Endpoint tương thích OpenAI để phân tích câu hỏi bằng LLM; trống thì dùng bộ phân tích theo luật                                             |
+| `TL_LLM_LOCAL`, `TL_LLM_MODEL`                         | `false`, trống              | `TL_LLM_LOCAL=true` dùng LLM local qua Hugging Face (mặc định `Qwen/Qwen2.5-1.5B-Instruct`, hỗ trợ tiếng Việt) thay cho endpoint HTTP; notebook Kaggle đã bật sẵn |
 | `TL_PUBLIC_API_URL`                                    | `http://localhost:8000/api` | Địa chỉ trình duyệt dùng để tải video/ảnh từ backend                                                                                         |
 | `TL_AI_BATCH_SIZE`, `TL_SPARK_MAX_OFFSETS_PER_TRIGGER` | `16`, `32`                  | Số khung hình mỗi lần gọi AI và mỗi micro-batch Spark; giảm nếu máy yếu                                                                      |
 | `TL_AI_TIMEOUT_SECONDS`, `TL_AI_RETRIES`               | `180`, `3`                  | Thời gian chờ và số lần thử lại khi AI chậm; quá số lần thử, đoạn khung hình được bỏ qua và ghi lỗi ở trang Giám sát, lượt phát vẫn hoàn tất |
@@ -468,8 +499,12 @@ Các test thay YOLO/CLIP bằng mô hình giả xác định (phát hiện khố
 
 ## Giới hạn đã biết
 
-- Tìm bằng ảnh chọn từ máy chưa được gửi lên backend; ở chế độ backend dùng nút "Tìm cảnh tương tự" trên một kết quả (dùng vector của kết quả đó).
-- Vector ngoại hình dùng CLIP cho cả tìm kiếm ngữ nghĩa và tái nhận diện; có thể thay bằng mô hình Re-ID chuyên biệt (OSNet/FastReID) qua `ImageEmbedder` trong `backend/trafficlens/ai/models.py`.
+- Tìm bằng ảnh nhận diện và cắt đối tượng chính, lọc cùng loại/camera/thời gian trước khi lấy ứng viên, rồi xếp hạng lại bằng màu hỗ trợ và chi tiết ảnh có đối chiếu hình học. Màu chưa rõ không chặn tìm kiếm và không loại ứng viên. `dualbranch` bổ sung so khớp từng ảnh cắt và Re-ID khi có trọng số cùng phiên bản. Khi gộp kết quả ảnh, hai xe chỉ giống loại/màu không bị gộp chung. Màu được ước lượng trên vùng tiền cảnh, loại vùng người lái nếu biết và bầu theo chất lượng các khung; đây chưa phải mặt nạ vỏ xe chuyên biệt. Chi tiết, cấu hình và cách đánh giá: [tìm ảnh và màu xe](backend/docs/image-appearance.md).
+- Bộ mặc định hiện đã tích hợp checkpoint/code fine-tune từ `another project/master` (copy vào `backend/models/`): detector YOLO 2 lớp `xe_may`/`o_to` (ánh xạ sang `motorcycle`/`car`), DeepSORT (`backend/trafficlens/ai/deep_sort/`) và Re-ID OSNet x1.0 / MobileNetV2 x1.0 / MobileNetV2-bottle (`backend/trafficlens/ai/reid.py`), chọn qua `TL_EMBEDDING_BACKEND=reid|clip`, `TL_REID_MODEL`, `TL_TRACKER_BACKEND=deepsort|bytetrack`. Khi dùng Re-ID, Qdrant lưu vector ngoại hình OSNet/MobileNetV2 (512/1280 chiều, tự đồng bộ `TL_VECTOR_DIM`), còn màu xe vẫn phân loại zero-shot bằng CLIP; phần mô tả mở không xếp hạng ngữ nghĩa trong chế độ Re-ID (đặt `TL_EMBEDDING_BACKEND=clip` để quay lại CLIP như cũ). Detector 2 lớp chỉ phát hiện ô tô và xe máy; đặt `TL_DETECTOR_WEIGHTS=yolov8n.pt` nếu cần bus/truck/người.
+- Màu xe được CLIP phân loại trên vùng tiền cảnh (GrabCut loại nền/viền), chỉ nhận khi `colorConf >= TL_COLOR_MIN_CONF=0.4`, sau đó bỏ phiếu trên tối đa 5 khung hình chất lượng nhất; nếu các khung hình mâu thuẫn (<60% đồng thuận) thì màu để trống thay vì gán bừa. Có thể tắt tiền cảnh bằng `TL_FOREGROUND_COLOR=false`.
+- Multi-shot Re-ID: mỗi track lưu riêng tối đa 8 embedding (`TL_MAX_SHOT_EMBEDDINGS=8`) của các crop chất lượng tốt nhất trong payload Qdrant (feature bank), thay vì chỉ so một vector trung bình. Engine giữ shot đầu tiên, các shot cải thiện chất lượng ≥15%, và các góc nhìn tốt (chất lượng ≥85% shot tốt nhất, cách nhau ≥500ms) để feature bank có nhiều góc/pose. Khi liên kết/truy vết, mỗi shot của seed được so với shot khớp nhất của ứng viên rồi lấy trung bình top-2 shot tốt nhất (bỏ phiếu); vector trung bình vẫn được lưu làm vector chính để tìm kiếm/tương thích ngược.
+- Liên kết/truy vết Re-ID dùng ngưỡng cosine tối thiểu `TL_REID_MIN_SIMILARITY=0.7` (theo master), chỉ ghép cùng loại xe (`TL_LINK_SAME_TYPE_ONLY=true`), chỉ ghép màu tương thích khi cả hai màu đủ tin cậy (`TL_LINK_SAME_COLOR_ONLY=true`, `TL_LINK_COLOR_MIN_CONFIDENCE=0.2`; white/gray/silver và red/orange/brown được coi là gần nhau) và giới hạn mỗi định danh không bị dùng lại cho nhiều track trong cùng camera. Nếu vẫn ghép nhầm nhiều, tăng `TL_REID_MIN_SIMILARITY` lên 0.75–0.78; nếu bỏ sót nhiều, giảm về 0.65–0.68 hoặc tắt lọc màu. Báo cáo gốc cũng chỉ đạt Precision ~55.56% / Recall ~83.34% trên đoạn 20 giây nên một phần sai số là giới hạn của mô hình/thuật toán.
+- Overlay `aifix`, `dualbranch` (`npm run dev:offline`) và `viclip` được viết cho CLIP + ByteTrack + YOLOv8n, nên `docker-compose.aifix.yml` và `docker-compose.viclip.yml` đặt sẵn `TL_EMBEDDING_BACKEND=clip`, `TL_TRACKER_BACKEND=bytetrack`, `TL_DETECTOR_WEIGHTS=/models/yolov8n.pt`. Vector CLIP và OSNet cùng 512 chiều nhưng không so sánh được với nhau: khi đổi `TL_EMBEDDING_BACKEND` trên một stack đã có dữ liệu, dùng `TL_QDRANT_COLLECTION` khác hoặc xử lý lại toàn bộ video.
 - Màu xe phân loại zero-shot bằng CLIP; OCR biển số chạy trên ảnh cắt của xe (chưa có bộ phát hiện biển số riêng) nên độ chính xác phụ thuộc góc quay.
 - Trạng thái giao diện (`ui`, `search`, lịch sử) là một người dùng, đúng như hợp đồng `AppState` của frontend. API chạy một worker để giữ thứ tự cập nhật tiến độ.
 - Trên CPU, nên giữ `TL_SAMPLE_FPS` = 1–2 và 2–3 camera Streaming cùng lúc. Phát hiện thêm người làm tăng số ảnh cắt phải chạy CLIP ở cảnh đông người.
@@ -556,3 +591,78 @@ Dừng: `docker compose -f docker-compose.yml -f docker-compose.detrac.yml down`
 - Sự kiện suy ra từ nhãn XML theo luật cố định (`ingest_detrac_events.py`): `traffic_density` (cửa sổ 5 giây, số xe trung bình mỗi khung: < 6 thấp, < 11 trung bình, còn lại cao), `stopped_vehicle` (thuộc tính speed < 0,5 px/khung trong ≥ 2 giây), `heavy_vehicle` (xe buýt, xe loại "others").
 - **Vị trí và thời gian là giả lập.** UA-DETRAC không có GPS và thời điểm quay: mỗi sequence được đặt tại một giao lộ có thật ở Bắc Kinh (Đông Đơn, Tây Đơn, Đông Tứ; tọa độ WGS84 lấy từ các nút OSM chung của hai trục đường, xem `scripts/detrac/detrac_locations.json`) và một giờ quay giả định sáng 30/11/2026. `MVI_20011` và `MVI_20012` thật ra là cùng một camera; cả 3 sequence đều quay ban ngày, trời nắng (`sence_weather="sunny"`), chỉ khác mật độ xe (trung bình 11,5 / 9,2 / 3,8 xe mỗi khung).
 - `scripts/osm_lookup.py` gốc gửi User-Agent có email mẫu `your-email@example.com`, bị overpass-api.de từ chối (HTTP 406). Bước 4 truyền vào script gốc một HTTP client riêng (User-Agent khác, cache trong `backend/data/osm/cache/`, thử lại tối đa 3 lần khi máy chủ báo 502/504). Đặt `DETRAC_OVERPASS_USER_AGENT` để thêm thông tin liên hệ thật.
+
+## Dùng Milvus làm cơ sở dữ liệu vector
+
+Overlay `backend/scripts/milvus/` + `docker-compose.milvus.yml` đặt chỉ mục vector của **sự kiện giao thông** trong Milvus thay cho Qdrant. Không file gốc nào bị sửa (`trafficlens/`, `spark/`, `docker-compose.yml`, các Dockerfile, `config/`): overlay đưa một `MilvusVectorIndex` (cùng các phương thức với `VectorIndex` của Qdrant) vào đúng hai chỗ mà code gốc đã cho phép tiêm phụ thuộc, là `Container.build(vectors=...)` của API và hàm `build_worker_vectors` mà dịch vụ AI gốc (`trafficlens/ai/main.py`) gọi để tạo chỉ mục cho worker.
+
+**Milvus làm gì trong hệ thống tra cứu.** Mỗi entity là một sự kiện: một track, tức một phương tiện (hoặc người) xuất hiện trước một camera trong một lượt chạy, gồm embedding CLIP và các thuộc tính của sự kiện. Mọi lượt tra cứu là truy vấn lai, gồm tìm láng giềng gần (ANN) trên embedding và biểu thức lọc trên các trường vô hướng:
+
+| Tra cứu | Code gốc gọi | Truy vấn Milvus |
+| --- | --- | --- |
+| Mô tả bằng lời, ví dụ "xe tải màu trắng ở ngã tư Hàng Xanh" | `SearchService`: lọc thuộc tính trong PostgreSQL, rồi xếp hạng ngữ nghĩa | vector CLIP của câu truy vấn + `track_id in [...]` (các sự kiện đã qua bộ lọc) |
+| Tìm theo ảnh, "tìm xe giống khung hình này" | `SearchService._similar_candidates` | vector của track tham chiếu + `run_id in [...] and camera_id in [...] and track_id not in [...]` |
+| Liên kết liên camera (worker AI, trực tuyến) và truy vết "... rồi đi đâu?" | `CrossCameraLinker` | Re-ID + `camera_id in [camera trước/sau] and last_ts / first_ts` nằm trong cửa sổ thời gian di chuyển của đồ thị camera |
+| Reset, Xóa, Xử lý lại một lượt | `delete_run` | `delete run_id == ...` |
+
+Điểm trả về là độ tương đồng cosine, giống Qdrant, nên các ngưỡng `TL_SEMANTIC_MIN_SCORE`, `TL_LINK_THRESHOLD`, `TL_TRACE_THRESHOLD` giữ nguyên.
+
+**Collection `traffic_events`** (tạo ở lần khởi động đầu, schema kiểm tra lại ở mỗi lần kết nối):
+
+| Trường | Kiểu | Chỉ mục / vai trò |
+| --- | --- | --- |
+| `track_id` | VARCHAR, khóa chính | id của `TrackRow` (`r_{run}_{giây}_{số}`) |
+| `embedding` | FLOAT_VECTOR(`TL_VECTOR_DIM` = 512) | HNSW (M = 16, efConstruction = 128), COSINE |
+| `camera_id` | VARCHAR | partition key: lọc theo camera chỉ quét phân vùng của camera đó |
+| `run_id`, `vehicle_type`, `color`, `global_id` | VARCHAR (3 trường sau cho phép null) | INVERTED |
+| `first_ts`, `last_ts` | DOUBLE (giây epoch) | STL_SORT, dùng cho cửa sổ thời gian |
+| `motion`, `activity`, `plate`, `plate_conf`, `best_ts`... | trường động (JSON) | giữ nguyên payload của pipeline |
+
+Mức nhất quán mặc định là `Strong`: sự kiện worker AI vừa ghi thấy được ngay ở lần đọc kế tiếp, như `upsert(wait=True)` của Qdrant. Điều này cần cho liên kết trực tuyến và cho Reset.
+
+**Chạy** (từ thư mục gốc của repo; dừng stack gốc trước vì hai stack dùng chung cổng):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.milvus.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.milvus.yml ps   # chờ milvus = healthy, api = healthy
+curl http://localhost:8000/api/health   # "vector_db": "ok" là Milvus đã trả lời
+```
+
+Giao diện chạy như cách B (`VITE_SERVICE_MODE=api npm run dev`). Trên trang Giám sát, trạng thái nút "Vector Database" lúc này là kết quả ping Milvus. Dừng stack: `docker compose -f docker-compose.yml -f docker-compose.milvus.yml down` (thêm `-v` để xóa dữ liệu của stack Milvus).
+
+| Biến môi trường | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `TL_MILVUS_URI` | `http://milvus:19530` (trong compose) | địa chỉ Milvus; có thể trỏ sang Zilliz Cloud |
+| `TL_MILVUS_TOKEN` | rỗng | `user:password` khi bật xác thực, hoặc API key của Zilliz Cloud |
+| `TL_MILVUS_COLLECTION` | `traffic_events` | tên collection |
+| `TL_MILVUS_DB_NAME` | rỗng (`default`) | database, được tạo nếu chưa có |
+| `TL_MILVUS_CONSISTENCY_LEVEL` | `Strong` | `Bounded` nhanh hơn, nhưng liên kết liên camera có thể bỏ sót track vừa ghi |
+| `TL_MILVUS_SEARCH_EF` | `128` | ef của HNSW; tự nâng lên bằng `limit` khi `limit` lớn hơn (Milvus yêu cầu ef ≥ limit) |
+
+**Kiểm thử** (từ `backend/`, cài `requirements/dev.txt` và `scripts/milvus/requirements-milvus.txt`):
+
+```bash
+docker compose -f ../docker-compose.yml -f ../docker-compose.milvus.yml up -d milvus
+TL_MILVUS_TEST_URI=http://localhost:19530 pytest scripts/milvus/tests
+```
+
+- `test_milvus_parity.py`: cùng một tập sự kiện ghi vào cả Qdrant (bản gốc, `:memory:`) và Milvus. Mỗi kiểu lọc mà hệ thống dùng (camera, loại xe, màu, lượt, cửa sổ thời gian khi liên kết, tìm ảnh, ký tự đặc biệt, thử chèn biểu thức) phải trả về cùng sự kiện, cùng thứ tự, cùng điểm và cùng payload.
+- `test_original_suite_on_milvus.py`: chạy lại nguyên văn các test gốc `tests/test_api.py`, `tests/test_pipeline_e2e.py` và `tests/test_resilience.py`, với `container` dùng Milvus: tải video → camera ảo → Spark → AI → index → tra cứu bằng lời → truy vết qua 3 camera → Reset xóa index.
+- Không đặt `TL_MILVUS_TEST_URI` thì chỉ chạy phần không cần máy chủ (dịch bộ lọc, nối dây), các test còn lại được bỏ qua. Milvus Lite không chạy trên Windows, nên test cần một máy chủ Milvus thật.
+
+**Cần biết:**
+
+- Stack Milvus là project Compose riêng (`trafficlens-milvus`), với PostgreSQL, volume và image riêng. Video đã xử lý ở stack gốc (vector nằm trong Qdrant) không có ở đây: tải lên và xử lý lại.
+- `scripts/milvus/Dockerfile.api` và `Dockerfile.ai` lặp lại các bước của `backend/Dockerfile` và `backend/Dockerfile.ai`, rồi thêm pymilvus và overlay. Khi sửa Dockerfile gốc thì sửa theo ở đây.
+- `milvus_overlay/ai.py` chạy nguyên dịch vụ AI gốc (`trafficlens/ai/main.py`): nó chỉ gán lại hàm `build_worker_vectors` trong module đó (hàm mà `lifespan` gọi để tạo chỉ mục cho worker) để worker ghi sự kiện vào Milvus. Test `test_wiring.py` kiểm tra lời gọi gốc `build_worker_vectors(s)` vẫn còn đúng như vậy.
+- Khác biệt có chủ đích duy nhất với Qdrant: `set_payload` trên một sự kiện không còn trong chỉ mục (ví dụ lượt vừa bị xóa) chỉ ghi cảnh báo, không làm hỏng lô khung hình mà worker AI đang xử lý.
+
+## Tìm cặp đối tượng và hai nhánh ô tô / xe máy (overlay `dualbranch`)
+
+Trả lời câu hỏi về hai đối tượng như "xe máy đỏ cạnh ô tô xanh" (quan hệ: cạnh, gần, trước, sau), kèm ảnh minh chứng khoanh cả hai vật. Overlay này nằm trong `backend/scripts/dualbranch`, chạy chồng lên stack chính có `aifix`, không sửa file gốc nào:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.aifix.yml -f docker-compose.dualbranch.yml up -d --build
+```
+
+Sau khi bật, bấm "Xử lý lại" cho các lượt Offline. Cách hoạt động, cách huấn luyện hai bộ mã hoá trên Kaggle, số đo và phần chưa đo: xem [backend/scripts/dualbranch/README.md](backend/scripts/dualbranch/README.md).

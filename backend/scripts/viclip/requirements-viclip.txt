@@ -1,0 +1,9 @@
+# Constraints of the ViCLIP-OT AI image (Dockerfile.ai of this folder): the versions of ViCLIP-OT's uv.lock
+# (E:/ViCLIP-OT-main/uv.lock; the Hub remote code requires transformers>=4.57,<5 and torch>=2.8,<2.10).
+# torch / torchvision come from the CPU index first (torch==2.9.1, torchvision==0.24.1).
+transformers==4.57.3
+sentence-transformers==5.1.0
+timm==1.0.24
+huggingface-hub==0.36.0
+tokenizers==0.22.2
+safetensors==0.7.0
