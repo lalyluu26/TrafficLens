@@ -7,7 +7,8 @@ const offline = process.argv.includes("--offline");
 const rebuild = !offline || process.argv.includes("--build");
 const compose = offline
   ? ["compose", "-f", "docker-compose.yml", "-f", "docker-compose.override.yml",
-      "-f", "docker-compose.aifix.yml", "-f", "docker-compose.dualbranch.yml", "-f", "docker-compose.offline.yml"]
+      "-f", "docker-compose.aifix.yml", "-f", "docker-compose.dualbranch.yml", "-f", "docker-compose.offline.yml",
+      "-f", "docker-compose.offline-types.yml"]
   : ["compose"];
 
 if (offline) {

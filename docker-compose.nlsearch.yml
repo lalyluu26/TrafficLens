@@ -1,0 +1,42 @@
+# Natural-language search for the default stack (backend/scripts/nlsearch): "xe tải" and free descriptions work while
+# tracks stay on Re-ID vectors. A Compose override; no existing file is modified. Added last:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.offline.yml -f docker-compose.nlsearch.yml up -d --build --wait
+#
+# (stored videos only; without docker-compose.offline.yml also Streaming, which has not been tried yet)
+# Not for the stacks of docker-compose.aifix.yml / docker-compose.viclip.yml (npm run dev:offline): they have their
+# own entry points. dev:offline gets its vehicle types from docker-compose.offline-types.yml instead.
+# Videos processed before must be processed again ("Xử lý lại"): old tracks have no truck class and no text vector.
+# Every TL_NLSEARCH_* setting is explained in backend/scripts/nlsearch/README.md.
+services:
+  ai:
+    command: ["uvicorn", "nlsearch_overlay.ai:app", "--host", "0.0.0.0", "--port", "8100", "--workers", "1"]
+    environment:
+      PYTHONPATH: /opt/overlay
+      TL_QDRANT_COLLECTION: ${TL_QDRANT_COLLECTION:-tracks_reid}  # "tracks" may hold CLIP vectors, also 512-d: never mix
+      TL_NLSEARCH_SECOND_DETECTOR: ${TL_NLSEARCH_SECOND_DETECTOR:-true}
+      TL_NLSEARCH_SECOND_WEIGHTS: ${TL_NLSEARCH_SECOND_WEIGHTS:-/models/yolov8n.pt}
+      TL_NLSEARCH_SECOND_CONFIDENCE: ${TL_NLSEARCH_SECOND_CONFIDENCE:-0.25}
+      TL_NLSEARCH_SAME_IOU: ${TL_NLSEARCH_SAME_IOU:-0.5}
+      TL_NLSEARCH_CLIP_TYPES: ${TL_NLSEARCH_CLIP_TYPES:-true}
+      TL_NLSEARCH_TEXT_INDEX: ${TL_NLSEARCH_TEXT_INDEX:-true}
+      TL_NLSEARCH_TEXT_COLLECTION: ${TL_NLSEARCH_TEXT_COLLECTION:-tracks_text}
+      TL_NLSEARCH_FAST_REID: ${TL_NLSEARCH_FAST_REID:-true}
+    volumes:
+      - ./backend/scripts/nlsearch/nlsearch_overlay:/opt/overlay/nlsearch_overlay:ro
+
+  api:
+    command: ["uvicorn", "nlsearch_overlay.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    environment:
+      PYTHONPATH: /opt/overlay
+      TL_QDRANT_COLLECTION: ${TL_QDRANT_COLLECTION:-tracks_reid}  # "tracks" may hold CLIP vectors, also 512-d: never mix
+      # Frames per second of NEW cameras; existing cameras keep the value in the database. docker-compose.override.yml
+      # says 1, where DeepSORT loses more than half of the trucks (README, "Số đo"); 2 costs twice the computing time.
+      TL_SAMPLE_FPS: ${TL_SAMPLE_FPS:-2}
+      TL_NLSEARCH_TRUCK_WORDS: ${TL_NLSEARCH_TRUCK_WORDS:-true}
+      TL_NLSEARCH_TEXT_INDEX: ${TL_NLSEARCH_TEXT_INDEX:-true}
+      TL_NLSEARCH_TEXT_COLLECTION: ${TL_NLSEARCH_TEXT_COLLECTION:-tracks_text}
+      TL_SEMANTIC_MIN_SCORE: ${TL_SEMANTIC_MIN_SCORE:-0.18}
+    volumes:
+      - ./backend/scripts/nlsearch/nlsearch_overlay:/opt/overlay/nlsearch_overlay:ro
+      - ./backend/scripts/aifix/aifix_overlay:/opt/overlay/aifix_overlay:ro  # sends the whole question to CLIP

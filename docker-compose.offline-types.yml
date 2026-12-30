@@ -1,0 +1,19 @@
+# npm run dev:offline with car / truck / bus checked by CLIP (backend/scripts/nlsearch, "dev:offline" in its README).
+# A Compose override, loaded last by "npm run dev:offline" (scripts/dev-all.mjs). The same by hand:
+#
+#   TL_SAMPLE_FPS=4 docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.aifix.yml \
+#     -f docker-compose.dualbranch.yml -f docker-compose.offline.yml -f docker-compose.offline-types.yml up -d --wait
+#
+# Not together with docker-compose.nlsearch.yml, which is for the default stack (Re-ID vectors).
+# Only the AI service changes. Vectors stay CLIP in "tracks", so nothing has to be processed again to keep working;
+# videos processed earlier keep their old types until "Xử lý lại". To turn it off: TL_NLSEARCH_CLIP_TYPES=false.
+services:
+  ai:
+    command: ["uvicorn", "nlsearch_overlay.offline_ai:app", "--host", "0.0.0.0", "--port", "8100", "--workers", "1"]
+    environment:
+      TL_NLSEARCH_AI_BASE: ${TL_NLSEARCH_AI_BASE:-dualbranch_overlay.ai}
+      TL_NLSEARCH_CLIP_TYPES: ${TL_NLSEARCH_CLIP_TYPES:-true}
+      TL_NLSEARCH_TYPE_MIN_SCORE: ${TL_NLSEARCH_TYPE_MIN_SCORE:-0.6}
+      TL_NLSEARCH_SAME_BOX_IOU: ${TL_NLSEARCH_SAME_BOX_IOU:-0.85}
+    volumes:
+      - ./backend/scripts/nlsearch/nlsearch_overlay:/opt/overlay/nlsearch_overlay:ro
