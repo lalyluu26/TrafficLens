@@ -69,7 +69,7 @@ class VideoService:
         for f in files:
             if not f.filename.lower().endswith(".mp4"):
                 raise DomainError(MSG["upload_mp4"])
-        limit = self.ctx.settings.max_upload_mb * 1024 * 1024
+        limit = max(0, self.ctx.settings.max_upload_mb) * 1024 * 1024
         stored: list[str] = []
         rows: list[SourceRow] = []
         with tempfile.TemporaryDirectory(prefix="tl-upload-") as tmp:
@@ -131,7 +131,7 @@ def _save(stream: BinaryIO, path: Path, limit: int) -> int:
     with path.open("wb") as out:
         while chunk := stream.read(1024 * 1024):
             size += len(chunk)
-            if size > limit:
+            if limit > 0 and size > limit:
                 raise DomainError(f"Video vượt quá giới hạn {limit // (1024 * 1024)} MB.")
             out.write(chunk)
     return size

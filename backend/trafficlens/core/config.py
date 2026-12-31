@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     )
     timezone: str = "Asia/Ho_Chi_Minh"
     seed_cameras: bool = True
-    max_upload_mb: int = 2048
+    max_upload_mb: int = 0  # 0 = unlimited (no per-file upload size limit)
 
     # --- Storage -----------------------------------------------------------------------------
     database_url: str = "postgresql+psycopg://trafficlens:trafficlens@localhost:5432/trafficlens"
