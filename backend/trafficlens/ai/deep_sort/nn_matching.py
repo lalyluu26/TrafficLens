@@ -153,7 +153,9 @@ class NearestNeighborDistanceMetric(object):
         """
         classes = list(class_name) if class_name is not None else [None] * len(targets)
         times = list(time) if time is not None else [None] * len(targets)
+        active_targets = {str(t) for t in active_targets}
         for index, (feature, target) in enumerate(zip(features, targets)):
+            target = str(target)
             if target not in self.samples:
                 self.samples[target] = {
                     'feature': [],
@@ -185,5 +187,5 @@ class NearestNeighborDistanceMetric(object):
         """
         cost_matrix = np.zeros((len(targets), len(features)))
         for i, target in enumerate(targets):
-            cost_matrix[i, :] = self._metric(self.samples[target]['feature'], features)
+            cost_matrix[i, :] = self._metric(self.samples[str(target)]['feature'], features)
         return cost_matrix

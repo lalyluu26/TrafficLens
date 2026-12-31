@@ -146,14 +146,14 @@ class Tracker:
         # Archived tracks stay in the cross-camera feature bank, but each deleted track is
         # fitted once instead of being appended again on every frame.
         if newly_deleted:
-            dead_targets = [t.track_id for t in self.metric4deltrack.samples]
+            dead_targets = list(self.metric4deltrack.samples)
             for track in newly_deleted:
                 for feature in track.features:
                     self.metric4deltrack.partial_fit(
                         np.asarray([feature]), np.asarray([track.track_id]),
                         [*dead_targets, track.track_id], [track.det_class], [track.time_recorded],
                     )
-                    dead_targets = [t for t in self.metric4deltrack.samples]
+                    dead_targets = list(self.metric4deltrack.samples)
                 track.features = [track.features[-1]]
 
     def _match(self, detections):
