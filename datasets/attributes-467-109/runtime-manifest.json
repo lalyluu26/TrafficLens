@@ -1,0 +1,39 @@
+{
+  "version": "segmented-467-shirt-fusion-v1",
+  "heads": {
+    "car": {
+      "sha256": "ed722d0ec74b7dc75aed088c14e7e8783a80d96297b7efd4d535940581638630",
+      "balance": 0.3,
+      "staged": false,
+      "weight": 1.0
+    },
+    "bike": {
+      "sha256": "ab30f82a36d554dd567ba76684ed35d178d11ea6422c64e7d90f9566b7476369",
+      "balance": 0.0,
+      "staged": false,
+      "weight": 1.0
+    },
+    "helmet_color": {
+      "sha256": "16d85186f7a3c3ca7d48b21aefcb9e24ebb7416c584d47f05713e4cd6f78dc24",
+      "balance": 0.3,
+      "staged": false,
+      "weight": 1.0
+    },
+    "shirt_color": {
+      "sha256": "befeb74a79eadf8014d4dba2d34c8dc7502e57cb733dc8afe6d1d3242a9a5291",
+      "balance": 0.3,
+      "staged": true,
+      "weight": 1.0
+    },
+    "torso": {
+      "sha256": "817b0a42a86ca6dc71122f768c5fa84b9b25cdb8700dd7a6785c0d458ec870ce",
+      "balance": 0.3,
+      "staged": false,
+      "weight": 0.45
+    }
+  },
+  "weights": {
+    "seg": "a7cd8f929e1903d78a12a48efecab430209f18dc46cb96c3599a5980c63c423c",
+    "pose": "c6fa93dd1ee4a2c18c900a45c1d864a1c6f7aba75d84f91648a30b7fb641d212"
+  }
+}

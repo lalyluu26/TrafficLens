@@ -1,0 +1,4 @@
+# Preserve evidence checksums across Windows and Linux checkouts.
+* -text
+/images.zip filter=lfs diff=lfs merge=lfs -text
+/support.zip filter=lfs diff=lfs merge=lfs -text

@@ -1,0 +1,83 @@
+{
+  "car": {
+    "chosen": {
+      "task": "car",
+      "source": "combined_sharp",
+      "alpha": 0.1,
+      "balance": 0.3,
+      "staged": false,
+      "valid": 204,
+      "missing": 0,
+      "accuracy": 0.6617647058823529,
+      "macro_f1_support_ge_3": 0.5390284683654925,
+      "objective": 0.6372174583789809,
+      "weight": 0.0
+    },
+    "labels": {
+      "silver": 23,
+      "white": 57,
+      "black": 49,
+      "red": 15,
+      "blue": 11,
+      "brown": 5,
+      "green": 1,
+      "gray": 15,
+      "other": 19,
+      "orange": 9
+    },
+    "sha256": "ed722d0ec74b7dc75aed088c14e7e8783a80d96297b7efd4d535940581638630"
+  },
+  "bike": {
+    "chosen": {
+      "task": "bike",
+      "source": "combined_sharp",
+      "alpha": 0.1,
+      "balance": 0.0,
+      "staged": false,
+      "valid": 237,
+      "missing": 0,
+      "accuracy": 0.7088607594936709,
+      "macro_f1_support_ge_3": 0.4505858587562855,
+      "objective": 0.6572057793461938,
+      "weight": 0.0
+    },
+    "labels": {
+      "black": 84,
+      "red": 52,
+      "white": 43,
+      "silver": 18,
+      "blue": 26,
+      "yellow": 2,
+      "gray": 7,
+      "other": 3,
+      "green": 1,
+      "brown": 1
+    },
+    "sha256": "ab30f82a36d554dd567ba76684ed35d178d11ea6422c64e7d90f9566b7476369"
+  },
+  "shirt_color": {
+    "chosen": {
+      "task": "shirt_color",
+      "source": "region",
+      "alpha": 0.1,
+      "balance": 0.3,
+      "weight": 0.45,
+      "accuracy": 0.6217105263157895,
+      "macro_f1_support_ge_3": 0.5165306365943796,
+      "objective": 0.6006745483715076
+    },
+    "labels": {
+      "white": 53,
+      "black": 80,
+      "red": 14,
+      "brown": 16,
+      "blue": 42,
+      "gray": 37,
+      "yellow": 9,
+      "green": 25,
+      "other": 11,
+      "orange": 3
+    },
+    "sha256": "817b0a42a86ca6dc71122f768c5fa84b9b25cdb8700dd7a6785c0d458ec870ce"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "train": 467,
+  "test": 109,
+  "matched": 100,
+  "independent_color_scoring": true,
+  "vehicle_predictions_unchanged": true,
+  "selection": "Shirt-only combination retained after inspecting regression results. No new holdout.",
+  "hashes": {
+    "train.json": "511ff953a655fdde3d35378b32665331258a8d67090cef8ac5781d7434c37638",
+    "test.json": "c508c3bff14653ee81325e644cc74c0655869821d30f4eab68ea030d0f9f8d48",
+    "split.json": "c362ad8049932304a4e3ea3783f749ae088a7af18704529e89342b17b2139f7c",
+    "model/training.json": "3a9f60c13f1001ce6e5e671d8bec411941d624ee4c3a607071e17c1f201192fb",
+    "report.json": "eb0f51afcd67c50873ed3dec6b6435202f59f27e2356c9a396b21117dc9dc96a",
+    "predictions.json": "61c4e36f0c9a33dc60a41d46b2ded483840b293001371ef091b58325207dc7fa",
+    "metrics.csv": "883c431b9a70c5603ddad718bdac6347aab183040786e69d5422d367f5effa6b",
+    "scores_by_label.csv": "4088615db20aee4d78ba2ba4e0785a124154ebc6c71afba123820adbcc9e0775",
+    "focus.csv": "1a280978063c3999cb79becc37316be6bed5edbf02b90f0571121aed76be627e",
+    "color_groups.csv": "dbb9b209a04471db8b3b87aa8d5be0b55b826e4dea364ef5b398d9f1b29d4627"
+  }
+}

@@ -211,6 +211,7 @@ Giữ `.env.local`, môi trường `.venv`, `node_modules`, `dist`, cache trình
 | Backend trước commit (`backend/tests`) | **275 qua, 5 bỏ qua, 2 lỗi**: cả hai lỗi thuộc fixture dùng `cv2.imwrite` với đường dẫn có dấu trên Windows. |
 | Kiểm tra sau sửa fixture/mock | **31/31 test qua** khi chạy lại `test_rider_integration.py` và `test_attribute_improvements.py`. Đã sửa mock nhận keyword `bike`; fixture ảnh dùng `imencode` + NumPy `tofile` để hỗ trợ đường dẫn tiếng Việt. Không thay đổi thuật toán sản phẩm. |
 | Overlay aifix trước commit | **125/125 test qua**, chạy riêng để tránh trùng tên module test với dualbranch. |
+| Overlay dualbranch trước commit | **57/57 test qua**, chạy riêng sau aifix. |
 | Gói dữ liệu 467/109 | **Qua**: hash tất cả tệp và từng thành viên ZIP, đủ 576 mẫu/567 quỹ đạo có quan sát, video train/test tách biệt và toàn bộ bảng điểm thuộc tính của hai bản được tính lại khớp. |
 | Nguồn nhãn trong gói | **Qua**: 283 mẫu train khớp các trường thuộc tính trong CSV B; 184 ô tô train và 109 mẫu test khớp nguyên dòng nhãn phân xử gốc. |
 | Cấu hình LFS và checksum đa hệ điều hành | **Qua**: Git nhận hai ZIP là LFS; dữ liệu bằng chứng tắt chuyển đổi xuống dòng để giữ hash khi checkout trên Windows/Linux. |

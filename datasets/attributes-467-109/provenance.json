@@ -1,0 +1,50 @@
+{
+  "release": "attributes-467-109",
+  "selected_runtime": "segmented-467-shirt-fusion-v1",
+  "summary": {
+    "train": 467,
+    "test": 109,
+    "train_videos": 11,
+    "test_videos": 4,
+    "model_observations": 5026,
+    "model_frames": 3435,
+    "images": 3548,
+    "label_references": 576,
+    "matched_test": 100,
+    "train_by_video": {
+      "clip_b586d1b4": 86,
+      "clip_be18848b": 170,
+      "clip_e891d3ba": 27,
+      "MVI_20011": 26,
+      "MVI_20012": 26,
+      "MVI_20032": 9,
+      "MVI_39821": 27,
+      "MVI_40131": 28,
+      "MVI_40204": 29,
+      "MVI_40711": 22,
+      "MVI_40902": 17
+    },
+    "test_by_video": {
+      "MVI_20051": 29,
+      "MVI_63562": 30,
+      "camera1_offline_1": 30,
+      "camera2_offline_1": 20
+    }
+  },
+  "labels": {
+    "train": "283 reviewed B samples + 184 adjudicated UA-DETRAC cars",
+    "test": "109 adjudicated samples, four videos held apart from training"
+  },
+  "source_runs": {
+    "segmented": "performance_logs/segmented-colors-467-test109",
+    "shirt_only": "performance_logs/neutral-shirt-467-test109/shirt-only"
+  },
+  "scope": "Saved input frames, labels, features, predictions and scoring. Not a new inference or training run.",
+  "limitations": [
+    "Test videos have been evaluated repeatedly; the retained shirt change was selected after test review.",
+    "Nine unmatched test samples stay in the scoring denominators.",
+    "Original source videos and every intermediate frame are not included.",
+    "No new independent holdout or end-to-end runtime accuracy is claimed.",
+    "The 326-sample historical exports in support.zip are provenance; images cover this 467/109 release."
+  ]
+}

@@ -1,0 +1,756 @@
+{
+  "de563a6c9c68541f": {
+    "track_id": "r_MVI_20051_15_89",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "other"
+  },
+  "72d2bf0c112d915d": {
+    "track_id": "r_MVI_20051_36_227",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "blue"
+  },
+  "4ce1132157f0655d": {
+    "track_id": "r_MVI_20051_4_1",
+    "vehicle_type": "bus",
+    "direction": "up",
+    "color": "silver"
+  },
+  "416332d4b5df9234": {
+    "track_id": "r_MVI_20051_3_5",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "black"
+  },
+  "a707d2f636117d19": {
+    "track_id": "r_MVI_20051_30_165",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "white"
+  },
+  "c2acfaf16dd1a61a": {
+    "track_id": "r_MVI_20051_8_34",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "brown"
+  },
+  "0c6d12293855a787": {
+    "track_id": "r_MVI_20051_22_126",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "other"
+  },
+  "0210805f3a59020a": {
+    "track_id": "r_MVI_20051_0_14",
+    "vehicle_type": "other",
+    "direction": "down",
+    "color": "white"
+  },
+  "543d7e9c2ef3f0de": {
+    "track_id": "r_MVI_20051_15_103",
+    "vehicle_type": "car",
+    "direction": "up",
+    "color": "orange"
+  },
+  "930d6a34df3ba4be": {
+    "track_id": "r_MVI_20051_33_210",
+    "vehicle_type": "car",
+    "direction": "up",
+    "color": "black"
+  },
+  "d313027dc1348c57": {
+    "track_id": "r_MVI_20051_36_230",
+    "vehicle_type": "car",
+    "direction": "up",
+    "color": "gray"
+  },
+  "b531062d56b71cb8": {
+    "track_id": "r_MVI_20051_8_0",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "white"
+  },
+  "66e4d82ba4782810": {
+    "track_id": "r_MVI_20051_34_216",
+    "vehicle_type": "car",
+    "direction": "up",
+    "color": "black"
+  },
+  "9fa2eb2dfd8dea6e": {
+    "track_id": "r_MVI_20051_14_83",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "white"
+  },
+  "8f406234eaa6f3fe": {
+    "track_id": "r_MVI_20051_28_159",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "green"
+  },
+  "9e23bda2833d667c": {
+    "track_id": "r_MVI_20051_2_2",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "red"
+  },
+  "a2a662e845495cf5": {
+    "track_id": "r_MVI_20051_29_187",
+    "vehicle_type": "car",
+    "direction": "up",
+    "color": "white"
+  },
+  "b799e4962d771b20": {
+    "track_id": "r_MVI_20051_29_182",
+    "vehicle_type": "car",
+    "direction": "up",
+    "color": "black"
+  },
+  "a76a3b1d81d2841e": {
+    "track_id": "r_MVI_20051_30_179",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "black"
+  },
+  "956543a5850cbb52": {
+    "track_id": "r_MVI_20051_35_218",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "gray"
+  },
+  "eafde05849b89e76": {
+    "track_id": "r_MVI_20051_5_18",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "white"
+  },
+  "f8342f55f3bc5a14": {
+    "track_id": "r_MVI_20051_21_119",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "green"
+  },
+  "57cc5da65dd0abde": {
+    "track_id": "r_MVI_20051_8_53",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "other"
+  },
+  "08a7154daa822909": {
+    "track_id": "r_MVI_20051_11_63",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "white"
+  },
+  "c46ca281aa483cd0": {
+    "track_id": "r_MVI_20051_32_183",
+    "vehicle_type": "car",
+    "direction": "rtl",
+    "color": "other"
+  },
+  "bd342a5e1d22ad9a": {
+    "track_id": "r_MVI_20051_34_207",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "brown"
+  },
+  "9ef33772ef56ee84": {
+    "track_id": "r_MVI_20051_24_130",
+    "vehicle_type": "car",
+    "direction": "down",
+    "color": "silver"
+  },
+  "a3fdd70f00190f3f": {
+    "track_id": "r_MVI_20051_9_64",
+    "vehicle_type": "car",
+    "direction": "up",
+    "color": "orange"
+  },
+  "0db44afbe0c010b9": {
+    "track_id": "r_MVI_63562_11_31",
+    "vehicle_type": "car",
+    "direction": "rtl",
+    "color": "black"
+  },
+  "b4477cdcd9757ee0": {
+    "track_id": "r_MVI_63562_15_56",
+    "vehicle_type": "car",
+    "direction": "ltr",
+    "color": "blue"
+  },
+  "7f36db50691d1228": {
+    "track_id": "r_MVI_63562_23_78",
+    "vehicle_type": "car",
+    "direction": "rtl",
+    "color": "white"
+  },
+  "514ff218a9305ea4": {
+    "track_id": "r_MVI_63562_46_138",
+    "vehicle_type": "car",
+    "direction": "rtl",
+    "color": "black"
+  },
+  "a62f1422ddf8652f": {
+    "track_id": "r_MVI_63562_35_111",
+    "vehicle_type": "car",
+    "direction": "rtl",
+    "color": "silver"
+  },
+  "59747796425149f1": {
+    "track_id": "r_MVI_63562_8_26",
+    "vehicle_type": "car",
+    "direction": "rtl",
+    "color": "white"
+  },
+  "26d38116c9f05997": {
+    "track_id": "r_MVI_63562_6_16",
+    "vehicle_type": "car",
+    "direction": "rtl",
+    "color": "silver"
+  },
+  "414a3916c32bc54d": {
+    "track_id": "r_MVI_63562_27_85",
+    "vehicle_type": "car",
+    "direction": "rtl",
+    "color": "white"
+  },
+  "913d05806bb385ec": {
+    "track_id": "r_MVI_63562_4_18",
+    "vehicle_type": "car",
+    "direction": "ltr",
+    "color": "red"
+  },
+  "c7cd53c40180549e": {
+    "track_id": "r_MVI_63562_39_118",
+    "vehicle_type": "car",
+    "direction": "rtl",
+    "color": "white"
+  },
+  "a96b7d297ffdf935": {
+    "track_id": "r_MVI_63562_35_116",
+    "vehicle_type": "car",
+    "direction": "ltr",
+    "color": "orange"
+  },
+  "dda7a36afdaead20": {
+    "track_id": "r_MVI_63562_47_148",
+    "vehicle_type": "car",
+    "direction": "ltr",
+    "color": "black"
+  },
+  "0cbf6dead53f12a6": {
+    "track_id": "r_MVI_63562_27_82",
+    "vehicle_type": "car",
+    "direction": "rtl",
+    "color": "silver"
+  },
+  "83b98d775d0aac14": {
+    "track_id": "r_MVI_63562_23_77",
+    "vehicle_type": "car",
+    "direction": "ltr",
+    "color": "black"
+  },
+  "d3d77cb1f06e77bd": {
+    "track_id": "r_MVI_63562_44_135",
+    "vehicle_type": "car",
+    "direction": "up",
+    "color": "white"
+  },
+  "e1c1f62ec2ca4990": {
+    "track_id": "r_MVI_63562_15_57",
+    "vehicle_type": "car",
+    "direction": "rtl",
+    "color": "red"
+  },
+  "f313d4a934233f2a": {
+    "track_id": "r_MVI_63562_3_14",
+    "vehicle_type": "car",
+    "direction": "rtl",
+    "color": "gray"
+  },
+  "8839ff57196d1df8": {
+    "track_id": "r_MVI_63562_46_141",
+    "vehicle_type": "car",
+    "direction": "rtl",
+    "color": "white"
+  },
+  "876df7a7b2db5542": {
+    "track_id": "r_MVI_63562_12_41",
+    "vehicle_type": "car",
+    "direction": "rtl",
+    "color": "white"
+  },
+  "46fcb032ccf00a3d": {
+    "track_id": "r_MVI_63562_45_134",
+    "vehicle_type": "bus",
+    "direction": "rtl",
+    "color": "white"
+  },
+  "2aa29412c64d5ec0": {
+    "track_id": "r_MVI_63562_1_3",
+    "vehicle_type": "car",
+    "direction": "rtl",
+    "color": "black"
+  },
+  "3838a1e2ab172905": {
+    "track_id": "r_MVI_63562_33_112",
+    "vehicle_type": "car",
+    "direction": "up",
+    "color": "black"
+  },
+  "4425c341f04df484": {
+    "track_id": "r_MVI_63562_32_107",
+    "vehicle_type": "car",
+    "direction": "up",
+    "color": "black"
+  },
+  "7079c1d3b09afb08": {
+    "track_id": "r_MVI_63562_0_6",
+    "vehicle_type": "car",
+    "direction": "ltr",
+    "color": "black"
+  },
+  "7d2b36f97ad7d107": {
+    "track_id": "r_MVI_63562_39_121",
+    "vehicle_type": "car",
+    "direction": "rtl",
+    "color": "silver"
+  },
+  "e325262cf600548b": {
+    "track_id": "r_MVI_63562_38_122",
+    "vehicle_type": "car",
+    "direction": "ltr",
+    "color": "white"
+  },
+  "88fd97740ff7495d": {
+    "track_id": "r_camera1_offline_1_18_95",
+    "vehicle_type": "motorcycle",
+    "direction": "rtl",
+    "riders": "1",
+    "color": "blue",
+    "shirt_color": "blue",
+    "helmet_color": "blue"
+  },
+  "a065d618884a526d": {
+    "track_id": "r_camera1_offline_1_5_31",
+    "vehicle_type": "motorcycle",
+    "direction": "rtl",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "white",
+    "helmet_color": "black"
+  },
+  "5076880e2635313c": {
+    "track_id": "r_camera1_offline_1_6_30",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "1",
+    "color": "blue",
+    "shirt_color": "blue",
+    "helmet_color": "blue"
+  },
+  "9415b9d432cd40d5": {
+    "track_id": "r_camera1_offline_1_19_131",
+    "vehicle_type": "motorcycle",
+    "direction": "up",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "gray",
+    "helmet_color": "gray"
+  },
+  "0637ecb56de0ba16": {
+    "track_id": "r_camera1_offline_1_8_56",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "green",
+    "helmet_color": "yellow"
+  },
+  "ab2751d3823e7e39": {
+    "track_id": "r_camera1_offline_1_7_37",
+    "vehicle_type": "motorcycle",
+    "direction": "rtl",
+    "riders": "1",
+    "color": "yellow",
+    "shirt_color": "white",
+    "helmet_color": "white"
+  },
+  "6933f78ea8eac1a9": {
+    "track_id": "r_camera1_offline_1_16_97",
+    "vehicle_type": "motorcycle",
+    "direction": "rtl",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "black",
+    "helmet_color": "black"
+  },
+  "f8b31a08d03748c2": {
+    "track_id": "r_camera1_offline_1_10_70",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "black",
+    "helmet_color": "black"
+  },
+  "894dfb5854dc2489": {
+    "track_id": "r_camera1_offline_1_4_10",
+    "vehicle_type": "motorcycle",
+    "direction": "rtl",
+    "riders": "1",
+    "color": "blue",
+    "shirt_color": "blue",
+    "helmet_color": "blue"
+  },
+  "048b3c3b844b9e17": {
+    "track_id": "r_camera1_offline_1_18_119",
+    "vehicle_type": "motorcycle",
+    "direction": "rtl",
+    "riders": "2",
+    "color": "white",
+    "shirt_color": "green",
+    "shirt_color_2": "white",
+    "helmet_color": "silver",
+    "helmet_color_2": "white"
+  },
+  "c33f795d3089ed90": {
+    "track_id": "r_camera1_offline_1_14_96",
+    "vehicle_type": "motorcycle",
+    "direction": "up",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "yellow",
+    "helmet_color": "black"
+  },
+  "03ad7a9c19f4c4b1": {
+    "track_id": "r_camera1_offline_1_6_28",
+    "vehicle_type": "motorcycle",
+    "direction": "rtl",
+    "riders": "1",
+    "color": "red",
+    "shirt_color": "gray",
+    "helmet_color": "black"
+  },
+  "be3c99dd00b2ef17": {
+    "track_id": "r_camera1_offline_1_9_59",
+    "vehicle_type": "motorcycle",
+    "direction": "up",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "black",
+    "helmet_color": "black"
+  },
+  "0dfc176e7eba885c": {
+    "track_id": "r_camera1_offline_1_1_29",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "1",
+    "color": "red",
+    "shirt_color": "red",
+    "helmet_color": "blue"
+  },
+  "6e2554c4a1bbe2f8": {
+    "track_id": "r_camera1_offline_1_17_114",
+    "vehicle_type": "motorcycle",
+    "direction": "rtl",
+    "riders": "2",
+    "color": "blue",
+    "shirt_color": "green",
+    "shirt_color_2": "white",
+    "helmet_color": "black",
+    "helmet_color_2": "black"
+  },
+  "da3ba8c7b5708481": {
+    "track_id": "r_camera1_offline_1_1_2",
+    "vehicle_type": "motorcycle",
+    "direction": "rtl",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "white",
+    "helmet_color": "black"
+  },
+  "a554f7bd391d5e43": {
+    "track_id": "r_camera1_offline_1_1_12",
+    "vehicle_type": "motorcycle",
+    "direction": "rtl",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "red",
+    "helmet_color": "black"
+  },
+  "ec10ea460e0b51e6": {
+    "track_id": "r_camera1_offline_1_5_27",
+    "vehicle_type": "motorcycle",
+    "direction": "rtl",
+    "riders": "1",
+    "color": "white",
+    "shirt_color": "black",
+    "helmet_color": "black"
+  },
+  "e610a267298a91b3": {
+    "track_id": "r_camera1_offline_1_16_72",
+    "vehicle_type": "motorcycle",
+    "direction": "down",
+    "riders": "1",
+    "color": "white",
+    "shirt_color": "white",
+    "helmet_color": "black"
+  },
+  "faa0f11e666e69d4": {
+    "track_id": "r_camera1_offline_1_12_57",
+    "vehicle_type": "motorcycle",
+    "direction": "rtl",
+    "riders": "1",
+    "color": "white",
+    "shirt_color": "black",
+    "helmet_color": "green"
+  },
+  "deb0a1ded73d45cd": {
+    "track_id": "r_camera1_offline_1_11_76",
+    "vehicle_type": "motorcycle",
+    "direction": "up",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "black",
+    "helmet_color": "black"
+  },
+  "ddc436fd94234bbe": {
+    "track_id": "r_camera1_offline_1_19_125",
+    "vehicle_type": "motorcycle",
+    "direction": "up",
+    "riders": "2",
+    "color": "black",
+    "shirt_color": "green",
+    "shirt_color_2": "green",
+    "helmet_color": "gray",
+    "helmet_color_2": "gray"
+  },
+  "3e46b55943ad23b6": {
+    "track_id": "r_camera1_offline_1_6_36",
+    "vehicle_type": "motorcycle",
+    "direction": "rtl",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "blue",
+    "helmet_color": "black"
+  },
+  "996d221e221fa9d6": {
+    "track_id": "r_camera1_offline_1_18_121",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "blue",
+    "helmet_color": "yellow"
+  },
+  "53f88d50906cf718": {
+    "track_id": "r_camera1_offline_1_16_98",
+    "vehicle_type": "motorcycle",
+    "direction": "rtl",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "white",
+    "helmet_color": "black"
+  },
+  "12f8851f5db71478": {
+    "track_id": "r_camera1_offline_1_1_24",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "2",
+    "color": "red",
+    "shirt_color": "red",
+    "helmet_color": "white"
+  },
+  "972f15d771071b01": {
+    "track_id": "r_camera1_offline_1_12_62",
+    "vehicle_type": "motorcycle",
+    "direction": "rtl",
+    "riders": "1",
+    "color": "red",
+    "shirt_color": "black",
+    "helmet_color": "white"
+  },
+  "b59813d651d79668": {
+    "track_id": "r_camera1_offline_1_2_9",
+    "vehicle_type": "motorcycle",
+    "direction": "rtl",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "white",
+    "helmet_color": "red"
+  },
+  "4d89fa49c28ab85d": {
+    "track_id": "r_camera1_offline_1_13_91",
+    "vehicle_type": "motorcycle",
+    "direction": "rtl",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "black",
+    "helmet_color": "white"
+  },
+  "61037d95b2a88621": {
+    "track_id": "r_camera2_offline_1_4_38",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "2",
+    "color": "red",
+    "shirt_color": "red",
+    "shirt_color_2": "brown",
+    "helmet_color": "red",
+    "helmet_color_2": "black"
+  },
+  "d0101cc21b918dfd": {
+    "track_id": "r_camera2_offline_1_14_111",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "2",
+    "color": "white",
+    "shirt_color": "white",
+    "shirt_color_2": "green",
+    "helmet_color": "gray",
+    "helmet_color_2": "white"
+  },
+  "ee1ceefd5165cd78": {
+    "track_id": "r_camera2_offline_1_1_20",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "2",
+    "color": "yellow",
+    "shirt_color": "white",
+    "shirt_color_2": "yellow",
+    "helmet_color": "black",
+    "helmet_color_2": "black"
+  },
+  "668dba55a6e5daa7": {
+    "track_id": "r_camera2_offline_1_10_81",
+    "vehicle_type": "motorcycle",
+    "direction": "up",
+    "riders": "1",
+    "color": "blue",
+    "shirt_color": "blue",
+    "helmet_color": "black"
+  },
+  "0f247fdc77ca981b": {
+    "track_id": "r_camera2_offline_1_13_103",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "gray",
+    "helmet_color": "white"
+  },
+  "735a9415028d79c0": {
+    "track_id": "r_camera2_offline_1_7_58",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "black",
+    "helmet_color": "white"
+  },
+  "868c23677922a399": {
+    "track_id": "r_camera2_offline_1_12_100",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "black",
+    "helmet_color": "black"
+  },
+  "3dbac28cc0e24782": {
+    "track_id": "r_camera2_offline_1_3_35",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "2",
+    "color": "black",
+    "shirt_color": "black",
+    "shirt_color_2": "white",
+    "helmet_color": "black",
+    "helmet_color_2": "black"
+  },
+  "e7ec74f6b44798ab": {
+    "track_id": "r_camera2_offline_1_3_33",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "white",
+    "helmet_color": "white"
+  },
+  "7d542a8563c722c6": {
+    "track_id": "r_camera2_offline_1_3_34",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "brown",
+    "helmet_color": "red"
+  },
+  "59a988fc2ecb9506": {
+    "track_id": "r_camera2_offline_1_1_21",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "1",
+    "color": "white",
+    "shirt_color": "blue",
+    "helmet_color": "black"
+  },
+  "a9506619ff0cefd7": {
+    "track_id": "r_camera2_offline_1_10_89",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "1",
+    "color": "red",
+    "shirt_color": "gray",
+    "helmet_color": "black"
+  },
+  "1edbf9e51a642ea3": {
+    "track_id": "r_camera2_offline_1_1_19",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "1",
+    "color": "white",
+    "shirt_color": "red",
+    "helmet_color": "gray"
+  },
+  "98deb379b949535c": {
+    "track_id": "r_camera2_offline_1_10_84",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "1",
+    "color": "black",
+    "shirt_color": "gray",
+    "helmet_color": "black"
+  },
+  "b820cd2271e35b28": {
+    "track_id": "r_camera2_offline_1_15_123",
+    "vehicle_type": "motorcycle",
+    "direction": "up",
+    "riders": "1",
+    "color": "white",
+    "shirt_color": "black",
+    "helmet_color": "white"
+  },
+  "bc9bcd7ce86d0345": {
+    "track_id": "r_camera2_offline_1_6_52",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "2",
+    "color": "black",
+    "shirt_color": "white",
+    "helmet_color": "black"
+  },
+  "4abcae2a2de76039": {
+    "track_id": "r_camera2_offline_1_2_24",
+    "vehicle_type": "motorcycle",
+    "direction": "ltr",
+    "riders": "2",
+    "color": "black",
+    "shirt_color": "white",
+    "shirt_color_2": "white",
+    "helmet_color": "gray",
+    "helmet_color_2": "black"
+  }
+}

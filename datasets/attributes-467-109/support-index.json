@@ -1,0 +1,1352 @@
+[
+  {
+    "path": "backend/scripts/attribute_eval/README-refined.md",
+    "bytes": 1939,
+    "sha256": "1b03d8d2c34c014c4425789b7e76517959541d5d7a0ed9d5ab1c136934103018"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/README-reviewed.md",
+    "bytes": 1808,
+    "sha256": "0d7e7a16dc49fa422b31fdbdd86ece471aafd448637b255db2196e72f08025cd"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/README.md",
+    "bytes": 23663,
+    "sha256": "3f59a95c9f4979bca0b4fe582eac4054a2c66dd246769bae62cc718f3d9507b3"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/analyze_white_silver.py",
+    "bytes": 4039,
+    "sha256": "61ce58a7978c59867fe979257ad1ce06bae8fb40ac8d27fc4c79e6ac7fa28945"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/audit_current_report.py",
+    "bytes": 7063,
+    "sha256": "f18ba3c7c5deba4bb33ce7bb86fa9573f9470875c7678f812dd0b1207958ebc1"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/balanced_colors.py",
+    "bytes": 5325,
+    "sha256": "1090d5c1702f157b503521cbdee9a5a9f149d405439210085670c09a3220bd35"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/blend_neutral_shirt.py",
+    "bytes": 7094,
+    "sha256": "16122b46f0d906bf6561cf50d2dd1fa2a781847c7f76f4ff2b452266d77b10ba"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/check_color_service.py",
+    "bytes": 3132,
+    "sha256": "bd3f68b8234391fd32f8731e1028d729759e904b4e17e42c8e7057818cf738df"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/check_neutral_shirt.py",
+    "bytes": 6054,
+    "sha256": "7a1fdb0b055ce3d3f14d613d0f2f9e6b571f891de70c9d0defc3ac6688243779"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/check_refined.py",
+    "bytes": 4431,
+    "sha256": "a0be80d3cf4cc723f7e4ff0b21281f4950af7ebc97d800ffb0c366348be5ec40"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/check_reviewed.py",
+    "bytes": 3021,
+    "sha256": "fe54a08ef2bf289a916b4fc288cdf4a15fc5047e8fcbaf57440ee39d2a364501"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/check_reviewed_split.py",
+    "bytes": 5989,
+    "sha256": "c227998da375390b77eca2bcbd7620e2ee45a010cabd680386a3371b9d3d2d88"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/check_runtime_colors.py",
+    "bytes": 1633,
+    "sha256": "38eac3f6402a301b38d1cc79839cd49ac4391e7ebb75a2eb691daa6b8c7b5146"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/check_segmented.py",
+    "bytes": 5952,
+    "sha256": "20a9ee4dd1a8f51a00c36f10f635f6ec5ddfb31f6118a908fcee9144692e0b12"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/check_ua_cars.py",
+    "bytes": 4097,
+    "sha256": "6b30732306e9ac516c3599974e98c4bda0f4d1a94c0c328cdbd7b90840f95a0c"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/current_search.py",
+    "bytes": 5043,
+    "sha256": "d896e6a0e1792ff5c7caaaf2ebeeeba51a0b73a5354a85d44d17f6a067d01414"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/diagnose_matching.py",
+    "bytes": 6697,
+    "sha256": "0a873acaac6c372c81e3be4993fb17251b1f4705e7a61fa6a90884d7ce392382"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/diagnostics.py",
+    "bytes": 2608,
+    "sha256": "f4af47f039f4acf8ad37a4c89cb08eaf22fd57cf1c06afa9abd4796b10c3ce2d"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/evaluate.py",
+    "bytes": 15240,
+    "sha256": "d435e048ffda7605545ac29f04fbfa570826803c017b799a61be3c08fb3e1237"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/export_runtime_colors.py",
+    "bytes": 3041,
+    "sha256": "7629026520a7b505fe0c94407201d0b6e7468136844432ea644f9b9b3474e3b2"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/extend_shirt_pose.py",
+    "bytes": 2925,
+    "sha256": "f18a7a91e091e5039f2f534d7132cc5127f2a273699c36eb6d542be7e484354f"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/finish_current_eval.py",
+    "bytes": 10549,
+    "sha256": "c5e13cae00fcc9ada804ed903d6f3b16006ef05dc24419744615160e7d7633b4"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/fit_balanced_colors.py",
+    "bytes": 4335,
+    "sha256": "71de98d9f96f8644cb3469654a33074df61482a504d12c41d1a1a9e88df78d12"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/fit_neutral_shirt.py",
+    "bytes": 6961,
+    "sha256": "12536668e9ba5c312848676a1d82a6c7ad6791afda767deeee4517dccc9f6b18"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/fit_refined.py",
+    "bytes": 8478,
+    "sha256": "13a34dc43818b5affc0115701ca85491558f57427ae42bb1b597596e2c83c75c"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/fit_reviewed.py",
+    "bytes": 6889,
+    "sha256": "62605c71dee0cd3d6fec08dbd15a7da79640f42c432ddcf4eab2dfb9df537b70"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/fit_segmented.py",
+    "bytes": 7450,
+    "sha256": "a545fe28f8d0387c147228e28fe3a833c51c1bb069cd8e6c34e549e775e56118"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/fit_ua_cars.py",
+    "bytes": 2868,
+    "sha256": "a89e321b008591ca0367ead97bf493463106f07b8d1800cec07fb3da665fe7c6"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/neutral_regions.py",
+    "bytes": 7288,
+    "sha256": "46094c2b83faebb80bd0a559fca24cb38a8145aec371e25b0ddedd69e23da022"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/package_dataset.py",
+    "bytes": 21411,
+    "sha256": "21beaed3a378377bea10cf62f2c5eed702e6f90feb68c031dc591fe011b4b25b"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/predict.py",
+    "bytes": 7468,
+    "sha256": "da9bf8b6cb36c124781d15fee76ccf18a904aa69e3c7e3249f8850ab405ddf9d"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/prepare_current_review.py",
+    "bytes": 3427,
+    "sha256": "ffc4c7f260270d4b57c9e289961675b4b67487f7c3363f3fe2bcd6fb15cc427c"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/probe_vehicle_color.py",
+    "bytes": 9044,
+    "sha256": "3de1185ada686c9318bc0fb2aa87f325a79750a22aeb15a093287b1b561a5f79"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/queries.yaml",
+    "bytes": 1691,
+    "sha256": "a48b1229226249d2cdf943b49bd912c95ff6ab54f4d9c8fde4106f91ff4105d4"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/refine_rider_regions.py",
+    "bytes": 2316,
+    "sha256": "b7625d4d8d8a1ab4057edbd950238edabb77e383512239f9b131f21d7fa99b30"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/refined_features.py",
+    "bytes": 8960,
+    "sha256": "9a07caf2f00b3a63e2fd92eed0ea673ae127efb80f37e9988ae5cc56bd03cfdd"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/regions.py",
+    "bytes": 1803,
+    "sha256": "9c7b61a940fcd256de084050fceb7192f05474cedea65386d3600625d055a8ba"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/reviewed_features.py",
+    "bytes": 5435,
+    "sha256": "1b7a29075dea603f4c4b8f2488355e129c32ddd19a17eeafbd75cf935e5545da"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/rider_probe.py",
+    "bytes": 16631,
+    "sha256": "40d8dbfe95576eb3e2797e0b72e3dd1e3933d83e2a052a3fb12d7cb80fb00839"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/rider_probe_report.py",
+    "bytes": 10491,
+    "sha256": "9c9b1b768cd72e68486e8f8d8a2c7cda8c776cb077d098b5dc6d3845afc077a5"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/rider_v2_experiment.py",
+    "bytes": 10780,
+    "sha256": "429558da9ffc0b5e2a5d292257bef8f2928dbcc0d7c982d0b6b6a40006b80968"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/rider_v2_report.py",
+    "bytes": 11756,
+    "sha256": "5e266d4b4e1fddbb003685032f055d1fa84b934006da1dfce1fc59febcaed99d"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/rider_v2_resummarize.py",
+    "bytes": 3821,
+    "sha256": "e05b6fecf55c3031fe7338fe2fa2e06eb53ee5d62c38894916d8f79c9e130ac7"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/rider_v3_audit.py",
+    "bytes": 6055,
+    "sha256": "8872b30598377c4c689059031d0128d0cd13bf32a6fd7347b10a92d166694669"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/rider_v3_experiment.py",
+    "bytes": 11459,
+    "sha256": "450781f750131ddaeeb63aa1c0b5e79291b6ce58daa4aa46b4fa5d139fa7dae9"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/rider_v3_report.py",
+    "bytes": 11175,
+    "sha256": "1f64fa957810fd50112c52cbfec4af14a845402d590ee041226f150d6da4a3ba"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/run_current_predictions.py",
+    "bytes": 4704,
+    "sha256": "7cb6eac5cd09a588c25405010b00dc8d2162eda9e4922d692f2758b2d6d9779f"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/score_development.py",
+    "bytes": 3633,
+    "sha256": "faf90b3cfeaae0329d693fcf8323b02e3828d5a2c7a22814586a927b2f901629"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/segment_tracks.py",
+    "bytes": 5729,
+    "sha256": "e9f2112764d966cee76f74b494ba49c0bcc529a630490582c0fb2ad47f28c886"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/segmented_features.py",
+    "bytes": 8145,
+    "sha256": "29de4eac80de0a2447fefdb6fbe9819f23e6a12d276cd70e5b7d40aedb2c29a5"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/test_current_search.py",
+    "bytes": 5262,
+    "sha256": "af0f424eca3b1aee5b5f603ec7220f5ff0cb6dd028f9343c401b50b466c6bc40"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/test_evaluate.py",
+    "bytes": 5958,
+    "sha256": "ed3e7584884ea00a5000e27eb24a08bdfb820d8f999e7c3e5f3a66eee7d8d0a8"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/train_reviewed.py",
+    "bytes": 6413,
+    "sha256": "f2bc17df3df973f16c12f23b450b3c571c9dd264d3a6967a439eefb83467c545"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/train_reviewed_split.py",
+    "bytes": 5003,
+    "sha256": "06bffdc64c0ce3965c79813929d7de60dcc27f9ae88902dc06c5fc481e561a40"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/ua_cars.py",
+    "bytes": 5838,
+    "sha256": "66c6fcf310f978a2694fa78aa2ce199fcb8ced7d11c720404bbbb75fb6b83a77"
+  },
+  {
+    "path": "backend/scripts/attribute_eval/write_current_summary.py",
+    "bytes": 10781,
+    "sha256": "fe9cbca529350b62b5e14733c52c01cdfecb6b74cfe723078f8c7f031c9ae5d9"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/final-export/adjudication.csv",
+    "bytes": 33455,
+    "sha256": "aefed7b7932e73050aafaf62a4ac73328a240d5e944bcfd65849d23c85894896"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/final-export/agreement_metrics.csv",
+    "bytes": 607,
+    "sha256": "fab9399055bf75c1d18260389338b0ac76b9ca7fbe4dea7484f7634108ed6382"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/final-export/annotations_A.csv",
+    "bytes": 42698,
+    "sha256": "4f4e755638ea512aba0f23b66249d07302343c4ae706978715057347236b7001"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/final-export/annotations_B.csv",
+    "bytes": 42912,
+    "sha256": "a5e1f72a779b7892b13aacd808f3e72e0320305ad2fc2e7859cb859a29ffa93b"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/final-export/dataset_statistics.csv",
+    "bytes": 1119,
+    "sha256": "8a041335dec81ef6227b69946e353359c5c9e1b00b4adcb14f773e8985752481"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/final-export/disagreements.csv",
+    "bytes": 14781,
+    "sha256": "b4916c8762c6001526760c98c6246806119e8a2f4ed9d6d965ec4ffd3ff80805"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/final-export/final_annotations.csv",
+    "bytes": 32041,
+    "sha256": "b72d581c6f16cbb0bf2ae442d82d15243eec03e2ab6f37a5d61bb4413af30df2"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/final-export/samples.csv",
+    "bytes": 71455,
+    "sha256": "b35261221f530760873555e855705bfacce3dad709c9183c849384bff71cd19c"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/inputs/batch.json",
+    "bytes": 382328,
+    "sha256": "a8c95b3a104cddba37a1b162cbaf8fa11c13fb607698d2948e0a8f9f0e8417ce"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/matching-diagnosis/reference-batch.json",
+    "bytes": 4129402,
+    "sha256": "4708007317194221dc4c5f804466490381018f8e578c6b7b3aab8c20f738acfd"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/official-report/attributes-summary.csv",
+    "bytes": 289,
+    "sha256": "cc397e53ee8ae4ce31ee12a312542460b714942e0eb4abf85913d606b3e16a4f"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/official-report/attributes.csv",
+    "bytes": 1221,
+    "sha256": "2df808cdeaa4cd76fb9edf0469f526c69dd515d15e27379416c76511c5ab380b"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/official-report/bao-cao-ket-qua.md",
+    "bytes": 6988,
+    "sha256": "cf3bdb194cecba905ae3694bcd80df35732623f16bebbf9168a6f5ccbce69e4d"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/official-report/by-video.csv",
+    "bytes": 307,
+    "sha256": "083c178069d8995019367bfbf983f9da3fb2436c06e7b3b504d826f4b8404459"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/official-report/matching-audit.csv",
+    "bytes": 33487,
+    "sha256": "0018068506c35a8cc08dfcc9f85afaf4f94491b7d4daa86ccbc2a6ed22579e77"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/official-report/report.json",
+    "bytes": 65450,
+    "sha256": "341881c43c17f2fb12b5e142dff7609929bddeacff9194b346d6f88861a22975"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/official-report/report.md",
+    "bytes": 1075,
+    "sha256": "ef4dfbbf05d07b55ff1f831720f790f7eea9a05067a1e3e2bd5a722c3a624730"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/official-report/search-queries.csv",
+    "bytes": 941,
+    "sha256": "7b307a915310061225911da7be4e1d7a161f26bd0dd630fdb7821b0712a52779"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/official-report/verification.json",
+    "bytes": 2828,
+    "sha256": "6e94a102252a93c012fff3f6eb5175cc46fd7f4c8f22a02c414233198654a62e"
+  },
+  {
+    "path": "performance_logs/attributes-final-20270101/predictions/tracks.json",
+    "bytes": 31025282,
+    "sha256": "436780bafe65c41b4f56661385c7269584a94a2bae69d6ccd585ab485efa2ee8"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/bao-cao.md",
+    "bytes": 4980,
+    "sha256": "741ddb7406de7c1c340421680dd6eb8146f785fac1d549b632baba4bfe1d6cef"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/classes.csv",
+    "bytes": 2116,
+    "sha256": "b4f9e37673ebdf927261a9dc8983cd6469a6d0cf9eae0e31023e80be7757ac8e"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/code-hashes.json",
+    "bytes": 1588,
+    "sha256": "ccc530a38b592a6667a2b4c7400f576b9040ed68182f68d3240427aeeb7c2286"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/color_groups.csv",
+    "bytes": 2929,
+    "sha256": "2862ebeb6ff443eea8d5ed80a5d247e877b7ff5436683c7c08402500ba041092"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/extraction.json",
+    "bytes": 416,
+    "sha256": "b973d3d4c86292af0ae1ba224d0b299a0a9d901702292202c7b3fe5affd6ab8d"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/frozen.json",
+    "bytes": 1389,
+    "sha256": "4ff35f8b2fbdc4256ebb73c1e38636fc2404ebcd7a21ee9b707360cfa897da27"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/classes.csv",
+    "bytes": 2146,
+    "sha256": "77575542ddd3e01ac4cb120e401cfa6353c499fd1b6ee3972910943bf4064c2f"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/color_groups.csv",
+    "bytes": 2989,
+    "sha256": "2fe1f1ee14e909df9bc4bf617bb4c38208024003900c52b61d7631503d520b2c"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/extraction.json",
+    "bytes": 416,
+    "sha256": "b973d3d4c86292af0ae1ba224d0b299a0a9d901702292202c7b3fe5affd6ab8d"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/frozen.json",
+    "bytes": 1214,
+    "sha256": "8b9d3ae8223d662682a0d495cb9bf4710b91ff9057f747897785d7be2a977924"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/metrics.csv",
+    "bytes": 747,
+    "sha256": "9490e44765ddc0d731116e960884d692508d1bf989104c6ff94c2e4dd260a200"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/model/bike.npz",
+    "bytes": 838177,
+    "sha256": "ab30f82a36d554dd567ba76684ed35d178d11ea6422c64e7d90f9566b7476369"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/model/car.npz",
+    "bytes": 192621,
+    "sha256": "ce3b9a068159e33ac28806d7679a98ec8c2dd1c16011b211fdc44b8da81106f9"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/model/shirt_color.npz",
+    "bytes": 384721,
+    "sha256": "817b0a42a86ca6dc71122f768c5fa84b9b25cdb8700dd7a6785c0d458ec870ce"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/model/training.json",
+    "bytes": 1869,
+    "sha256": "12043c76f39c05750093a4653ff48acd967e42250cf920f32d11b7c6ea9b6770"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/pose_settings.json",
+    "bytes": 363,
+    "sha256": "b8614f9a3e9477eb1bbb7e93d867b0e6993be7ba243b387b6a735c5d66fc084f"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/predictions.json",
+    "bytes": 19175,
+    "sha256": "866d3c9d3ee40c4d0ba670379c460e6c4a493a54aab9af368d626faba71a2910"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/regions.csv",
+    "bytes": 32184,
+    "sha256": "29f204c68f383c1b6fe9eede0bfec733183fd6944ba3e6e9711f517bb28186e6"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/regions.npz",
+    "bytes": 767810,
+    "sha256": "6cc61663408d4554d698ddef177d793c35c53bf07ed751e6ec40403bcf0ddf26"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/report.json",
+    "bytes": 2052,
+    "sha256": "d5b79fbb88cc69611b4f87cee7152cd9058258ceb9354a460e613041a4398901"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/scores_by_label.csv",
+    "bytes": 38818,
+    "sha256": "6c0b23ceb05a7c085710e7a002726ccdb2d7ef869e58d7c3726a82455a1f937a"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/split.json",
+    "bytes": 15570,
+    "sha256": "c362ad8049932304a4e3ea3783f749ae088a7af18704529e89342b17b2139f7c"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/test.json",
+    "bytes": 68669,
+    "sha256": "c508c3bff14653ee81325e644cc74c0655869821d30f4eab68ea030d0f9f8d48"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/train.json",
+    "bytes": 283941,
+    "sha256": "511ff953a655fdde3d35378b32665331258a8d67090cef8ac5781d7434c37638"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/validation.csv",
+    "bytes": 11991,
+    "sha256": "d869155148983df68f98f774ff45f1899bdaa99ee30c83ac9ddd5e2a5a241c6f"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/fusion/verification.json",
+    "bytes": 596,
+    "sha256": "516df02f359b6dfa1b3219b75689638120bda6906be98db87aa84a41ff8dbc35"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/metrics.csv",
+    "bytes": 734,
+    "sha256": "a65c7b513fad40fc85e22d6bdb08f0e09eceb1ff3fb18e989089b8db694b186a"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/model/bike.npz",
+    "bytes": 838177,
+    "sha256": "ab30f82a36d554dd567ba76684ed35d178d11ea6422c64e7d90f9566b7476369"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/model/car.npz",
+    "bytes": 687706,
+    "sha256": "6d89fc34fbff11d907905e5ffcf9e926e1bb78ce7861f3156a189a31f8a7e5ba"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/model/shirt_color.npz",
+    "bytes": 588308,
+    "sha256": "befeb74a79eadf8014d4dba2d34c8dc7502e57cb733dc8afe6d1d3242a9a5291"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/model/training.json",
+    "bytes": 1913,
+    "sha256": "90b0224baba0077e28e5c8348cd7d60ea36b1c8e921078a7425d35e3d9d7e0cb"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/pose.json",
+    "bytes": 8220924,
+    "sha256": "283bc1d78643a74a9634631e78830340b705e01b1390015e5c8096f32d5a27fe"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/pose_settings.json",
+    "bytes": 363,
+    "sha256": "b8614f9a3e9477eb1bbb7e93d867b0e6993be7ba243b387b6a735c5d66fc084f"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/predictions.json",
+    "bytes": 19175,
+    "sha256": "45f3186ded4eee0b32b621996659bd81142896a682fecb6a7446db407c7019b9"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/regions.csv",
+    "bytes": 32184,
+    "sha256": "29f204c68f383c1b6fe9eede0bfec733183fd6944ba3e6e9711f517bb28186e6"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/regions.npz",
+    "bytes": 767810,
+    "sha256": "6cc61663408d4554d698ddef177d793c35c53bf07ed751e6ec40403bcf0ddf26"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/report.json",
+    "bytes": 2039,
+    "sha256": "acd360114aeac8e1efa4bc3f1af2c36c83069dd8ec5e1bb52c07592dead14684"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/scores_by_label.csv",
+    "bytes": 38818,
+    "sha256": "4ca0644aa273137f4b2b57aab967bc57f6939021bbde8e27c16b0d5b7952fe22"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/shirt-only/classes.csv",
+    "bytes": 2144,
+    "sha256": "5a8f6e4764527ef487a7ebb9d3602aad9a2acca9ff0a02ead8f017a27fe7a7f4"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/shirt-only/color_groups.csv",
+    "bytes": 3002,
+    "sha256": "dbb9b209a04471db8b3b87aa8d5be0b55b826e4dea364ef5b398d9f1b29d4627"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/shirt-only/focus.csv",
+    "bytes": 8809,
+    "sha256": "1a280978063c3999cb79becc37316be6bed5edbf02b90f0571121aed76be627e"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/shirt-only/metrics.csv",
+    "bytes": 746,
+    "sha256": "883c431b9a70c5603ddad718bdac6347aab183040786e69d5422d367f5effa6b"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/shirt-only/model/bike.npz",
+    "bytes": 838177,
+    "sha256": "ab30f82a36d554dd567ba76684ed35d178d11ea6422c64e7d90f9566b7476369"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/shirt-only/model/car.npz",
+    "bytes": 724013,
+    "sha256": "ed722d0ec74b7dc75aed088c14e7e8783a80d96297b7efd4d535940581638630"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/shirt-only/model/shirt_color.npz",
+    "bytes": 384721,
+    "sha256": "817b0a42a86ca6dc71122f768c5fa84b9b25cdb8700dd7a6785c0d458ec870ce"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/shirt-only/model/training.json",
+    "bytes": 1936,
+    "sha256": "3a9f60c13f1001ce6e5e671d8bec411941d624ee4c3a607071e17c1f201192fb"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/shirt-only/predictions.json",
+    "bytes": 19176,
+    "sha256": "61c4e36f0c9a33dc60a41d46b2ded483840b293001371ef091b58325207dc7fa"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/shirt-only/report.json",
+    "bytes": 2051,
+    "sha256": "eb0f51afcd67c50873ed3dec6b6435202f59f27e2356c9a396b21117dc9dc96a"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/shirt-only/scores_by_label.csv",
+    "bytes": 38819,
+    "sha256": "4088615db20aee4d78ba2ba4e0785a124154ebc6c71afba123820adbcc9e0775"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/shirt-only/split.json",
+    "bytes": 15570,
+    "sha256": "c362ad8049932304a4e3ea3783f749ae088a7af18704529e89342b17b2139f7c"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/shirt-only/test.json",
+    "bytes": 68669,
+    "sha256": "c508c3bff14653ee81325e644cc74c0655869821d30f4eab68ea030d0f9f8d48"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/shirt-only/train.json",
+    "bytes": 283941,
+    "sha256": "511ff953a655fdde3d35378b32665331258a8d67090cef8ac5781d7434c37638"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/shirt-only/verification.json",
+    "bytes": 1178,
+    "sha256": "7c6c1eccb6074f2c358b33fe3653f6e19691053dd3eed499cee2c9205bba3766"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/split.json",
+    "bytes": 15570,
+    "sha256": "c362ad8049932304a4e3ea3783f749ae088a7af18704529e89342b17b2139f7c"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/test.json",
+    "bytes": 68669,
+    "sha256": "c508c3bff14653ee81325e644cc74c0655869821d30f4eab68ea030d0f9f8d48"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/train.json",
+    "bytes": 283941,
+    "sha256": "511ff953a655fdde3d35378b32665331258a8d67090cef8ac5781d7434c37638"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/validation.csv",
+    "bytes": 8866,
+    "sha256": "8e81e6dd80aa92a31c0d6acc7d91aefd8967809c268174ba08194ebda17fe318"
+  },
+  {
+    "path": "performance_logs/neutral-shirt-467-test109/verification.json",
+    "bytes": 596,
+    "sha256": "90036700736578181ec86c7d68b41da269f8eaa71be17bd7f64595d96f7caf8d"
+  },
+  {
+    "path": "performance_logs/new-training-clips/annotations_A.csv",
+    "bytes": 39959,
+    "sha256": "d40dfada9e309b06deb2414cd047918eaaa72decd63a01dd014803e95ca6930b"
+  },
+  {
+    "path": "performance_logs/new-training-clips/annotations_B.csv",
+    "bytes": 39952,
+    "sha256": "104a49eb3dfd873d7ff96c29ea65aeff211f9ff7bd355f3809026f542c3d9782"
+  },
+  {
+    "path": "performance_logs/new-training-clips/scan/batch.json",
+    "bytes": 594149,
+    "sha256": "d4b1c222365ffce4389f628c7c613eb9decc95b002a116edc239d8cf5ea3741b"
+  },
+  {
+    "path": "performance_logs/new-video-e891d3ba/annotations_A.csv",
+    "bytes": 4261,
+    "sha256": "bd847bd50e37709ed1e531dcdb6d6f2d01d741256e9b10536487480f87aa97f4"
+  },
+  {
+    "path": "performance_logs/new-video-e891d3ba/annotations_B.csv",
+    "bytes": 4261,
+    "sha256": "3a545d2c30265ece5304ae2d1b39d056816ccdbf57ed2b9ddd0b8f9df2f1cfd0"
+  },
+  {
+    "path": "performance_logs/new-video-e891d3ba/scan/batch.json",
+    "bytes": 49456,
+    "sha256": "6cbeee3ff76e211bd8f7ba56b88c614afae4a018256997ced714dec56a6426a8"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/bao-cao.md",
+    "bytes": 2791,
+    "sha256": "8ee65270000315d40845312b1d3dd9b631ea693ab1a676ef376884aeb3acfe65"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/chay-lai.md",
+    "bytes": 1554,
+    "sha256": "1514c8335ae71f16fe7cbd28b95e82d786b06598be1f5fc09e00d7f1d15fa2be"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/classes.csv",
+    "bytes": 2118,
+    "sha256": "18f36764f78afafa3c4070681ecc244d3c0924f1a9d6c04de000e82a2f9c5f43"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/code-hashes.json",
+    "bytes": 470,
+    "sha256": "ec743726aa1b6c73be8667cc1f7efeb6ee193f123613af304f9b797eb87fadfd"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/frozen.json",
+    "bytes": 448,
+    "sha256": "98d6ae72cc66d3f178ed61b2af0b3e40165e51266bd999c993b8a0a65462272e"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/metrics.csv",
+    "bytes": 747,
+    "sha256": "0019f71065f0e367231911d734353885cd0d25d3d202d903bae28448ef75ded3"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/model/color.npz",
+    "bytes": 612067,
+    "sha256": "c3e383cf43bfbb2fc6fba7c8fc6986e6e41188d60ba6913d10d4a3f8545cd804"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/model/helmet_color.npz",
+    "bytes": 392146,
+    "sha256": "84d5941f5548760a68bdaf9e928a6ecfe75d2fb502720a85609b82a24bbec170"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/model/riders.json",
+    "bytes": 673136,
+    "sha256": "b23964304e34b398f6f2305cab54c3e2ae2b8eb32abc4ad3dd2add2cc7ca9ddc"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/model/shirt_color.npz",
+    "bytes": 239124,
+    "sha256": "5e7b003443635e4864b884c05f6b404ea034b38561ed2e2958844027fd983741"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/model/training.json",
+    "bytes": 2577,
+    "sha256": "a68d45bd021137f1587494493cd022313804729f8601fabfbf458d58bc804197"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/predictions.json",
+    "bytes": 19260,
+    "sha256": "a220b05eef0e6c9708e49c8b9a04ea2240f4c1599db4557a29ea29b0eb0b2936"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/report.json",
+    "bytes": 2052,
+    "sha256": "626c41edeb95c7a54ccb277ba8b4a21cb0dfffc1c0df66c9b4d80fc1aec862f0"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/scores_by_label.csv",
+    "bytes": 38812,
+    "sha256": "0ee91d54c69bd546d43d8f935c27fed87537ebe4c7583023a7794663d8a30eb6"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/split.json",
+    "bytes": 10891,
+    "sha256": "49fd04327ac1e4d6b75dd2368836bd0bf130e21bf46c448d24058cd2e50c6fe7"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/test.json",
+    "bytes": 68669,
+    "sha256": "c508c3bff14653ee81325e644cc74c0655869821d30f4eab68ea030d0f9f8d48"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/tracks.json",
+    "bytes": 16730,
+    "sha256": "99e1d6c1827ef8035f98b996fe699885a55250f70f7efabaeac46adc5b35db59"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/train.json",
+    "bytes": 170413,
+    "sha256": "2edd78dfa66d65d43031ff2bdb30dcdd34b90f4c5cfd2888cbb42a9f2a10a569"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283-test109/verification.json",
+    "bytes": 1073,
+    "sha256": "b6ace5c6cf4725f7966f1a4a06535b11fbf0fd6501263ec8524aa9e82f1a4fc7"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/bao-cao.md",
+    "bytes": 4582,
+    "sha256": "c2a83fb6fdab14526e8b7df3cc19302b9f89c8a5970b337d69a2e8ec5ab6781d"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/classes.csv",
+    "bytes": 2313,
+    "sha256": "69ad189c1234235dab55d948825ad529d1a401e38f23131e284e96d0515224fd"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/doi-chieu-A-B.csv",
+    "bytes": 2787,
+    "sha256": "0f048aeec37065cb213aef050f80ccf473e08eedda5c4f551ebb48fbc5ddab86"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/feature_info.json",
+    "bytes": 42699,
+    "sha256": "311f01b538e1a4c654fb18835d9335c3ce4fb14e63730feb98e04054f0713862"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/features.npz",
+    "bytes": 1088146,
+    "sha256": "8e022211d84f25e147e49cfcb4e530701b1d03928b66baed5bfa712460ae7698"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/metrics.csv",
+    "bytes": 853,
+    "sha256": "80a12f630bc9b56f0552423e617cdf3c22cc6ee32df75c129b48105baf994d39"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/model/color.npz",
+    "bytes": 612175,
+    "sha256": "643eda3b00ff0e8d5fa9a37e69d27e2dc7ad4f4cb6b7176dfbdaae3f80f04c3e"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/model/helmet_color.npz",
+    "bytes": 244089,
+    "sha256": "10e0ea4c3c3a9347251425597a0ab91b3a91d40dec1a59d08ea9b52628e35526"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/model/riders.npz",
+    "bytes": 104165,
+    "sha256": "6e0b7646cf20e49aab41d68d6ea1c73674fb2830fd54d8caa5f25b021deb4f47"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/model/shirt_color.npz",
+    "bytes": 239313,
+    "sha256": "6926c651312434eb9fdfddd5a9c6061ce3b88c570c9aed382b4caadb2fc96b40"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/model/training.json",
+    "bytes": 11726,
+    "sha256": "6c7aa4b229d5f3b49f2b1183838e08b4b26feb437691aae85e50a810396ae234"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/nhan-huan-luyen-B.csv",
+    "bytes": 34840,
+    "sha256": "d5325196cf4e8a397dbbcd815dccac59fc1b550ccf7614a103cf4446d91dca7e"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/people.json",
+    "bytes": 693456,
+    "sha256": "2dc957adcadbace83cba2b1379e5504e0663f1e044535edac04f4b1373f3fad7"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/predictions.json",
+    "bytes": 51236,
+    "sha256": "68bfd231b69153f0125f64e213b79a412c9e96e767c9376f130e4c6d2cc41e91"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/report.json",
+    "bytes": 2158,
+    "sha256": "40acec3edb07523588507caeef4e8f65f72778761e9a6409e43388c3b2c10e2d"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/scores_by_label.csv",
+    "bytes": 86322,
+    "sha256": "87956435ad6b6de1315eb3f3eaea3582893e0c4d725ec0922409108e979f19b2"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/split.json",
+    "bytes": 18532,
+    "sha256": "94f28c0e45a8dcd01041031b13a833b3b61440fcb0ecf69ec68c2f9575d1de55"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/test.json",
+    "bytes": 202925,
+    "sha256": "ba53adaea6bc6115c45ecb4f997b13b9d10be6c92f6f7ad71cbfc9891cad52c1"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/tracks.json",
+    "bytes": 50608,
+    "sha256": "752fb76ab3fe54d49c1adfa12b1094a67026573a80075a269629bd6f87ec1701"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/train.json",
+    "bytes": 170413,
+    "sha256": "2edd78dfa66d65d43031ff2bdb30dcdd34b90f4c5cfd2888cbb42a9f2a10a569"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/verification.json",
+    "bytes": 1136,
+    "sha256": "737a8c5d158e3ed40512a236a09212ec92913af4d08e687712f16715e4e2998b"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-283/views.json",
+    "bytes": 767140,
+    "sha256": "a23a0480b7cce73b3c8e6b57ef6d6573f1c3490efb44d554401d5f548b752812"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/bao-cao.md",
+    "bytes": 5940,
+    "sha256": "4b6542aa1c897010928acbd8d35396721897ffa410ec4813dda3e1a5b343a326"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/classes.csv",
+    "bytes": 2336,
+    "sha256": "793980bf1f770d45bdd9e26c6bb8baa4352dc2e05627e01680fe5c1c2bd00cb2"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/code-hashes.json",
+    "bytes": 744,
+    "sha256": "6db3e1b5bde955759e06e4af3b4401870c80f8de0d1518a9febab8c1a31e5716"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/features.npz",
+    "bytes": 1485464,
+    "sha256": "bf81c32fbe929b12a5334ecfe1739af927d49da48bc51044df33ecaaef0b70aa"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/frozen.json",
+    "bytes": 543,
+    "sha256": "66db543bd9bcfe93d3df47ea26534e721f4fb836b0229d9fd54913b9dee39397"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/metrics.csv",
+    "bytes": 849,
+    "sha256": "8a78410f92e91bc4176aaa8a475218c448a7af8f4a04f35d170e20d821009648"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/model/color.npz",
+    "bytes": 612067,
+    "sha256": "c3e383cf43bfbb2fc6fba7c8fc6986e6e41188d60ba6913d10d4a3f8545cd804"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/model/helmet_color.npz",
+    "bytes": 392146,
+    "sha256": "84d5941f5548760a68bdaf9e928a6ecfe75d2fb502720a85609b82a24bbec170"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/model/riders.json",
+    "bytes": 673136,
+    "sha256": "b23964304e34b398f6f2305cab54c3e2ae2b8eb32abc4ad3dd2add2cc7ca9ddc"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/model/shirt_color.npz",
+    "bytes": 239124,
+    "sha256": "5e7b003443635e4864b884c05f6b404ea034b38561ed2e2958844027fd983741"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/model/training.json",
+    "bytes": 34148,
+    "sha256": "7666ef635b9fedecce3e9bb0bf0f9ce120f50f070ea129433dfc7eed4fdfd785"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/pose.json",
+    "bytes": 5154767,
+    "sha256": "809970249bad91130ed0fb6a96c7e978881c70135d318796efcd645a397ddf61"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/predictions.json",
+    "bytes": 50562,
+    "sha256": "abb9a2a407b022e1d1f2d858175b644cea1f49b2e844f26e297abbf0c72e8e5b"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/region_settings.json",
+    "bytes": 290,
+    "sha256": "2e666e61ce331bb17889514f66c0962298ee89fe6b121c900dbb5fd1922a1992"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/region_summary.json",
+    "bytes": 173,
+    "sha256": "520ad4847effc2e47fc0fd53dcba602d7e91a0ba12e0336e585721e81f1dac9a"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/regions.json",
+    "bytes": 5076446,
+    "sha256": "8dc7a6ea449b37470ec644169186a1a6b58ae670b3f2b2352054bf20f91a95bb"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/report.json",
+    "bytes": 2154,
+    "sha256": "bfff5e70b735bc54f005326e0f33d400acf7d5a64f8e893318ecd8a8aaaf6d54"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/scores_by_label.csv",
+    "bytes": 86324,
+    "sha256": "ae8ac573e009d5d4e8e17b1e8e8f9c36870f646e1a075a748e16671e896bf98c"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/split.json",
+    "bytes": 18532,
+    "sha256": "94f28c0e45a8dcd01041031b13a833b3b61440fcb0ecf69ec68c2f9575d1de55"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/test.json",
+    "bytes": 202925,
+    "sha256": "ba53adaea6bc6115c45ecb4f997b13b9d10be6c92f6f7ad71cbfc9891cad52c1"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/tracks.json",
+    "bytes": 50608,
+    "sha256": "752fb76ab3fe54d49c1adfa12b1094a67026573a80075a269629bd6f87ec1701"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/train.json",
+    "bytes": 170413,
+    "sha256": "2edd78dfa66d65d43031ff2bdb30dcdd34b90f4c5cfd2888cbb42a9f2a10a569"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/verification.json",
+    "bytes": 1005,
+    "sha256": "0b0193578fb1c8b2e91c0ded76fc12540d9af882954b7a7cc69b406a6663751c"
+  },
+  {
+    "path": "performance_logs/reviewed-attributes-v2/views.json",
+    "bytes": 767140,
+    "sha256": "a23a0480b7cce73b3c8e6b57ef6d6573f1c3490efb44d554401d5f548b752812"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/balanced.npz",
+    "bytes": 1121859,
+    "sha256": "f0829b92af0cc92ecbfe1deb2ead2ca4d44ed58f31f997d6c5fccb979d7978e8"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/bao-cao.md",
+    "bytes": 3570,
+    "sha256": "1b8e70ecf477251648c7fae791df2bc29337fd34e8e9ef73b084349f70160c65"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/classes.csv",
+    "bytes": 2118,
+    "sha256": "ae89de4efad3cb94e4b0374b6e5d4a9ad3b02b0dab0a772dcc86efc4a819ffc8"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/extraction.json",
+    "bytes": 532,
+    "sha256": "f3260066bf161e293dd0e89521635ace62b6639aa109c13e0a4de90f1350775e"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/frozen.json",
+    "bytes": 885,
+    "sha256": "81039cc12e4926aaf2db24687a4d5422662f1d2735a93307dc66ce8770fa6e84"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/metrics.csv",
+    "bytes": 745,
+    "sha256": "46cc763eecb6b8151c42e8cfab469d07e22fdbd0db4433b34bb15ca8fcbeb84a"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/model/color.npz",
+    "bytes": 612350,
+    "sha256": "1dc753edceba363748e4d6ac2e29e223ccf543149c4ebd988c969d0b0d10e212"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/model/helmet_color.npz",
+    "bytes": 392146,
+    "sha256": "84d5941f5548760a68bdaf9e928a6ecfe75d2fb502720a85609b82a24bbec170"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/model/riders.json",
+    "bytes": 673136,
+    "sha256": "b23964304e34b398f6f2305cab54c3e2ae2b8eb32abc4ad3dd2add2cc7ca9ddc"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/model/shirt_color.npz",
+    "bytes": 239124,
+    "sha256": "5e7b003443635e4864b884c05f6b404ea034b38561ed2e2958844027fd983741"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/model/training.json",
+    "bytes": 2577,
+    "sha256": "de16cb71b9ea92c7d7fd26222180d43fbaad802fdb9e0dca9d48a8491a3124fb"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/predictions.json",
+    "bytes": 19278,
+    "sha256": "0042564b5e337616c4e9a8114c2bea5e3b4836337fefc84241a435f1bd97cdef"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/report.json",
+    "bytes": 2050,
+    "sha256": "1d7abc362b7a637808a071ffddc81f7a3f0af6054bdc4650634cddeb5ac7f8cf"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/scores_by_label.csv",
+    "bytes": 38830,
+    "sha256": "1fcbbba88a92c2209cb79f7796461234d85ecd5a8aa21e585f3ded9d94794fee"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/smooth.npz",
+    "bytes": 760155,
+    "sha256": "6728b669d6b76dcaecdcf0cf3e6c1b49b069a0cf7bfe09232984044e92438090"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/split.json",
+    "bytes": 10891,
+    "sha256": "49fd04327ac1e4d6b75dd2368836bd0bf130e21bf46c448d24058cd2e50c6fe7"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/test.json",
+    "bytes": 68669,
+    "sha256": "c508c3bff14653ee81325e644cc74c0655869821d30f4eab68ea030d0f9f8d48"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/tracks.json",
+    "bytes": 16730,
+    "sha256": "99e1d6c1827ef8035f98b996fe699885a55250f70f7efabaeac46adc5b35db59"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/train.json",
+    "bytes": 170413,
+    "sha256": "2edd78dfa66d65d43031ff2bdb30dcdd34b90f4c5cfd2888cbb42a9f2a10a569"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/validation.csv",
+    "bytes": 9475,
+    "sha256": "54aaf949a2ef31286b20d5133ecabc64f0ff131f9c5558bfc412817ba0db02e9"
+  },
+  {
+    "path": "performance_logs/reviewed-colors-283-test109/verification.json",
+    "bytes": 1073,
+    "sha256": "887ee98cf20a02b16a6ff35d64e6b005adc9d5f2e30e3834362a6ea4fd17ee9f"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/bao-cao.md",
+    "bytes": 4845,
+    "sha256": "a95d23bc3c7d6aa2a861e4293e9290531c2b2af1cc2f6c6144d8148bdd28d29c"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/classes.csv",
+    "bytes": 2114,
+    "sha256": "2974a9148e16f9105de6761a90abb2fa2ce04d47521da4385a13377ded35b2ae"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/code-hashes.json",
+    "bytes": 1111,
+    "sha256": "758e8bdb10bff548bb59dc7692fa087a1201dbbd99e64994258ed2ba3575e970"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/color_groups.csv",
+    "bytes": 2942,
+    "sha256": "07ba2f953ecb654fe17b695e46ab880c193ee55f097d31e32ec219b34c3dff42"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/errors.csv",
+    "bytes": 6385,
+    "sha256": "96aa22a9afec21282f7fbce1631eb14b3d02a4e5b33bbe6e08fa6e41b21f24c9"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/frozen.json",
+    "bytes": 1485,
+    "sha256": "7945412840934c862bbe22ca58397ef18a41b71490540113fa84dec309b448d9"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/metrics.csv",
+    "bytes": 733,
+    "sha256": "66c347ec9b7c4eff2bb558af4e2483dc58bbda64b0932d513142641d38be17b7"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/model/bike.npz",
+    "bytes": 838177,
+    "sha256": "ab30f82a36d554dd567ba76684ed35d178d11ea6422c64e7d90f9566b7476369"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/model/car.npz",
+    "bytes": 724013,
+    "sha256": "ed722d0ec74b7dc75aed088c14e7e8783a80d96297b7efd4d535940581638630"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/model/helmet_color.npz",
+    "bytes": 728204,
+    "sha256": "16d85186f7a3c3ca7d48b21aefcb9e24ebb7416c584d47f05713e4cd6f78dc24"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/model/shirt_color.npz",
+    "bytes": 588308,
+    "sha256": "befeb74a79eadf8014d4dba2d34c8dc7502e57cb733dc8afe6d1d3242a9a5291"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/model/training.json",
+    "bytes": 2811,
+    "sha256": "1fa960ad5c8a6a7d3019d3b9ebf514cb8598be36c42eb67a4827a5b6021ad0aa"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/multi.npz",
+    "bytes": 1040231,
+    "sha256": "2e3e7b4a965ddeb7743e65ccc1f77005e44698384d5c7ae057c8565c10dc4915"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/predictions.json",
+    "bytes": 19175,
+    "sha256": "ef887f244ed5f2bfc94a3fd09a2111cd97754d8a0af8541f8e49961a344cac53"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/regions.csv",
+    "bytes": 48315,
+    "sha256": "c5f15d2bd09db404ef0ca0048a33e597016df112a3c5d72599fc5a0fd30ac19e"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/regions.json",
+    "bytes": 291,
+    "sha256": "7327e059e63682abab038f624f4a9c188da58688380aacc80bb79725254b11d0"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/report.json",
+    "bytes": 2038,
+    "sha256": "c65ebe9d64a3893be8378fbd455916252faef87dd96dcac42cf53e1ae26f4b4f"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/scores_by_label.csv",
+    "bytes": 38818,
+    "sha256": "0d65a866fdcfe3c18eea6510bef5a59ae1f779bbe1ae76a9da05b326d94e3427"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/segmentation.json",
+    "bytes": 283,
+    "sha256": "ed854b834fbe6930b9193e787b201906482bc6824243bdf970a39ef9f39642f5"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/segments.jsonl",
+    "bytes": 11456341,
+    "sha256": "085919f6aa2ef7bd007661923c79df055025ac7ae77d2f24be4b142b7477f62c"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/sharp.npz",
+    "bytes": 1044177,
+    "sha256": "b7c13e4bbce79e9cdf48144bbe19e4c0a7b767417d5a1735933d69cb78f7dde9"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/split.json",
+    "bytes": 15570,
+    "sha256": "c362ad8049932304a4e3ea3783f749ae088a7af18704529e89342b17b2139f7c"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/test.json",
+    "bytes": 68669,
+    "sha256": "c508c3bff14653ee81325e644cc74c0655869821d30f4eab68ea030d0f9f8d48"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/train.json",
+    "bytes": 283941,
+    "sha256": "511ff953a655fdde3d35378b32665331258a8d67090cef8ac5781d7434c37638"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/validation.csv",
+    "bytes": 35537,
+    "sha256": "2adf884650308959624192235ecf2d8829c0d7433382fc5c26e44f2dd90562f7"
+  },
+  {
+    "path": "performance_logs/segmented-colors-467-test109/verification.json",
+    "bytes": 977,
+    "sha256": "d32f5dff0a9090e96f3620bc285f06589f5700dc02b13efa714cfc670d8575d6"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/bao-cao.md",
+    "bytes": 3583,
+    "sha256": "b24c6afa565838d48d0b1ab832ecdb6bb3d61558acbd7205ebb31bbefb5f57e6"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/classes.csv",
+    "bytes": 2115,
+    "sha256": "0c5ff4b9eec9c05170cb9a9fe92369bb3dc3fa1984baa01d05d74b1065695895"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/color_groups.csv",
+    "bytes": 1020,
+    "sha256": "0aae775bdba4a6904535dbe217ad01104c300f487fe9fcf1b954dcb67a00e9d2"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/frozen.json",
+    "bytes": 1357,
+    "sha256": "9a7e03bf2b18e378557b110eb7752c019d8b8e2713a50633455110803f7dd934"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/metrics.csv",
+    "bytes": 745,
+    "sha256": "bbced3c16d510dce85f779541cb79f066849f88ad77a05e3675651575bca5002"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/model/car_color.npz",
+    "bytes": 469446,
+    "sha256": "c6b5fc2c2289a5dc17fe17b137c01e8370f59c6ef241b7b2345b6e39c5fc4ee3"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/model/training.json",
+    "bytes": 2650,
+    "sha256": "f03f76775f2c6fd31627c6505da4f77f1c1f4652e7f4fa8cb0d63c819e99279c"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/predictions.json",
+    "bytes": 19255,
+    "sha256": "c3b51fee72b452c26e33a45592a1927298c9288141c781405bc5d0d6b8430835"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/report.json",
+    "bytes": 2050,
+    "sha256": "e861f1fbc9f999c756fd2e91919b836eae4cf4b01f71ee4db89965c7817ebc45"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/scores_by_label.csv",
+    "bytes": 38808,
+    "sha256": "7b9d79eb25effab238cde3c4cbd898fd68dd23322508ce144e2f779e70b94437"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/split.json",
+    "bytes": 15570,
+    "sha256": "c362ad8049932304a4e3ea3783f749ae088a7af18704529e89342b17b2139f7c"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/test.json",
+    "bytes": 68669,
+    "sha256": "c508c3bff14653ee81325e644cc74c0655869821d30f4eab68ea030d0f9f8d48"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/train.json",
+    "bytes": 283941,
+    "sha256": "511ff953a655fdde3d35378b32665331258a8d67090cef8ac5781d7434c37638"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/ua_cars.csv",
+    "bytes": 7931,
+    "sha256": "a5590bf5a57c32fd3da3320462a0491c93c8ddf5f4a5664958a28eae11fe3142"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/ua_features.npz",
+    "bytes": 164334,
+    "sha256": "11b3acd6c554b4e9eaad2d0cba33b594a0ccbec7b9c09be8bf150017878d1ad1"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/ua_views.csv",
+    "bytes": 156261,
+    "sha256": "57fbe79e5be948cd2d1c7f5d881ef81dcf835fd751e265ae9bf78253f11e1a6c"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/validation.csv",
+    "bytes": 849,
+    "sha256": "5e174a65bf67da50582c9f34dd48b7d75bc95a62f765a52443cf39ed9c840dd4"
+  },
+  {
+    "path": "performance_logs/ua-cars-467-test109/verification.json",
+    "bytes": 1186,
+    "sha256": "04aa82daa97f041b9bc2f8823cdaa047ace3aa339afb20d001e2337b2c01bce6"
+  }
+]

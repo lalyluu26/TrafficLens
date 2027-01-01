@@ -1,0 +1,577 @@
+﻿split,sample_id,video_id,vehicle_type,color,direction,shirt_color,helmet_color,riders,shirt_color_2,helmet_color_2,shirt_color_3,helmet_color_3,shirt_color_4,helmet_color_4,shirt_color_5,helmet_color_5,shirt_color_6,helmet_color_6,status,bbox,track_id,frame_id,timestamp
+train,c2e7f74ca46dc9fb,clip_b586d1b4,motorcycle,black,down,white,white,1,,,,,,,,,,,done,"[313, 341, 385, 461]",,,
+train,ae60908d155dba34,clip_b586d1b4,motorcycle,red,down,black,black,2,white,red,,,,,,,,,done,"[273, 353, 359, 473]",,,
+train,146c0bc96f0559e0,clip_b586d1b4,car,silver,ltr,,,,,,,,,,,,,,done,"[479, 269, 694, 427]",,,
+train,a15e36a9e2e10e6d,clip_b586d1b4,motorcycle,black,down,unknown,black,1,,,,,,,,,,,done,"[385, 352, 448, 464]",,,
+train,823edc621ad031a3,clip_b586d1b4,motorcycle,red,down,red,red,1,,,,,,,,,,,done,"[439, 338, 511, 461]",,,
+train,86dba344e735921f,clip_b586d1b4,motorcycle,red,down,brown,unknown,1,,,,,,,,,,,done,"[421, 334, 489, 434]",,,
+train,a02e1f46d14dce9d,clip_b586d1b4,car,white,ltr,,,,,,,,,,,,,,done,"[299, 80, 388, 160]",,,
+train,6a87bf75544a17cd,clip_b586d1b4,motorcycle,white,down,blue,black,2,unknown,white,,,,,,,,,done,"[285, 350, 352, 469]",,,
+train,7c17f3b6b6d5a100,clip_b586d1b4,motorcycle,silver,down,gray,gray,1,,,,,,,,,,,done,"[463, 298, 540, 413]",,,
+train,d0b01a197a5545b1,clip_b586d1b4,motorcycle,silver,down,white,green,1,,,,,,,,,,,done,"[384, 335, 456, 450]",,,
+train,f191f8802a3a068f,clip_b586d1b4,motorcycle,red,down,black,orange,1,,,,,,,,,,,done,"[537, 351, 630, 472]",,,
+train,f8694da98459938c,clip_b586d1b4,motorcycle,blue,down,black,black,1,,,,,,,,,,,done,"[421, 324, 499, 432]",,,
+train,33fcd1ebd421bfae,clip_b586d1b4,motorcycle,red,down,blue,white,1,,,,,,,,,,,done,"[315, 383, 420, 476]",,,
+train,096f44e6d32ebc35,clip_b586d1b4,motorcycle,black,down,brown,black,1,,,,,,,,,,,done,"[395, 345, 482, 475]",,,
+train,0d8dcd88df49534e,clip_b586d1b4,motorcycle,black,down,white,black,1,,,,,,,,,,,done,"[253, 360, 343, 470]",,,
+train,f7740ab792c0e39a,clip_b586d1b4,motorcycle,blue,down,blue,blue,1,,,,,,,,,,,done,"[369, 324, 438, 459]",,,
+train,07e85a47e8f73178,clip_b586d1b4,motorcycle,red,down,yellow,yellow,1,,,,,,,,,,,done,"[431, 387, 518, 477]",,,
+train,d1c1cd7c8dfe2795,clip_b586d1b4,motorcycle,white,down,white,white,2,black,white,,,,,,,,,done,"[399, 241, 457, 339]",,,
+train,94cbaa4224a74858,clip_b586d1b4,motorcycle,red,down,green,green,2,other,green,,,,,,,,,done,"[377, 298, 453, 414]",,,
+train,1898bbed983fb5a1,clip_b586d1b4,truck,green,ltr,,,,,,,,,,,,,,done,"[565, 114, 814, 304]",,,
+train,fd636ea1c3d16ae2,clip_b586d1b4,motorcycle,red,down,red,gray,2,white,gray,,,,,,,,,done,"[431, 297, 502, 414]",,,
+train,b0793470d7804ce3,clip_b586d1b4,car,black,ltr,,,,,,,,,,,,,,done,"[609, 165, 811, 288]",,,
+train,0dc666251a53ed48,clip_b586d1b4,motorcycle,yellow,down,red,white,1,,,,,,,,,,,done,"[481, 333, 558, 448]",,,
+train,39087d0b6059d479,clip_b586d1b4,car,red,ltr,,,,,,,,,,,,,,done,"[570, 225, 806, 399]",,,
+train,32664c3dd08c873b,clip_b586d1b4,motorcycle,red,down,gray,green,1,,,,,,,,,,,done,"[414, 323, 487, 438]",,,
+train,20a583e6a0b9c10d,clip_b586d1b4,motorcycle,red,down,black,black,2,white,white,,,,,,,,,done,"[523, 352, 616, 477]",,,
+train,b4d334d513e85cf3,clip_b586d1b4,motorcycle,black,down,brown,black,1,,,,,,,,,,,done,"[445, 303, 508, 411]",,,
+train,82b1e89cb06187b3,clip_b586d1b4,motorcycle,white,down,blue,blue,2,unknown,black,,,,,,,,,done,"[204, 308, 270, 394]",,,
+train,ec83ceaf96b6e1e4,clip_b586d1b4,motorcycle,black,down,black,black,1,,,,,,,,,,,done,"[315, 302, 387, 434]",,,
+train,52d92f69b72d002e,clip_b586d1b4,motorcycle,red,ltr,white,black,1,,,,,,,,,,,done,"[629, 333, 745, 475]",,,
+train,725fa7d19a1e8659,clip_b586d1b4,motorcycle,red,down,yellow,gray,3,white,unknown,white,black,,,,,,,done,"[273, 351, 367, 473]",,,
+train,a059095a6ccdad31,clip_b586d1b4,motorcycle,gray,ltr,black,black,1,,,,,,,,,,,done,"[714, 293, 836, 432]",,,
+train,803343b0839d8612,clip_b586d1b4,motorcycle,white,down,white,white,1,,,,,,,,,,,done,"[83, 161, 133, 235]",,,
+train,dbc793bf838515fa,clip_b586d1b4,motorcycle,red,down,black,blue,1,,,,,,,,,,,done,"[532, 298, 619, 432]",,,
+train,bc33e6d6e9927f76,clip_b586d1b4,motorcycle,blue,down,black,black,1,,,,,,,,,,,done,"[579, 318, 686, 468]",,,
+train,1e5da123811d2b2f,clip_b586d1b4,motorcycle,white,down,blue,blue,1,,,,,,,,,,,done,"[86, 177, 140, 256]",,,
+train,a46a3c3b3ae0e224,clip_b586d1b4,motorcycle,red,down,blue,white,1,,,,,,,,,,,done,"[590, 325, 681, 448]",,,
+train,7668820e70c75171,clip_b586d1b4,motorcycle,white,down,blue,blue,1,,,,,,,,,,,done,"[389, 314, 460, 431]",,,
+train,92fa759386d1d2b5,clip_b586d1b4,motorcycle,black,down,green,green,1,,,,,,,,,,,done,"[179, 287, 234, 384]",,,
+train,3d1c1a378e2829f8,clip_b586d1b4,motorcycle,gray,down,black,black,1,,,,,,,,,,,done,"[87, 219, 131, 282]",,,
+train,66447cf55d7f94fc,clip_b586d1b4,motorcycle,black,down,white,silver,1,,,,,,,,,,,done,"[443, 315, 522, 430]",,,
+train,7b1b616c492f021f,clip_b586d1b4,motorcycle,red,down,black,blue,1,,,,,,,,,,,done,"[447, 325, 524, 448]",,,
+train,8df236a4a2731fc9,clip_b586d1b4,motorcycle,gray,down,white,white,1,,,,,,,,,,,done,"[88, 229, 129, 299]",,,
+train,be18039972fba567,clip_b586d1b4,motorcycle,black,down,black,black,1,,,,,,,,,,,done,"[444, 332, 523, 443]",,,
+train,52be87e8b3506078,clip_b586d1b4,motorcycle,blue,down,orange,orange,1,,,,,,,,,,,done,"[172, 303, 237, 388]",,,
+train,11363d5223af99e9,clip_b586d1b4,bus,green,ltr,,,,,,,,,,,,,,done,"[416, 97, 840, 466]",,,
+train,c5d4a8e2d693aca2,clip_b586d1b4,motorcycle,red,down,black,white,1,,,,,,,,,,,done,"[456, 316, 509, 426]",,,
+train,04dc90baa831b6ee,clip_b586d1b4,motorcycle,black,down,blue,white,2,white,blue,,,,,,,,,done,"[229, 325, 302, 447]",,,
+train,1f1fea67369a88e6,clip_b586d1b4,motorcycle,white,down,black,black,2,unknown,gray,,,,,,,,,done,"[276, 353, 347, 470]",,,
+train,68ffc0df33639bf1,clip_b586d1b4,motorcycle,black,down,brown,black,1,,,,,,,,,,,done,"[456, 317, 526, 436]",,,
+train,15966373977535ed,clip_b586d1b4,motorcycle,black,down,brown,unknown,1,,,,,,,,,,,done,"[459, 340, 540, 447]",,,
+train,4e591d6629e7b052,clip_b586d1b4,motorcycle,black,down,gray,black,1,,,,,,,,,,,done,"[273, 344, 343, 468]",,,
+train,8c6b1ef5410db31e,clip_b586d1b4,bus,green,ltr,,,,,,,,,,,,,,done,"[409, 73, 813, 429]",,,
+train,285a42f4545838bc,clip_b586d1b4,motorcycle,white,down,blue,black,1,,,,,,,,,,,done,"[92, 226, 137, 297]",,,
+train,227acd640e7a8088,clip_b586d1b4,motorcycle,silver,down,brown,white,2,white,white,,,,,,,,,done,"[353, 314, 423, 432]",,,
+train,be7af16b6607a1b9,clip_b586d1b4,truck,red,ltr,,,,,,,,,,,,,,done,"[415, 78, 735, 278]",,,
+train,eebe5d8674b34583,clip_b586d1b4,motorcycle,black,down,black,white,1,,,,,,,,,,,done,"[477, 329, 563, 457]",,,
+train,896a82ae14987702,clip_b586d1b4,motorcycle,red,down,gray,red,1,,,,,,,,,,,done,"[350, 325, 420, 451]",,,
+train,75773ea7e68d9c70,clip_b586d1b4,motorcycle,silver,down,unknown,blue,1,,,,,,,,,,,done,"[375, 321, 450, 449]",,,
+train,103548fc591acfe8,clip_b586d1b4,motorcycle,black,down,black,silver,1,,,,,,,,,,,done,"[486, 336, 578, 460]",,,
+train,caa3d3d198d4e40c,clip_b586d1b4,bus,blue,ltr,,,,,,,,,,,,,,done,"[464, 116, 817, 440]",,,
+train,30c01b0611c3a4b0,clip_b586d1b4,motorcycle,silver,down,white,black,1,,,,,,,,,,,done,"[267, 329, 333, 452]",,,
+train,5b4a40fbbfce256d,clip_b586d1b4,bus,blue,down,,,,,,,,,,,,,,done,"[238, 104, 527, 425]",,,
+train,54368c13bc07f678,clip_b586d1b4,motorcycle,black,down,brown,black,2,unknown,blue,,,,,,,,,done,"[155, 259, 205, 338]",,,
+train,36cd177c3a454e99,clip_b586d1b4,car,blue,ltr,,,,,,,,,,,,,,done,"[641, 194, 815, 319]",,,
+train,40cb7981bf4ef686,clip_b586d1b4,motorcycle,red,down,black,yellow,1,,,,,,,,,,,done,"[310, 359, 396, 468]",,,
+train,57e5c242c37d54ba,clip_b586d1b4,motorcycle,white,down,blue,white,2,unknown,red,,,,,,,,,done,"[153, 291, 211, 385]",,,
+train,2a08295da071e007,clip_b586d1b4,car,white,ltr,,,,,,,,,,,,,,done,"[537, 234, 809, 425]",,,
+train,5b44863c3cc58bcb,clip_b586d1b4,car,red,ltr,,,,,,,,,,,,,,done,"[586, 181, 792, 313]",,,
+train,fbb9c534613fa166,clip_b586d1b4,motorcycle,blue,down,brown,black,1,,,,,,,,,,,done,"[475, 343, 548, 461]",,,
+train,8bedb7af87ef7ec4,clip_b586d1b4,truck,silver,ltr,,,,,,,,,,,,,,done,"[539, 107, 830, 373]",,,
+train,fa7d61bc332e661f,clip_b586d1b4,car,silver,down,,,,,,,,,,,,,,done,"[301, 242, 530, 440]",,,
+train,33851d53e6ca9136,clip_b586d1b4,motorcycle,red,down,black,black,1,,,,,,,,,,,done,"[423, 344, 500, 472]",,,
+train,7d62b18bac0b90db,clip_b586d1b4,motorcycle,gray,down,white,white,2,black,black,,,,,,,,,done,"[415, 330, 489, 450]",,,
+train,773dfe77176cdc21,clip_b586d1b4,motorcycle,black,down,white,black,1,,,,,,,,,,,done,"[448, 317, 527, 435]",,,
+train,b5242a4e3e32019d,clip_b586d1b4,motorcycle,white,down,blue,blue,2,white,blue,,,,,,,,,done,"[245, 367, 324, 467]",,,
+train,4739722725c41a6c,clip_b586d1b4,motorcycle,blue,down,blue,blue,2,unknown,blue,,,,,,,,,done,"[269, 344, 338, 468]",,,
+train,8216e9dfd5adf844,clip_b586d1b4,motorcycle,black,down,gray,silver,1,,,,,,,,,,,done,"[512, 316, 590, 450]",,,
+train,6bca5ae0ad7b09ba,clip_b586d1b4,motorcycle,red,down,white,white,1,,,,,,,,,,,done,"[242, 331, 312, 450]",,,
+train,b381b0c20649db81,clip_b586d1b4,motorcycle,black,down,black,black,1,,,,,,,,,,,done,"[450, 324, 525, 447]",,,
+train,361e4c31a2e201cc,clip_b586d1b4,motorcycle,black,down,black,black,1,,,,,,,,,,,done,"[516, 341, 594, 462]",,,
+train,9d3fbc5564d9daf5,clip_b586d1b4,motorcycle,red,down,green,gray,1,,,,,,,,,,,done,"[368, 301, 448, 417]",,,
+train,f1719b1bab38e742,clip_b586d1b4,motorcycle,silver,down,red,red,1,,,,,,,,,,,done,"[476, 341, 558, 469]",,,
+train,61f41ceaa4844acd,clip_b586d1b4,motorcycle,red,ltr,white,white,1,,,,,,,,,,,done,"[660, 326, 761, 447]",,,
+train,504f8e5103282f4f,clip_b586d1b4,motorcycle,yellow,down,black,other,1,,,,,,,,,,,done,"[354, 244, 412, 332]",,,
+train,c322bf21830242f6,clip_b586d1b4,motorcycle,white,down,white,black,1,,,,,,,,,,,done,"[192, 150, 229, 213]",,,
+train,a5893729471bedda,clip_be18848b,motorcycle,black,down,black,red,1,,,,,,,,,,,done,"[693, 506, 799, 641]",,,
+train,6134fb5d9349c3dd,clip_be18848b,motorcycle,red,ltr,white,white,1,,,,,,,,,,,done,"[669, 827, 761, 981]",,,
+train,8c6561ba67660ba2,clip_be18848b,motorcycle,black,down,gray,silver,2,unknown,white,,,,,,,,,done,"[422, 229, 477, 318]",,,
+train,7481fad52f77e2e1,clip_be18848b,motorcycle,red,down,gray,black,1,,,,,,,,,,,done,"[544, 333, 618, 455]",,,
+train,1d1087ed2d65bdcf,clip_be18848b,motorcycle,black,ltr,black,black,1,,,,,,,,,,,done,"[712, 518, 802, 666]",,,
+train,822f817d6baa104d,clip_be18848b,motorcycle,red,ltr,blue,red,1,,,,,,,,,,,done,"[599, 367, 663, 485]",,,
+train,c77812335af42eac,clip_be18848b,motorcycle,black,ltr,blue,blue,1,,,,,,,,,,,done,"[887, 747, 976, 895]",,,
+train,3bf3c46bf2781deb,clip_be18848b,motorcycle,black,ltr,black,white,1,,,,,,,,,,,done,"[718, 458, 817, 602]",,,
+train,445986aed67ff411,clip_be18848b,motorcycle,other,ltr,other,gray,1,,,,,,,,,,,done,"[526, 309, 588, 416]",,,
+train,5fc60bbf22af22f0,clip_be18848b,motorcycle,black,down,black,black,1,,,,,,,,,,,done,"[572, 192, 643, 314]",,,
+train,c3cdd00dc33ccfa5,clip_be18848b,motorcycle,blue,ltr,black,black,1,,,,,,,,,,,done,"[726, 134, 815, 255]",,,
+train,ce47c2d1f6a9716f,clip_be18848b,motorcycle,white,down,gray,black,2,black,black,,,,,,,,,done,"[553, 158, 627, 255]",,,
+train,31345b0819436274,clip_be18848b,car,white,down,,,,,,,,,,,,,,done,"[526, 214, 880, 530]",,,
+train,784b1163407c980e,clip_be18848b,motorcycle,white,ltr,brown,blue,1,,,,,,,,,,,done,"[660, 239, 757, 382]",,,
+train,bc9e288b2673cbdf,clip_be18848b,motorcycle,black,ltr,blue,black,1,,,,,,,,,,,done,"[544, 198, 637, 338]",,,
+train,06cc09f56e38532d,clip_be18848b,motorcycle,blue,ltr,white,black,2,black,blue,,,,,,,,,done,"[750, 304, 830, 438]",,,
+train,d9697ad39e5cd574,clip_be18848b,motorcycle,white,down,yellow,yellow,1,,,,,,,,,,,done,"[783, 862, 914, 1052]",,,
+train,f0ccdcf8ec17cfe0,clip_be18848b,car,white,ltr,,,,,,,,,,,,,,done,"[633, 238, 947, 593]",,,
+train,497241d51bacc754,clip_be18848b,motorcycle,red,down,other,black,1,,,,,,,,,,,done,"[635, 453, 716, 594]",,,
+train,1c636d625acee8a8,clip_be18848b,motorcycle,blue,down,red,red,1,,,,,,,,,,,done,"[663, 323, 742, 465]",,,
+train,197bb89199147af1,clip_be18848b,motorcycle,white,ltr,green,black,1,,,,,,,,,,,done,"[857, 105, 950, 253]",,,
+train,7c76afe77bca7838,clip_be18848b,motorcycle,black,down,black,black,2,black,other,,,,,,,,,done,"[806, 987, 909, 1181]",,,
+train,3e017598e7022b10,clip_be18848b,motorcycle,white,down,black,black,1,,,,,,,,,,,done,"[606, 473, 707, 628]",,,
+train,a21f0600f449f43d,clip_be18848b,motorcycle,silver,down,black,yellow,1,,,,,,,,,,,done,"[816, 921, 1026, 1232]",,,
+train,048f8b4aa0caaef0,clip_be18848b,motorcycle,red,ltr,black,white,1,,,,,,,,,,,done,"[647, 266, 728, 387]",,,
+train,7d2db635f6051c89,clip_be18848b,motorcycle,red,down,black,black,2,black,gray,,,,,,,,,done,"[794, 691, 906, 856]",,,
+train,3c050602b1692dd0,clip_be18848b,motorcycle,black,ltr,blue,blue,1,,,,,,,,,,,done,"[629, 84, 709, 200]",,,
+train,41d50d014001b470,clip_be18848b,motorcycle,red,ltr,black,blue,1,,,,,,,,,,,done,"[901, 606, 992, 746]",,,
+train,94d94e8732477efd,clip_be18848b,motorcycle,other,ltr,blue,blue,1,,,,,,,,,,,done,"[314, 706, 521, 986]",,,
+train,e2ea111d83726e4b,clip_be18848b,motorcycle,silver,down,black,white,1,,,,,,,,,,,done,"[872, 632, 970, 793]",,,
+train,6d6f13f8a52d4259,clip_be18848b,motorcycle,white,down,red,silver,2,white,white,,,,,,,,,done,"[708, 568, 819, 729]",,,
+train,803dd0087485a8bb,clip_be18848b,motorcycle,red,down,blue,blue,2,other,green,,,,,,,,,done,"[511, 221, 586, 341]",,,
+train,b5af3c9d54fc6d0d,clip_be18848b,motorcycle,black,down,white,black,2,black,blue,,,,,,,,,done,"[571, 62, 644, 175]",,,
+train,c9e1f8b62e3a3d16,clip_be18848b,motorcycle,silver,down,black,silver,1,,,,,,,,,,,done,"[661, 615, 770, 797]",,,
+train,c06fd70c29e98989,clip_be18848b,motorcycle,white,ltr,blue,blue,1,,,,,,,,,,,done,"[722, 211, 799, 328]",,,
+train,5ad9c046d7269552,clip_be18848b,motorcycle,white,ltr,green,blue,1,,,,,,,,,,,done,"[507, 33, 586, 151]",,,
+train,ab95fe696bc8d519,clip_be18848b,motorcycle,silver,down,white,black,1,,,,,,,,,,,done,"[482, 231, 559, 351]",,,
+train,b80a8a0eb3062395,clip_be18848b,motorcycle,black,down,black,white,2,unknown,white,,,,,,,,,done,"[736, 566, 831, 702]",,,
+train,4013b6844bcf399a,clip_be18848b,motorcycle,red,down,yellow,red,1,,,,,,,,,,,done,"[819, 524, 906, 664]",,,
+train,e30240fa4fa1a95f,clip_be18848b,motorcycle,black,down,black,black,1,,,,,,,,,,,done,"[677, 533, 774, 672]",,,
+train,dd967a6bab25ca5c,clip_be18848b,motorcycle,red,down,blue,blue,1,,,,,,,,,,,done,"[622, 960, 743, 1159]",,,
+train,1b0b3218eeced7e7,clip_be18848b,motorcycle,silver,down,green,green,1,,,,,,,,,,,done,"[481, 266, 568, 404]",,,
+train,db9088dcf094c92b,clip_be18848b,motorcycle,black,down,gray,white,1,,,,,,,,,,,done,"[444, 77, 509, 197]",,,
+train,c57ca5823fb268dc,clip_be18848b,motorcycle,black,ltr,gray,black,1,,,,,,,,,,,done,"[823, 592, 937, 773]",,,
+train,e095f44a48695999,clip_be18848b,motorcycle,white,ltr,blue,black,1,,,,,,,,,,,done,"[871, 763, 1013, 943]",,,
+train,49cb513610ae4069,clip_be18848b,motorcycle,black,ltr,black,silver,1,,,,,,,,,,,done,"[806, 510, 907, 671]",,,
+train,6b70e4b8f3efd266,clip_be18848b,motorcycle,black,down,white,white,1,,,,,,,,,,,done,"[619, 236, 709, 369]",,,
+train,4d9bdff01f8fb1b8,clip_be18848b,motorcycle,black,down,gray,green,2,gray,red,,,,,,,,,done,"[807, 689, 915, 871]",,,
+train,935dc7885cdba010,clip_be18848b,motorcycle,white,ltr,white,white,1,,,,,,,,,,,done,"[625, 265, 701, 383]",,,
+train,e1dbab94e8fd4b28,clip_be18848b,motorcycle,red,down,white,black,1,,,,,,,,,,,done,"[536, 198, 609, 318]",,,
+train,d2b714505e8149f2,clip_be18848b,motorcycle,black,ltr,gray,gray,1,,,,,,,,,,,done,"[737, 564, 835, 718]",,,
+train,b313cefea720e11e,clip_be18848b,motorcycle,blue,down,white,blue,1,,,,,,,,,,,done,"[525, 324, 605, 457]",,,
+train,6bec22e5ef9eea31,clip_be18848b,motorcycle,black,ltr,green,blue,2,white,green,,,,,,,,,done,"[917, 407, 1004, 531]",,,
+train,0682c1b6efba76b1,clip_be18848b,motorcycle,red,ltr,black,gray,1,,,,,,,,,,,done,"[702, 406, 782, 531]",,,
+train,32eb3d7fa7aa85d2,clip_be18848b,motorcycle,silver,down,green,black,1,,,,,,,,,,,done,"[644, 342, 729, 464]",,,
+train,7a1d69f1601becc2,clip_be18848b,motorcycle,unknown,down,white,red,1,,,,,,,,,,,done,"[615, 355, 694, 480]",,,
+train,f5a5be79e3ed4933,clip_be18848b,motorcycle,silver,down,gray,black,2,other,other,,,,,,,,,done,"[525, 211, 608, 336]",,,
+train,98c9682665bf1717,clip_be18848b,motorcycle,red,ltr,black,black,1,,,,,,,,,,,done,"[621, 203, 697, 319]",,,
+train,ca4c3ea1aaac8325,clip_be18848b,motorcycle,white,ltr,white,black,1,,,,,,,,,,,done,"[651, 417, 741, 562]",,,
+train,164b9ab25f3b359e,clip_be18848b,motorcycle,black,down,gray,gray,1,,,,,,,,,,,done,"[609, 414, 692, 550]",,,
+train,d812c98fc3bb34c0,clip_be18848b,motorcycle,black,ltr,black,white,1,,,,,,,,,,,done,"[819, 477, 927, 618]",,,
+train,35f8390eab50f7e0,clip_be18848b,motorcycle,red,down,green,black,2,other,black,,,,,,,,,done,"[594, 504, 687, 649]",,,
+train,4eb3020a19a1fa97,clip_be18848b,motorcycle,blue,ltr,gray,blue,2,unknown,black,,,,,,,,,done,"[744, 527, 829, 667]",,,
+train,e3e6193aca80d986,clip_be18848b,motorcycle,white,ltr,green,gray,1,,,,,,,,,,,done,"[472, 190, 563, 327]",,,
+train,1a0ea8cae8113d1c,clip_be18848b,car,silver,ltr,,,,,,,,,,,,,,done,"[512, 173, 797, 489]",,,
+train,60ed44d0ccc0314e,clip_be18848b,car,white,ltr,,,,,,,,,,,,,,done,"[344, 74, 793, 332]",,,
+train,be543782d0663220,clip_be18848b,motorcycle,black,ltr,brown,black,1,,,,,,,,,,,done,"[355, 72, 427, 183]",,,
+train,6bc4f65a7348ddb2,clip_be18848b,motorcycle,white,down,white,white,1,,,,,,,,,,,done,"[341, 134, 403, 249]",,,
+train,31cd47f3a12d6ff0,clip_be18848b,motorcycle,red,ltr,yellow,black,1,,,,,,,,,,,done,"[610, 416, 700, 552]",,,
+train,7609da03e176dbb7,clip_be18848b,motorcycle,red,ltr,gray,blue,1,,,,,,,,,,,done,"[542, 360, 627, 496]",,,
+train,7384204088a26835,clip_be18848b,motorcycle,blue,ltr,orange,orange,1,,,,,,,,,,,done,"[675, 595, 793, 764]",,,
+train,9670c5b3e1651d73,clip_be18848b,motorcycle,silver,ltr,white,red,2,blue,blue,,,,,,,,,done,"[544, 289, 634, 431]",,,
+train,3406fefe91c08050,clip_be18848b,motorcycle,gray,ltr,black,black,1,,,,,,,,,,,done,"[559, 265, 635, 384]",,,
+train,66e63b76b5a0f6f8,clip_be18848b,motorcycle,black,ltr,white,black,1,,,,,,,,,,,done,"[761, 597, 863, 751]",,,
+train,2aabf976d112a464,clip_be18848b,motorcycle,black,ltr,gray,other,1,,,,,,,,,,,done,"[560, 280, 637, 399]",,,
+train,4749305dd0c89cc4,clip_be18848b,motorcycle,black,rtl,black,black,1,,,,,,,,,,,done,"[915, 582, 1047, 722]",,,
+train,a5c7c591fbfeb679,clip_be18848b,motorcycle,green,ltr,black,blue,1,,,,,,,,,,,done,"[683, 456, 770, 589]",,,
+train,45ad610892445d63,clip_be18848b,motorcycle,black,ltr,green,unknown,1,,,,,,,,,,,done,"[478, 112, 547, 229]",,,
+train,83070c378dba53b9,clip_be18848b,motorcycle,silver,down,black,red,1,,,,,,,,,,,done,"[501, 246, 574, 363]",,,
+train,be9d58c9a8cea948,clip_be18848b,motorcycle,white,ltr,green,green,2,white,green,,,,,,,,,done,"[693, 352, 781, 468]",,,
+train,0a419f99c7baacc5,clip_be18848b,motorcycle,white,ltr,green,white,1,,,,,,,,,,,done,"[601, 334, 676, 457]",,,
+train,ab9ec0a1ca481a2c,clip_be18848b,motorcycle,white,down,unknown,black,1,,,,,,,,,,,done,"[506, 321, 589, 454]",,,
+train,28ac529cfff23670,clip_be18848b,motorcycle,red,ltr,black,gray,2,orange,gray,,,,,,,,,done,"[527, 319, 620, 454]",,,
+train,96d20c845f284431,clip_be18848b,motorcycle,black,down,white,black,1,,,,,,,,,,,done,"[717, 793, 809, 948]",,,
+train,56766aa86f69a611,clip_be18848b,motorcycle,red,ltr,yellow,red,1,,,,,,,,,,,done,"[713, 685, 822, 884]",,,
+train,4d66de0b24c16fde,clip_be18848b,motorcycle,white,down,blue,blue,2,black,blue,,,,,,,,,done,"[778, 833, 907, 1025]",,,
+train,eda4c8ee185b9da5,clip_be18848b,motorcycle,white,down,black,black,1,,,,,,,,,,,done,"[540, 381, 615, 485]",,,
+train,213faf00365c39b4,clip_be18848b,motorcycle,black,down,blue,black,2,white,white,,,,,,,,,done,"[826, 573, 951, 743]",,,
+train,712d2a0aa6b61657,clip_be18848b,motorcycle,blue,ltr,blue,blue,1,,,,,,,,,,,done,"[662, 109, 737, 255]",,,
+train,35f4589d04a0b87a,clip_be18848b,motorcycle,black,down,black,red,1,,,,,,,,,,,done,"[620, 426, 717, 573]",,,
+train,f40cd0d1f70a5a80,clip_be18848b,motorcycle,gray,down,yellow,yellow,1,,,,,,,,,,,done,"[763, 974, 866, 1158]",,,
+train,970ed3bb0ec68d04,clip_be18848b,motorcycle,blue,down,red,red,2,black,black,,,,,,,,,done,"[772, 611, 889, 781]",,,
+train,7653a63d7632540f,clip_be18848b,motorcycle,blue,down,green,gray,1,,,,,,,,,,,done,"[643, 419, 756, 576]",,,
+train,ae448ae209694b7d,clip_be18848b,motorcycle,silver,down,white,other,1,,,,,,,,,,,done,"[806, 591, 895, 756]",,,
+train,7024a8479a1854e0,clip_be18848b,motorcycle,black,down,white,unknown,2,white,red,,,,,,,,,done,"[778, 609, 891, 761]",,,
+train,0a79dc2f2354e5bf,clip_be18848b,motorcycle,black,down,green,green,2,black,gray,,,,,,,,,done,"[730, 496, 851, 663]",,,
+train,d5bff99d690692a4,clip_be18848b,motorcycle,white,down,blue,black,2,black,blue,,,,,,,,,done,"[850, 781, 999, 969]",,,
+train,e4a1590a9ecddf28,clip_be18848b,motorcycle,black,down,black,red,2,white,other,,,,,,,,,done,"[689, 491, 801, 657]",,,
+train,1fc476f3c697a71f,clip_be18848b,motorcycle,red,ltr,gray,gray,1,,,,,,,,,,,done,"[648, 210, 723, 327]",,,
+train,c14e96d9e01edf80,clip_be18848b,motorcycle,black,down,blue,black,2,black,blue,,,,,,,,,done,"[771, 580, 893, 738]",,,
+train,e24aa11918fdc712,clip_be18848b,motorcycle,black,down,blue,black,2,gray,blue,,,,,,,,,done,"[582, 229, 676, 370]",,,
+train,862c28c1873a90e2,clip_be18848b,motorcycle,black,ltr,blue,black,1,,,,,,,,,,,done,"[735, 514, 853, 696]",,,
+train,90ecfdd04326c1b1,clip_be18848b,motorcycle,other,down,white,white,1,,,,,,,,,,,done,"[445, 141, 511, 258]",,,
+train,f60832861e809a77,clip_be18848b,motorcycle,black,down,gray,white,1,,,,,,,,,,,done,"[869, 853, 1017, 1081]",,,
+train,7e4120081399432d,clip_be18848b,motorcycle,black,down,black,black,1,,,,,,,,,,,done,"[737, 368, 822, 490]",,,
+train,499d50ea59c5242a,clip_be18848b,motorcycle,white,down,gray,black,2,black,white,,,,,,,,,done,"[560, 162, 637, 284]",,,
+train,8e28e136e4732c44,clip_be18848b,motorcycle,white,ltr,white,black,1,,,,,,,,,,,done,"[785, 321, 871, 448]",,,
+train,b43c86e1d237b67b,clip_be18848b,motorcycle,blue,ltr,brown,black,2,green,black,,,,,,,,,done,"[695, 293, 778, 423]",,,
+train,691754bf83218a3d,clip_be18848b,motorcycle,black,down,black,black,1,,,,,,,,,,,done,"[684, 475, 779, 626]",,,
+train,0dcf48ea4eed1669,clip_be18848b,motorcycle,white,down,brown,black,2,white,other,,,,,,,,,done,"[709, 462, 815, 626]",,,
+train,0451e67d854e2c9c,clip_be18848b,motorcycle,white,down,black,black,1,,,,,,,,,,,done,"[709, 627, 832, 816]",,,
+train,2886da3455ef7b94,clip_be18848b,motorcycle,black,down,black,black,1,,,,,,,,,,,done,"[805, 563, 928, 729]",,,
+train,88a1e51e47f502a6,clip_be18848b,motorcycle,black,down,green,white,2,gray,white,,,,,,,,,done,"[633, 434, 755, 591]",,,
+train,32c01199aa04bcc3,clip_be18848b,motorcycle,white,down,red,red,2,black,black,,,,,,,,,done,"[585, 440, 686, 597]",,,
+train,6c96653cbe8abff5,clip_be18848b,motorcycle,white,down,green,green,1,,,,,,,,,,,done,"[560, 205, 643, 348]",,,
+train,33a4309f7aa91b19,clip_be18848b,car,white,down,,,,,,,,,,,,,,done,"[688, 393, 1069, 920]",,,
+train,d56fdf60b9b1e35d,clip_be18848b,motorcycle,black,down,blue,silver,2,black,white,,,,,,,,,done,"[491, 78, 579, 219]",,,
+train,3125e214868ff618,clip_be18848b,motorcycle,black,down,brown,black,1,,,,,,,,,,,done,"[527, 130, 615, 254]",,,
+train,8e2697902a5a0423,clip_be18848b,motorcycle,black,down,blue,black,1,,,,,,,,,,,done,"[465, 77, 541, 204]",,,
+train,8b5364f68a048ec1,clip_be18848b,motorcycle,white,down,blue,blue,2,gray,blue,,,,,,,,,done,"[617, 268, 714, 406]",,,
+train,37568570beac3b26,clip_be18848b,motorcycle,blue,down,green,black,1,,,,,,,,,,,done,"[610, 139, 688, 253]",,,
+train,ae60fd53f41396e6,clip_be18848b,motorcycle,white,down,black,black,1,,,,,,,,,,,done,"[874, 703, 1007, 879]",,,
+train,ce1a4488cccff387,clip_be18848b,motorcycle,red,down,gray,black,1,,,,,,,,,,,done,"[523, 284, 610, 425]",,,
+train,6a6c3e2746ee9727,clip_be18848b,motorcycle,red,down,brown,red,1,,,,,,,,,,,done,"[641, 141, 712, 249]",,,
+train,483acf19e83ac57a,clip_be18848b,motorcycle,black,down,black,black,2,unknown,white,,,,,,,,,done,"[702, 528, 823, 693]",,,
+train,a645fea9e519efbd,clip_be18848b,motorcycle,black,down,black,silver,1,,,,,,,,,,,done,"[591, 165, 671, 288]",,,
+train,05b4649b95826220,clip_be18848b,motorcycle,black,down,blue,black,1,,,,,,,,,,,done,"[699, 244, 792, 390]",,,
+train,88d4a6da825f0590,clip_be18848b,motorcycle,blue,down,green,red,2,red,green,,,,,,,,,done,"[673, 506, 791, 693]",,,
+train,d00c8554d31d145f,clip_be18848b,motorcycle,black,down,other,gray,1,,,,,,,,,,,done,"[754, 673, 915, 862]",,,
+train,5615e466a44ad41c,clip_be18848b,motorcycle,black,ltr,blue,black,2,black,no_helmet,,,,,,,,,done,"[855, 332, 948, 452]",,,
+train,14028c4909319166,clip_be18848b,motorcycle,red,down,gray,gray,2,black,gray,,,,,,,,,done,"[624, 322, 716, 460]",,,
+train,c8a4e8f2b0b224bb,clip_be18848b,motorcycle,black,down,black,black,2,brown,white,,,,,,,,,done,"[631, 214, 714, 343]",,,
+train,d734b5ebae47a05a,clip_be18848b,motorcycle,black,down,green,black,1,,,,,,,,,,,done,"[501, 406, 606, 577]",,,
+train,2f10cf0f0c5b4b50,clip_be18848b,motorcycle,black,down,gray,green,1,,,,,,,,,,,done,"[733, 400, 829, 538]",,,
+train,484bcac35c7d055f,clip_be18848b,motorcycle,blue,down,white,blue,1,,,,,,,,,,,done,"[599, 164, 679, 292]",,,
+train,986a0609d46872a0,clip_be18848b,motorcycle,blue,down,black,red,2,red,yellow,,,,,,,,,done,"[536, 171, 618, 298]",,,
+train,e7f3a97e60bc07ac,clip_be18848b,motorcycle,silver,down,gray,black,1,,,,,,,,,,,done,"[582, 54, 660, 174]",,,
+train,1cc31a3b05ed7184,clip_be18848b,motorcycle,brown,ltr,gray,black,1,,,,,,,,,,,done,"[824, 635, 943, 809]",,,
+train,96c9c9dcf07e1f6c,clip_be18848b,motorcycle,silver,down,blue,blue,1,,,,,,,,,,,done,"[635, 272, 729, 416]",,,
+train,d4f7ecd0d4490540,clip_be18848b,motorcycle,black,down,white,black,1,,,,,,,,,,,done,"[590, 278, 686, 412]",,,
+train,24abd98d6d0dfdd7,clip_be18848b,motorcycle,blue,ltr,white,white,1,,,,,,,,,,,done,"[899, 681, 987, 855]",,,
+train,639c4b4a7bda5e06,clip_be18848b,motorcycle,red,ltr,black,white,1,,,,,,,,,,,done,"[650, 226, 721, 356]",,,
+train,808778d0069a7564,clip_be18848b,motorcycle,gray,down,green,green,1,,,,,,,,,,,done,"[588, 273, 678, 399]",,,
+train,5a77af5c4f14e1f9,clip_be18848b,motorcycle,red,down,gray,silver,1,,,,,,,,,,,done,"[506, 164, 580, 278]",,,
+train,026663a9e757bfc9,clip_be18848b,motorcycle,red,down,blue,white,1,,,,,,,,,,,done,"[726, 450, 807, 578]",,,
+train,6cef1a7197a02675,clip_be18848b,motorcycle,red,down,gray,white,1,,,,,,,,,,,done,"[580, 245, 665, 376]",,,
+train,a3e129291adae379,clip_be18848b,motorcycle,black,ltr,blue,blue,2,black,blue,,,,,,,,,done,"[922, 405, 1030, 536]",,,
+train,cf91cad2506909d8,clip_be18848b,motorcycle,blue,down,black,black,1,,,,,,,,,,,done,"[713, 408, 817, 568]",,,
+train,e8dd8d95ae400f01,clip_be18848b,motorcycle,black,ltr,black,blue,2,white,green,,,,,,,,,done,"[810, 369, 915, 505]",,,
+train,8f8d3782f0380cd9,clip_be18848b,motorcycle,red,down,red,black,1,,,,,,,,,,,done,"[810, 711, 916, 873]",,,
+train,f5f1341bfcbfc1e1,clip_be18848b,motorcycle,black,down,green,green,1,,,,,,,,,,,done,"[514, 167, 596, 294]",,,
+train,0418e12e9bb0a383,clip_be18848b,motorcycle,black,ltr,black,black,2,white,white,,,,,,,,,done,"[734, 339, 811, 471]",,,
+train,0edd40e792c53d88,clip_be18848b,motorcycle,black,down,blue,red,1,,,,,,,,,,,done,"[605, 383, 689, 523]",,,
+train,c3c7c927e55b05da,clip_be18848b,motorcycle,white,down,white,white,1,,,,,,,,,,,done,"[643, 266, 722, 389]",,,
+train,f3e02a7fd6b0b2b5,clip_be18848b,motorcycle,red,down,green,green,1,,,,,,,,,,,done,"[724, 665, 842, 855]",,,
+train,205a2e2b5b447b9e,clip_be18848b,motorcycle,red,down,white,red,1,,,,,,,,,,,done,"[748, 832, 843, 1004]",,,
+train,a8411a29b3f296ac,clip_be18848b,motorcycle,black,down,white,black,1,,,,,,,,,,,done,"[541, 285, 621, 422]",,,
+train,fde42f8445864c78,clip_be18848b,motorcycle,white,down,gray,other,1,,,,,,,,,,,done,"[829, 598, 914, 733]",,,
+train,7f72c20af62d640b,clip_be18848b,motorcycle,white,ltr,green,green,1,,,,,,,,,,,done,"[654, 30, 723, 144]",,,
+train,cb3e2f921041f54a,clip_be18848b,motorcycle,black,down,yellow,red,1,,,,,,,,,,,done,"[653, 433, 760, 569]",,,
+train,8a25e6ff9a7dea7a,clip_be18848b,motorcycle,black,ltr,white,silver,2,black,black,,,,,,,,,done,"[808, 466, 910, 607]",,,
+train,fa1c3ea6ecf01849,clip_be18848b,car,white,down,,,,,,,,,,,,,,done,"[547, 230, 933, 598]",,,
+train,e6a27d7280fd7a97,clip_be18848b,motorcycle,blue,ltr,yellow,yellow,1,,,,,,,,,,,done,"[522, 356, 622, 506]",,,
+train,f2f4cec661aa884d,clip_be18848b,motorcycle,blue,down,other,yellow,2,unknown,blue,,,,,,,,,done,"[797, 1015, 963, 1272]",,,
+train,e5cad43b7148a998,clip_be18848b,motorcycle,white,down,white,unknown,1,,,,,,,,,,,done,"[593, 655, 688, 806]",,,
+train,ce7d68b7b01b767f,clip_be18848b,motorcycle,blue,down,black,black,1,,,,,,,,,,,done,"[703, 715, 852, 970]",,,
+train,4443a2a61a40a22a,clip_be18848b,motorcycle,black,ltr,gray,unknown,2,yellow,orange,,,,,,,,,done,"[656, 454, 748, 612]",,,
+train,380c639efcc1263d,clip_be18848b,motorcycle,red,down,gray,white,2,black,gray,,,,,,,,,done,"[425, 221, 517, 359]",,,
+train,333d1a54acac1e30,clip_be18848b,motorcycle,white,ltr,blue,black,1,,,,,,,,,,,done,"[758, 643, 860, 810]",,,
+train,f3e6f93626ecf176,clip_be18848b,motorcycle,black,down,black,blue,1,,,,,,,,,,,done,"[496, 264, 578, 394]",,,
+train,b7e554c1e6632a70,clip_e891d3ba,motorcycle,black,up,unknown,black,1,,,,,,,,,,,done,"[339, 280, 434, 423]",,,
+train,a284e0589f776fbf,clip_e891d3ba,car,blue,up,,,,,,,,,,,,,,done,"[162, 111, 341, 243]",,,
+train,84112865752a5d49,clip_e891d3ba,motorcycle,black,up,gray,black,1,,,,,,,,,,,done,"[370, 277, 460, 424]",,,
+train,7d843492f94b68d6,clip_e891d3ba,car,black,up,,,,,,,,,,,,,,done,"[17, 100, 133, 222]",,,
+train,6ae60c88bd732a9c,clip_e891d3ba,bus,green,up,,,,,,,,,,,,,,done,"[72, 17, 299, 401]",,,
+train,d4e2747520d644d3,clip_e891d3ba,motorcycle,unknown,up,red,black,1,,,,,,,,,,,done,"[313, 255, 387, 360]",,,
+train,6c48cd0b8b0bd3db,clip_e891d3ba,motorcycle,unknown,up,black,black,2,unknown,black,,,,,,,,,done,"[372, 228, 438, 301]",,,
+train,e1a9615a3e7b479d,clip_e891d3ba,motorcycle,unknown,up,blue,black,1,,,,,,,,,,,done,"[386, 341, 487, 465]",,,
+train,3363a26333c5a973,clip_e891d3ba,motorcycle,unknown,up,blue,blue,1,,,,,,,,,,,done,"[385, 163, 453, 239]",,,
+train,2099041ec284391b,clip_e891d3ba,car,white,up,,,,,,,,,,,,,,done,"[26, 167, 190, 332]",,,
+train,b05d388cb2b0ec0d,clip_e891d3ba,motorcycle,unknown,up,gray,black,1,,,,,,,,,,,done,"[440, 241, 525, 358]",,,
+train,92d2a8d3454a513d,clip_e891d3ba,motorcycle,blue,up,gray,black,1,,,,,,,,,,,done,"[37, 358, 231, 477]",,,
+train,e05e0f756be70e66,clip_e891d3ba,motorcycle,unknown,up,black,black,2,other,black,,,,,,,,,done,"[390, 308, 485, 409]",,,
+train,b750506ba6a44a8f,clip_e891d3ba,motorcycle,unknown,up,other,white,1,,,,,,,,,,,done,"[427, 267, 512, 397]",,,
+train,8291fd546ade7998,clip_e891d3ba,car,blue,up,,,,,,,,,,,,,,done,"[188, 155, 434, 350]",,,
+train,6cd25dc726322cb7,clip_e891d3ba,motorcycle,unknown,up,blue,green,2,black,green,,,,,,,,,done,"[455, 253, 521, 345]",,,
+train,b3f00df101cf768f,clip_e891d3ba,motorcycle,unknown,up,brown,black,1,,,,,,,,,,,done,"[343, 270, 447, 461]",,,
+train,f7760038cd83a623,clip_e891d3ba,motorcycle,unknown,up,black,black,1,,,,,,,,,,,done,"[438, 138, 509, 223]",,,
+train,e91c1401b509020c,clip_e891d3ba,motorcycle,unknown,up,red,black,2,gray,green,,,,,,,,,done,"[250, 286, 374, 431]",,,
+train,13381c9a8449fc90,clip_e891d3ba,motorcycle,unknown,up,gray,white,1,,,,,,,,,,,done,"[467, 223, 536, 324]",,,
+train,84dca8f763a24459,clip_e891d3ba,motorcycle,unknown,up,black,blue,2,other,blue,,,,,,,,,done,"[246, 285, 351, 421]",,,
+train,e555fa5affdbe45d,clip_e891d3ba,bus,green,up,,,,,,,,,,,,,,done,"[31, 3, 349, 470]",,,
+train,18879ae5ac950c6e,clip_e891d3ba,motorcycle,unknown,up,blue,white,1,,,,,,,,,,,done,"[526, 148, 624, 337]",,,
+train,23cad438e6bcfa77,clip_e891d3ba,bus,blue,up,,,,,,,,,,,,,,done,"[48, 7, 203, 282]",,,
+train,fc443770a09c14fa,clip_e891d3ba,car,red,up,,,,,,,,,,,,,,done,"[32, 224, 185, 431]",,,
+train,e15adf04945d5872,clip_e891d3ba,motorcycle,unknown,up,red,yellow,1,,,,,,,,,,,done,"[490, 287, 549, 378]",,,
+train,a0d21e368e811288,clip_e891d3ba,car,black,up,,,,,,,,,,,,,,done,"[28, 161, 144, 320]",,,
+train,9a07e95cc7f3d85e,MVI_20011,car,brown,up,,,,,,,,,,,,,,done,"[852,167,944,230]",11,45,1.76
+train,d69a635e94838494,MVI_20011,car,green,down,,,,,,,,,,,,,,done,"[605,359,752,526]",5,145,5.76
+train,8dd986b126f861fc,MVI_20011,car,white,down,,,,,,,,,,,,,,done,"[605,347,760,525]",14,235,9.36
+train,b50d927be704c44f,MVI_20011,car,black,down,,,,,,,,,,,,,,done,"[567,21,593,45]",50,602,24.04
+train,bcee431342c81696,MVI_20011,car,white,up,,,,,,,,,,,,,,done,"[836,212,939,282]",13,76,3.0
+train,c7f9c7f90ca337a5,MVI_20011,car,silver,up,,,,,,,,,,,,,,done,"[855,174,946,233]",20,141,5.6
+train,65a7c7cf8ec72d2a,MVI_20011,car,black,down,,,,,,,,,,,,,,done,"[809,318,943,504]",15,233,9.28
+train,b4b16ccb1f7eff9f,MVI_20011,car,gray,down,,,,,,,,,,,,,,done,"[687,319,900,526]",26,439,17.52
+train,46d6429e1adc622a,MVI_20011,car,white,up,,,,,,,,,,,,,,done,"[854,113,929,178]",49,558,22.28
+train,bdb46f198ece1b01,MVI_20011,car,silver,down,,,,,,,,,,,,,,done,"[537,342,696,530]",22,403,16.08
+train,c26bbcb7a022367d,MVI_20011,car,white,down,,,,,,,,,,,,,,done,"[752,308,923,485]",23,374,14.92
+train,572f3efaab1ebbb7,MVI_20011,car,silver,down,,,,,,,,,,,,,,done,"[600,360,741,530]",2,65,2.56
+train,2c3c425e305332dc,MVI_20011,car,brown,down,,,,,,,,,,,,,,done,"[571,375,747,531]",33,559,22.32
+train,aa94fa72d73cc11d,MVI_20011,car,white,down,,,,,,,,,,,,,,done,"[571,338,724,523]",30,499,19.92
+train,0bc08f9ad40318db,MVI_20011,car,black,up,,,,,,,,,,,,,,done,"[848,132,929,193]",34,381,15.2
+train,7f288e6873ad4442,MVI_20011,car,other,down,,,,,,,,,,,,,,done,"[781,330,948,501]",36,534,21.32
+train,b45077919a47d089,MVI_20011,car,white,down,,,,,,,,,,,,,,done,"[772,335,942,498]",8,145,5.76
+train,b1c8168b03c1efc1,MVI_20011,car,red,down,,,,,,,,,,,,,,done,"[577,358,728,532]",9,193,7.68
+train,948a9727d325a7f3,MVI_20011,car,blue,down,,,,,,,,,,,,,,done,"[768,316,921,467]",27,409,16.32
+train,2a44095839a9db9b,MVI_20011,car,white,up,,,,,,,,,,,,,,done,"[846,139,946,219]",17,103,4.08
+train,9af233ff88b09133,MVI_20011,car,silver,down,,,,,,,,,,,,,,done,"[555,343,694,526]",3,99,3.92
+train,af2602b601a2e10d,MVI_20011,car,white,up,,,,,,,,,,,,,,done,"[875,106,953,159]",53,649,25.92
+train,f6c491cae53a89fe,MVI_20011,car,black,down,,,,,,,,,,,,,,done,"[593,379,753,540]",1,1,0.0
+train,4311489a58f2b5a2,MVI_20011,car,orange,up,,,,,,,,,,,,,,done,"[873,119,947,170]",38,410,16.36
+train,468657dd6be46f8f,MVI_20011,car,blue,up,,,,,,,,,,,,,,done,"[867,120,943,181]",41,448,17.88
+train,b39a6c4c451bbaf4,MVI_20011,car,orange,up,,,,,,,,,,,,,,done,"[872,152,945,204]",12,70,2.76
+train,bf5db3fd1212ad90,MVI_20012,car,gray,down,,,,,,,,,,,,,,done,"[592,348,751,529]",32,673,26.88
+train,6ac1e6305cb5b493,MVI_20012,car,other,down,,,,,,,,,,,,,,done,"[781,317,948,482]",27,514,20.52
+train,d53930d465792947,MVI_20012,car,orange,up,,,,,,,,,,,,,,done,"[859,130,947,199]",33,435,17.36
+train,5b8718cefd2aa1d7,MVI_20012,car,orange,up,,,,,,,,,,,,,,done,"[872,136,949,198]",30,369,14.72
+train,975e008d867421a4,MVI_20012,car,gray,down,,,,,,,,,,,,,,done,"[777,339,949,514]",13,246,9.8
+train,58499a632e44369c,MVI_20012,car,white,up,,,,,,,,,,,,,,done,"[868,83,942,131]",34,483,19.28
+train,ce4819919d655d12,MVI_20012,car,white,ltr,,,,,,,,,,,,,,done,"[444,30,486,57]",36,655,26.16
+train,e4f08d802ae49254,MVI_20012,car,silver,down,,,,,,,,,,,,,,done,"[764,287,934,468]",35,679,27.12
+train,48b8f9b9e90579c2,MVI_20012,car,black,down,,,,,,,,,,,,,,done,"[758,287,943,454]",7,115,4.56
+train,230a5cedb3f1a567,MVI_20012,car,silver,up,,,,,,,,,,,,,,done,"[852,120,944,182]",39,520,20.76
+train,84295684ea2a7497,MVI_20012,car,red,down,,,,,,,,,,,,,,done,"[602,362,752,532]",11,205,8.16
+train,16082b4a6a85bd40,MVI_20012,car,silver,down,,,,,,,,,,,,,,done,"[706,324,906,505]",38,757,30.24
+train,b0f6f1d12fcbbf5a,MVI_20012,car,black,up,,,,,,,,,,,,,,done,"[866,123,949,180]",17,151,6.0
+train,f76e323c6402b0c0,MVI_20012,car,white,up,,,,,,,,,,,,,,done,"[819,84,889,124]",8,1,0.0
+train,4b48a8e20a9bf7f7,MVI_20012,car,white,up,,,,,,,,,,,,,,done,"[858,114,944,179]",23,251,10.0
+train,bc1f57e0c0711157,MVI_20012,car,black,down,,,,,,,,,,,,,,done,"[508,360,663,531]",1,19,0.72
+train,268af2b2a8411aee,MVI_20012,car,white,down,,,,,,,,,,,,,,done,"[772,250,949,457]",28,544,21.72
+train,88fe6bd70f71f0c0,MVI_20012,car,black,down,,,,,,,,,,,,,,done,"[779,335,946,507]",6,90,3.56
+train,1820d3f9ad2de26c,MVI_20012,car,white,down,,,,,,,,,,,,,,done,"[573,355,724,530]",15,447,17.84
+train,25cde398629db60e,MVI_20012,car,red,down,,,,,,,,,,,,,,done,"[603,359,777,532]",31,613,24.48
+train,2dba2a81c4d24737,MVI_20012,car,black,up,,,,,,,,,,,,,,done,"[839,164,949,257]",26,303,12.08
+train,d9345142409609b6,MVI_20012,car,black,up,,,,,,,,,,,,,,done,"[820,165,932,251]",37,497,19.84
+train,f93a7e5beb4210c2,MVI_20012,car,white,up,,,,,,,,,,,,,,done,"[823,184,944,258]",16,96,3.8
+train,1b51498f725a1eb0,MVI_20012,car,white,down,,,,,,,,,,,,,,done,"[588,312,766,530]",14,413,16.48
+train,e1646c1fa103d115,MVI_20012,car,brown,down,,,,,,,,,,,,,,done,"[747,269,918,462]",18,343,13.68
+train,485c2e68efb7ff51,MVI_20012,car,red,down,,,,,,,,,,,,,,done,"[609,362,774,528]",24,535,21.36
+train,27f3aebaea5d6777,MVI_20032,car,white,down,,,,,,,,,,,,,,done,"[252,198,323,273]",4,437,17.44
+train,cda6ca4e8ad9bd4e,MVI_20032,car,orange,up,,,,,,,,,,,,,,done,"[741,294,858,386]",1,1,0.0
+train,7647cce6e810e753,MVI_20032,car,black,down,,,,,,,,,,,,,,done,"[310,371,438,514]",3,81,3.2
+train,d442b1ee937f8cc3,MVI_20032,car,red,down,,,,,,,,,,,,,,done,"[267,377,402,533]",5,337,13.44
+train,5901c1683e666d7f,MVI_20032,car,black,up,,,,,,,,,,,,,,done,"[804,331,945,446]",8,357,14.24
+train,40d4c333fa55f94c,MVI_20032,car,other,ltr,,,,,,,,,,,,,,done,"[292,109,364,148]",6,279,11.12
+train,236bf186161fcd57,MVI_20032,car,black,up,,,,,,,,,,,,,,done,"[635,165,699,211]",2,2,0.04
+train,f1212656526807d5,MVI_20032,car,black,up,,,,,,,,,,,,,,done,"[781,317,945,431]",7,325,12.96
+train,71f7e81b6431a82c,MVI_20032,car,white,up,,,,,,,,,,,,,,done,"[786,314,939,438]",9,429,17.12
+train,a185c58f00bfc1c2,MVI_39821,car,black,up,,,,,,,,,,,,,,done,"[800,178,921,237]",7,145,5.76
+train,797d91c9b6a53597,MVI_39821,car,orange,down,,,,,,,,,,,,,,done,"[727,230,882,323]",2,57,2.24
+train,2cbcb3ef340ebfe0,MVI_39821,car,other,down,,,,,,,,,,,,,,done,"[578,274,748,368]",28,880,35.16
+train,c64dd542f7f636c8,MVI_39821,car,other,down,,,,,,,,,,,,,,done,"[639,332,876,481]",6,218,8.68
+train,0c71fbe3fcd71ebf,MVI_39821,car,white,up,,,,,,,,,,,,,,done,"[806,193,920,242]",32,836,33.4
+train,cd0ec753f1332ca5,MVI_39821,car,orange,up,,,,,,,,,,,,,,done,"[809,213,943,267]",15,467,18.64
+train,c36057222d54c8c8,MVI_39821,car,brown,down,,,,,,,,,,,,,,done,"[679,272,884,401]",9,295,11.76
+train,56cc04474d4709f6,MVI_39821,car,silver,down,,,,,,,,,,,,,,done,"[723,283,858,379]",14,518,20.68
+train,15809aa9c8b8124d,MVI_39821,car,black,down,,,,,,,,,,,,,,done,"[698,246,915,395]",3,32,1.24
+train,582797696dc4ab22,MVI_39821,car,gray,down,,,,,,,,,,,,,,done,"[411,177,507,250]",31,879,35.12
+train,3671846d6298e29a,MVI_39821,car,black,down,,,,,,,,,,,,,,done,"[710,292,907,411]",16,596,23.8
+train,3f2a809040616590,MVI_39821,car,silver,up,,,,,,,,,,,,,,done,"[699,180,797,224]",18,527,21.04
+train,4562c8af45bafc10,MVI_39821,car,other,up,,,,,,,,,,,,,,done,"[796,213,939,275]",27,741,29.6
+train,fc8fd43612a6beb5,MVI_39821,car,white,up,,,,,,,,,,,,,,done,"[772,172,909,247]",10,215,8.56
+train,5a2e1507eddcc4d8,MVI_39821,car,gray,down,,,,,,,,,,,,,,done,"[719,254,890,348]",11,328,13.08
+train,2bee847ef0fac9e3,MVI_39821,car,white,down,,,,,,,,,,,,,,done,"[677,289,898,412]",25,849,33.92
+train,c056a33d47cab325,MVI_39821,car,silver,down,,,,,,,,,,,,,,done,"[737,237,932,355]",23,715,28.56
+train,7cd8bed41a520cba,MVI_39821,car,black,down,,,,,,,,,,,,,,done,"[698,275,900,395]",1,83,3.28
+train,27d9fc986f3d3db8,MVI_39821,car,other,up,,,,,,,,,,,,,,done,"[877,208,960,258]",34,880,35.16
+train,3e03a182fa27fd68,MVI_39821,car,silver,up,,,,,,,,,,,,,,done,"[779,221,923,291]",33,873,34.88
+train,4640074cd941e035,MVI_39821,car,black,down,,,,,,,,,,,,,,done,"[693,263,895,401]",4,165,6.56
+train,33d0123b0e8e0bb8,MVI_39821,car,other,down,,,,,,,,,,,,,,done,"[704,286,890,391]",19,637,25.44
+train,5f2810c2111a8b3b,MVI_39821,car,other,up,,,,,,,,,,,,,,done,"[785,202,912,258]",12,327,13.04
+train,dd84e1bc7d627eae,MVI_39821,car,black,up,,,,,,,,,,,,,,done,"[781,209,923,263]",26,707,28.24
+train,5ae30ca248ae4d37,MVI_39821,car,gray,up,,,,,,,,,,,,,,done,"[789,204,925,257]",30,787,31.44
+train,db5313f8df382bb0,MVI_39821,car,white,up,,,,,,,,,,,,,,done,"[810,234,947,302]",22,622,24.84
+train,d91a67365519e583,MVI_39821,car,other,down,,,,,,,,,,,,,,done,"[714,293,905,405]",21,718,28.68
+train,1b37c30be36a81f2,MVI_40131,car,white,down,,,,,,,,,,,,,,done,"[741,443,924,535]",67,1644,65.72
+train,68219ca5506927ff,MVI_40131,car,other,down,,,,,,,,,,,,,,done,"[25,382,188,530]",25,616,24.6
+train,37cb3af64135ab38,MVI_40131,car,blue,down,,,,,,,,,,,,,,done,"[299,372,431,513]",26,551,22.0
+train,b065dbf7f2c0815c,MVI_40131,car,white,up,,,,,,,,,,,,,,done,"[801,320,947,440]",56,1407,56.24
+train,c0b3fbed97ca6b6d,MVI_40131,car,brown,up,,,,,,,,,,,,,,done,"[762,364,932,517]",57,1446,57.8
+train,4983ba284debc93f,MVI_40131,car,black,up,,,,,,,,,,,,,,done,"[582,375,740,525]",55,1401,56.0
+train,d7f086e42c2c7d9d,MVI_40131,car,white,up,,,,,,,,,,,,,,done,"[779,319,940,439]",60,1527,61.04
+train,c4e3bd9eeab2c3f5,MVI_40131,car,white,up,,,,,,,,,,,,,,done,"[565,361,722,523]",52,1292,51.64
+train,674891c60f26a66f,MVI_40131,car,white,down,,,,,,,,,,,,,,done,"[28,372,224,526]",40,1155,46.16
+train,631f6798fc2ed6a0,MVI_40131,car,black,down,,,,,,,,,,,,,,done,"[222,379,380,532]",36,918,36.68
+train,96017abf99a1120f,MVI_40131,car,red,down,,,,,,,,,,,,,,done,"[51,356,245,533]",7,126,5.0
+train,5750721a4ac27a1f,MVI_40131,car,gray,up,,,,,,,,,,,,,,done,"[750,352,922,487]",49,1192,47.64
+train,f11c221b33944932,MVI_40131,car,black,up,,,,,,,,,,,,,,done,"[571,401,737,534]",48,1176,47.0
+train,4153574a6ac1197f,MVI_40131,car,black,down,,,,,,,,,,,,,,done,"[236,380,386,528]",15,292,11.64
+train,54fa267b3e261d84,MVI_40131,car,black,up,,,,,,,,,,,,,,done,"[755,391,938,521]",14,128,5.08
+train,3d5f5d4f7f5291ea,MVI_40131,car,white,down,,,,,,,,,,,,,,done,"[267,380,399,528]",31,655,26.16
+train,261de5077e4221a3,MVI_40131,car,other,down,,,,,,,,,,,,,,done,"[274,381,417,529]",28,606,24.2
+train,3ca2126af984c8a8,MVI_40131,car,black,down,,,,,,,,,,,,,,done,"[91,368,252,515]",1,471,18.8
+train,8ed6eefbf3ed70fb,MVI_40131,car,black,down,,,,,,,,,,,,,,done,"[87,326,270,519]",38,991,39.6
+train,f301e0ce8e2b75f1,MVI_40131,car,white,down,,,,,,,,,,,,,,done,"[34,380,218,528]",37,1115,44.56
+train,8a0a801c6e6ca815,MVI_40131,car,black,up,,,,,,,,,,,,,,done,"[626,384,784,533]",24,301,12.0
+train,8ad98f8d83ee2162,MVI_40131,car,white,down,,,,,,,,,,,,,,done,"[271,366,429,532]",45,1291,51.6
+train,d3af093a59ec3587,MVI_40131,car,black,down,,,,,,,,,,,,,,done,"[216,382,386,528]",18,338,13.48
+train,da0438c11045fb5a,MVI_40131,car,white,down,,,,,,,,,,,,,,done,"[13,282,192,496]",5,17,0.64
+train,1dd70bf6caead0bb,MVI_40131,car,white,up,,,,,,,,,,,,,,done,"[771,309,945,458]",63,1580,63.16
+train,f791bb455738cf66,MVI_40131,car,black,up,,,,,,,,,,,,,,done,"[594,380,728,510]",21,241,9.6
+train,106815fbe91db1fe,MVI_40131,car,other,up,,,,,,,,,,,,,,done,"[745,374,921,520]",46,1142,45.64
+train,0311d802f535666a,MVI_40131,car,black,down,,,,,,,,,,,,,,done,"[266,353,435,535]",33,760,30.36
+train,112b6a7bbc2b4c60,MVI_40204,car,white,down,,,,,,,,,,,,,,done,"[582,375,809,534]",136,1067,42.64
+train,70700bd859214504,MVI_40204,car,black,up,,,,,,,,,,,,,,done,"[779,188,932,265]",46,248,9.88
+train,ce18ca28967bec25,MVI_40204,car,black,down,,,,,,,,,,,,,,done,"[699,312,926,449]",95,750,29.96
+train,dc74a811284201b0,MVI_40204,car,blue,down,,,,,,,,,,,,,,done,"[758,330,935,486]",33,304,12.12
+train,e9dbf897ba3da9f2,MVI_40204,car,black,down,,,,,,,,,,,,,,done,"[569,351,775,495]",158,1225,48.96
+train,2dad8f3dc87e6794,MVI_40204,car,gray,up,,,,,,,,,,,,,,done,"[836,131,944,195]",40,207,8.24
+train,e26da17deada1a37,MVI_40204,car,black,down,,,,,,,,,,,,,,done,"[153,56,187,84]",172,1218,48.68
+train,7c1a4cc30cdc65c1,MVI_40204,car,red,down,,,,,,,,,,,,,,done,"[324,383,495,526]",16,124,4.92
+train,66bc847e8a461809,MVI_40204,car,silver,down,,,,,,,,,,,,,,done,"[680,285,930,450]",70,555,22.16
+train,9bde4cc4eb2ca47c,MVI_40204,car,orange,up,,,,,,,,,,,,,,done,"[821,192,941,257]",88,581,23.2
+train,28d26dd03921467e,MVI_40204,car,other,up,,,,,,,,,,,,,,done,"[819,114,929,166]",28,121,4.8
+train,1c12c2a164522ad6,MVI_40204,car,white,up,,,,,,,,,,,,,,done,"[816,142,933,192]",174,1191,47.6
+train,1446362fb48b923e,MVI_40204,car,black,up,,,,,,,,,,,,,,done,"[839,120,949,172]",133,888,35.48
+train,90679e5de1d97c8c,MVI_40204,car,red,ltr,,,,,,,,,,,,,,done,"[449,374,650,530]",89,742,29.64
+train,9b76958c0ad69e79,MVI_40204,car,black,up,,,,,,,,,,,,,,done,"[745,151,886,218]",119,784,31.32
+train,2be5d9f7ad9f879e,MVI_40204,car,black,up,,,,,,,,,,,,,,done,"[798,210,933,266]",116,753,30.08
+train,b6b4742ce08948a4,MVI_40204,car,white,down,,,,,,,,,,,,,,done,"[121,64,164,107]",171,1221,48.8
+train,b8df56193c7b1387,MVI_40204,car,white,up,,,,,,,,,,,,,,done,"[815,126,924,180]",110,736,29.4
+train,63b42059804772ff,MVI_40204,car,gray,down,,,,,,,,,,,,,,done,"[94,378,243,526]",146,1054,42.12
+train,314e9d15ea28fd80,MVI_40204,car,silver,down,,,,,,,,,,,,,,done,"[727,323,946,463]",118,910,36.36
+train,9dc9385b29091d67,MVI_40204,car,other,up,,,,,,,,,,,,,,done,"[857,127,953,184]",92,614,24.52
+train,5d7b168005b3d15e,MVI_40204,car,blue,down,,,,,,,,,,,,,,done,"[55,335,208,522]",24,138,5.48
+train,1e56793cb2c299cb,MVI_40204,car,white,up,,,,,,,,,,,,,,done,"[779,197,924,260]",173,1166,46.6
+train,8903ae0e053d767c,MVI_40204,car,silver,up,,,,,,,,,,,,,,done,"[767,189,932,265]",15,18,0.68
+train,c44cb7b1bc378a9b,MVI_40204,car,other,down,,,,,,,,,,,,,,done,"[580,384,802,534]",134,1033,41.28
+train,0d0afb10ba651e6e,MVI_40204,car,black,up,,,,,,,,,,,,,,done,"[829,140,939,193]",127,838,33.48
+train,55874162dfa75b3d,MVI_40204,car,red,down,,,,,,,,,,,,,,done,"[189,381,348,526]",97,743,29.68
+train,986b2f4e8086e1ed,MVI_40204,car,white,down,,,,,,,,,,,,,,done,"[310,333,517,526]",147,1103,44.08
+train,894ffd3f77417fde,MVI_40204,car,gray,down,,,,,,,,,,,,,,done,"[55,353,200,521]",22,94,3.72
+train,8886551016989ea0,MVI_40711,car,black,up,,,,,,,,,,,,,,done,"[810,324,944,416]",45,629,25.12
+train,4cc5152d9990d681,MVI_40711,car,silver,down,,,,,,,,,,,,,,done,"[219,321,310,443]",51,1030,41.16
+train,445fc3e18f7380a9,MVI_40711,car,white,up,,,,,,,,,,,,,,done,"[826,155,887,189]",11,98,3.88
+train,89aa955e5324e398,MVI_40711,car,red,up,,,,,,,,,,,,,,done,"[828,265,941,335]",17,96,3.8
+train,01dd26423ff474a8,MVI_40711,car,black,up,,,,,,,,,,,,,,done,"[807,359,945,467]",19,109,4.32
+train,35a8b89d1bbcc502,MVI_40711,car,white,down,,,,,,,,,,,,,,done,"[16,197,97,254]",22,228,9.08
+train,9cd6a75eb8ce05c7,MVI_40711,car,silver,down,,,,,,,,,,,,,,done,"[15,188,90,243]",36,526,21.0
+train,bae4e7f3cf48e5dc,MVI_40711,car,red,down,,,,,,,,,,,,,,done,"[497,405,603,535]",4,152,6.04
+train,8719ee10109b26ee,MVI_40711,car,white,up,,,,,,,,,,,,,,done,"[826,293,944,362]",32,322,12.84
+train,47b2685acc6d9323,MVI_40711,car,black,down,,,,,,,,,,,,,,done,"[519,407,618,535]",5,210,8.36
+train,d8b11d06d614d745,MVI_40711,car,silver,down,,,,,,,,,,,,,,done,"[13,349,152,502]",37,548,21.88
+train,50880be9d942b30e,MVI_40711,car,gray,up,,,,,,,,,,,,,,done,"[855,202,942,250]",26,263,10.48
+train,ed1efd168784e9ab,MVI_40711,car,silver,down,,,,,,,,,,,,,,done,"[17,338,129,469]",25,347,13.84
+train,bc8bd92825c0c9f2,MVI_40711,car,silver,up,,,,,,,,,,,,,,done,"[635,156,686,189]",6,3,0.08
+train,3b6a470a6ce36faa,MVI_40711,car,blue,down,,,,,,,,,,,,,,done,"[21,385,147,497]",18,166,6.6
+train,33851fd31c0f7325,MVI_40711,car,other,up,,,,,,,,,,,,,,done,"[827,325,942,401]",24,219,8.72
+train,43049e2f6cb0c95a,MVI_40711,car,other,up,,,,,,,,,,,,,,done,"[838,246,943,300]",47,682,27.24
+train,ffa9f0cfc5645c2d,MVI_40711,car,gray,up,,,,,,,,,,,,,,done,"[854,225,945,278]",44,640,25.56
+train,490a0a1871997c61,MVI_40711,car,gray,down,,,,,,,,,,,,,,done,"[15,215,106,270]",10,96,3.8
+train,5365f935e4ffabbd,MVI_40711,car,white,up,,,,,,,,,,,,,,done,"[801,376,934,469]",15,69,2.72
+train,c4a45d0b73c0003a,MVI_40711,car,gray,down,,,,,,,,,,,,,,done,"[16,203,96,252]",34,474,18.92
+train,8cfff609b88c484b,MVI_40711,car,orange,rtl,,,,,,,,,,,,,,done,"[871,167,939,206]",30,308,12.28
+train,cabfbdd2b04e4794,MVI_40902,car,silver,ltr,,,,,,,,,,,,,,done,"[793,116,911,161]",44,531,21.2
+train,b31ec80b957d37cf,MVI_40902,car,blue,ltr,,,,,,,,,,,,,,done,"[503,113,618,158]",19,211,8.4
+train,dd72d4a038194f4e,MVI_40902,car,black,ltr,,,,,,,,,,,,,,done,"[34,142,175,196]",10,61,2.4
+train,934fdf7a0daa9487,MVI_40902,car,black,rtl,,,,,,,,,,,,,,done,"[820,53,906,86]",46,461,18.4
+train,40e43124ed20c7e4,MVI_40902,car,blue,ltr,,,,,,,,,,,,,,done,"[816,114,934,161]",41,481,19.2
+train,aef40a9cbfd01e7a,MVI_40902,car,white,ltr,,,,,,,,,,,,,,done,"[82,127,195,165]",31,311,12.4
+train,d9cb116afeccbbca,MVI_40902,car,white,rtl,,,,,,,,,,,,,,done,"[861,56,945,89]",17,137,5.44
+train,984b74cff0157df3,MVI_40902,car,gray,rtl,,,,,,,,,,,,,,done,"[829,57,924,87]",48,495,19.76
+train,bdbc875a375f4ba8,MVI_40902,car,white,stopped,,,,,,,,,,,,,,done,"[819,68,910,107]",25,661,26.4
+train,e7dd276fc6276378,MVI_40902,car,black,rtl,,,,,,,,,,,,,,done,"[850,57,943,95]",7,22,0.84
+train,fa4518c49933db25,MVI_40902,car,other,ltr,,,,,,,,,,,,,,done,"[804,149,942,205]",2,51,2.0
+train,d25e334dabc15498,MVI_40902,car,red,rtl,,,,,,,,,,,,,,done,"[838,49,913,82]",52,557,22.24
+train,56a0008abd69d881,MVI_40902,car,black,ltr,,,,,,,,,,,,,,done,"[852,142,942,192]",80,891,35.6
+train,64e4873392c446ae,MVI_40902,car,white,ltr,,,,,,,,,,,,,,done,"[151,115,257,160]",12,80,3.16
+train,ae3cd1fc5176ac40,MVI_40902,car,white,rtl,,,,,,,,,,,,,,done,"[785,47,872,81]",9,71,2.8
+train,bba7d37df38ac783,MVI_40902,car,white,rtl,,,,,,,,,,,,,,done,"[553,41,628,79]",83,935,37.36
+train,8ae5213c60dab872,MVI_40902,car,white,rtl,,,,,,,,,,,,,,done,"[861,50,936,83]",16,121,4.8
+test,de563a6c9c68541f,MVI_20051,car,other,down,,,,,,,,,,,,,,done,"[247,378,420,532]",19,517,20.64
+test,72d2bf0c112d915d,MVI_20051,car,brown,down,,,,,,,,,,,,,,done,"[597,63,641,114]",44,906,36.2
+test,4ce1132157f0655d,MVI_20051,bus,white,stopped,,,,,,,,,,,,,,done,"[408,32,531,123]",51,578,23.08
+test,416332d4b5df9234,MVI_20051,car,black,down,,,,,,,,,,,,,,done,"[330,377,480,525]",3,128,5.08
+test,a707d2f636117d19,MVI_20051,car,white,down,,,,,,,,,,,,,,done,"[155,323,357,532]",30,857,34.24
+test,e38c27ba632b0a1c,MVI_20051,car,black,up,,,,,,,,,,,,,,done,"[873,175,960,248]",47,906,36.2
+test,c2acfaf16dd1a61a,MVI_20051,car,gray,down,,,,,,,,,,,,,,done,"[213,391,401,533]",13,401,16.0
+test,0c6d12293855a787,MVI_20051,car,other,down,,,,,,,,,,,,,,done,"[255,391,429,534]",24,678,27.08
+test,0210805f3a59020a,MVI_20051,car,white,down,,,,,,,,,,,,,,done,"[352,330,504,525]",1,34,1.32
+test,543d7e9c2ef3f0de,MVI_20051,car,brown,up,,,,,,,,,,,,,,done,"[858,201,948,274]",21,377,15.04
+test,930d6a34df3ba4be,MVI_20051,car,black,up,,,,,,,,,,,,,,done,"[858,126,947,190]",42,828,33.08
+test,d313027dc1348c57,MVI_20051,car,black,up,,,,,,,,,,,,,,done,"[891,108,960,160]",48,906,36.2
+test,b531062d56b71cb8,MVI_20051,car,black,down,,,,,,,,,,,,,,done,"[325,381,467,533]",5,216,8.6
+test,66e4d82ba4782810,MVI_20051,car,black,up,,,,,,,,,,,,,,done,"[865,120,943,177]",45,859,34.32
+test,9fa2eb2dfd8dea6e,MVI_20051,car,white,down,,,,,,,,,,,,,,done,"[355,359,521,532]",22,612,24.44
+test,8f406234eaa6f3fe,MVI_20051,car,green,down,,,,,,,,,,,,,,done,"[221,367,387,529]",29,810,32.36
+test,9e23bda2833d667c,MVI_20051,car,red,down,,,,,,,,,,,,,,done,"[218,381,372,529]",2,66,2.6
+test,a2a662e845495cf5,MVI_20051,car,silver,up,,,,,,,,,,,,,,done,"[825,244,949,356]",36,736,29.4
+test,b799e4962d771b20,MVI_20051,car,black,up,,,,,,,,,,,,,,done,"[845,155,942,220]",34,726,29.0
+test,a76a3b1d81d2841e,MVI_20051,car,black,down,,,,,,,,,,,,,,done,"[486,371,639,531]",33,834,33.32
+test,956543a5850cbb52,MVI_20051,car,black,down,,,,,,,,,,,,,,done,"[543,61,583,102]",43,906,36.2
+test,eafde05849b89e76,MVI_20051,car,white,down,,,,,,,,,,,,,,done,"[180,372,336,524]",9,301,12.0
+test,f8342f55f3bc5a14,MVI_20051,car,green,down,,,,,,,,,,,,,,done,"[607,352,740,522]",25,630,25.16
+test,57cc5da65dd0abde,MVI_20051,car,other,down,,,,,,,,,,,,,,done,"[360,363,501,507]",11,355,14.16
+test,08a7154daa822909,MVI_20051,car,white,down,,,,,,,,,,,,,,done,"[587,367,711,534]",16,385,15.36
+test,c46ca281aa483cd0,MVI_20051,car,other,down,,,,,,,,,,,,,,done,"[450,81,513,122]",35,834,33.32
+test,bd342a5e1d22ad9a,MVI_20051,car,unknown,down,,,,,,,,,,,,,,done,"[518,98,571,145]",38,905,36.16
+test,9ef33772ef56ee84,MVI_20051,car,white,down,,,,,,,,,,,,,,done,"[535,348,676,517]",26,669,26.72
+test,a3fdd70f00190f3f,MVI_20051,car,orange,up,,,,,,,,,,,,,,done,"[862,179,956,240]",14,228,9.08
+test,0db44afbe0c010b9,MVI_63562,car,black,rtl,,,,,,,,,,,,,,done,"[34,154,170,211]",33,301,12.0
+test,b4477cdcd9757ee0,MVI_63562,car,blue,ltr,,,,,,,,,,,,,,done,"[81,342,289,468]",52,358,14.28
+test,7f36db50691d1228,MVI_63562,car,white,rtl,,,,,,,,,,,,,,done,"[60,181,225,284]",73,626,25.0
+test,514ff218a9305ea4,MVI_63562,car,black,rtl,,,,,,,,,,,,,,done,"[202,130,312,182]",130,1182,47.24
+test,a62f1422ddf8652f,MVI_63562,car,silver,rtl,,,,,,,,,,,,,,done,"[69,152,221,221]",104,928,37.08
+test,59747796425149f1,MVI_63562,car,white,rtl,,,,,,,,,,,,,,done,"[22,167,214,264]",30,251,10.0
+test,a73fbc10c9ff4585,MVI_63562,car,black,rtl,,,,,,,,,,,,,,done,"[69,210,245,290]",12,87,3.44
+test,26d38116c9f05997,MVI_63562,car,white,rtl,,,,,,,,,,,,,,done,"[30,177,212,279]",18,151,6.0
+test,536e74e9e45f5c0a,MVI_63562,car,other,rtl,,,,,,,,,,,,,,done,"[83,199,247,269]",123,1117,44.64
+test,414a3916c32bc54d,MVI_63562,car,white,rtl,,,,,,,,,,,,,,done,"[22,159,177,226]",83,711,28.4
+test,913d05806bb385ec,MVI_63562,car,red,ltr,,,,,,,,,,,,,,done,"[43,332,317,476]",19,101,4.0
+test,c7cd53c40180549e,MVI_63562,car,white,rtl,,,,,,,,,,,,,,done,"[70,180,236,251]",109,1001,40.0
+test,a96b7d297ffdf935,MVI_63562,truck,orange,ltr,,,,,,,,,,,,,,done,"[77,259,362,423]",102,866,34.6
+test,dda7a36afdaead20,MVI_63562,car,black,ltr,,,,,,,,,,,,,,done,"[65,322,317,449]",137,1166,46.6
+test,0cbf6dead53f12a6,MVI_63562,car,black,rtl,,,,,,,,,,,,,,done,"[25,193,209,263]",82,716,28.6
+test,83b98d775d0aac14,MVI_63562,car,black,ltr,,,,,,,,,,,,,,done,"[32,332,264,472]",70,572,22.84
+test,538f68aebe93feca,MVI_63562,car,white,rtl,,,,,,,,,,,,,,done,"[85,196,269,274]",78,672,26.84
+test,d3d77cb1f06e77bd,MVI_63562,car,white,ltr,,,,,,,,,,,,,,done,"[497,368,747,519]",125,1097,43.84
+test,e1c1f62ec2ca4990,MVI_63562,car,red,rtl,,,,,,,,,,,,,,done,"[14,221,213,316]",49,386,15.4
+test,f313d4a934233f2a,MVI_63562,car,black,rtl,,,,,,,,,,,,,,done,"[80,183,247,264]",11,96,3.8
+test,675b3e4eb3d466f0,MVI_63562,car,gray,rtl,,,,,,,,,,,,,,done,"[83,187,269,287]",60,476,19.0
+test,8839ff57196d1df8,MVI_63562,car,white,rtl,,,,,,,,,,,,,,done,"[317,135,469,202]",133,1185,47.36
+test,876df7a7b2db5542,MVI_63562,car,white,rtl,,,,,,,,,,,,,,done,"[32,188,221,266]",40,336,13.4
+test,46fcb032ccf00a3d,MVI_63562,bus,silver,rtl,,,,,,,,,,,,,,done,"[44,126,270,245]",127,1159,46.32
+test,2aa29412c64d5ec0,MVI_63562,car,gray,rtl,,,,,,,,,,,,,,done,"[87,189,245,271]",5,46,1.8
+test,3838a1e2ab172905,MVI_63562,car,black,ltr,,,,,,,,,,,,,,done,"[486,400,750,528]",99,833,33.28
+test,4425c341f04df484,MVI_63562,car,black,ltr,,,,,,,,,,,,,,done,"[481,378,750,534]",95,801,32.0
+test,7079c1d3b09afb08,MVI_63562,car,black,ltr,,,,,,,,,,,,,,done,"[36,368,288,507]",8,12,0.44
+test,7d2b36f97ad7d107,MVI_63562,car,silver,rtl,,,,,,,,,,,,,,done,"[23,182,206,266]",112,1041,41.6
+test,e325262cf600548b,MVI_63562,car,silver,ltr,,,,,,,,,,,,,,done,"[69,289,346,435]",111,961,38.4
+test,88fd97740ff7495d,camera1_offline_1,motorcycle,blue,ltr,blue,blue,1,,,,,,,,,,,done,"[842,421,868,466]",m355,445,14.8
+test,a065d618884a526d,camera1_offline_1,motorcycle,white,rtl,white,black,1,,,,,,,,,,,done,"[3,532,75,584]",m128,199,6.6
+test,5076880e2635313c,camera1_offline_1,motorcycle,blue,ltr,blue,blue,1,,,,,,,,,,,done,"[436,628,508,703]",m89,327,10.867
+test,9415b9d432cd40d5,camera1_offline_1,motorcycle,white,up,black,red,1,,,,,,,,,,,done,"[22,491,54,547]",m488,591,19.667
+test,0637ecb56de0ba16,camera1_offline_1,motorcycle,black,up,green,yellow,1,,,,,,,,,,,done,"[72,416,113,465]",m217,279,9.267
+test,ab2751d3823e7e39,camera1_offline_1,motorcycle,other,rtl,white,white,1,,,,,,,,,,,done,"[394,647,459,703]",m156,281,9.333
+test,6933f78ea8eac1a9,camera1_offline_1,motorcycle,black,down,white,black,1,,,,,,,,,,,done,"[14,411,48,460]",m438,529,17.6
+test,f8b31a08d03748c2,camera1_offline_1,motorcycle,black,up,gray,black,1,,,,,,,,,,,done,"[11,435,65,484]",m260,329,10.933
+test,728ded109f3e7162,camera1_offline_1,motorcycle,blue,rtl,blue,blue,1,,,,,,,,,,,done,"[99,567,182,630]",m432,571,19.0
+test,894dfb5854dc2489,camera1_offline_1,motorcycle,blue,rtl,blue,blue,1,,,,,,,,,,,done,"[293,403,348,440]",m66,579,19.267
+test,048b3c3b844b9e17,camera1_offline_1,motorcycle,white,rtl,green,white,2,,,,,,,,,,,done,"[523,541,586,609]",m447,595,19.8
+test,c33f795d3089ed90,camera1_offline_1,motorcycle,yellow,up,yellow,black,1,,,,,,,,,,,done,"[46,470,81,521]",m365,441,14.667
+test,03ad7a9c19f4c4b1,camera1_offline_1,motorcycle,red,rtl,silver,black,1,,,,,,,,,,,done,"[245,630,325,701]",m95,269,8.933
+test,be3c99dd00b2ef17,camera1_offline_1,motorcycle,black,up,black,no_helmet,1,,,,,,,,,,,done,"[93,429,131,478]",m219,321,10.667
+test,0dfc176e7eba885c,camera1_offline_1,motorcycle,white,up,red,white,1,,,,,,,,,,,done,"[20,447,67,496]",m53,47,1.533
+test,6e2554c4a1bbe2f8,camera1_offline_1,motorcycle,blue,down,green,black,2,white,black,,,,,,,,,done,"[85,393,116,446]",m456,549,18.267
+test,da3ba8c7b5708481,camera1_offline_1,motorcycle,black,ltr,white,black,1,,,,,,,,,,,done,"[52,627,143,709]",m1,69,2.267
+test,a554f7bd391d5e43,camera1_offline_1,motorcycle,silver,ltr,orange,black,1,,,,,,,,,,,done,"[103,565,172,635]",m21,31,1.0
+test,ec10ea460e0b51e6,camera1_offline_1,motorcycle,white,ltr,black,unknown,1,,,,,,,,,,,done,"[720,441,769,495]",m28,61,2.0
+test,e610a267298a91b3,camera1_offline_1,motorcycle,white,down,white,black,1,,,,,,,,,,,done,"[953,490,977,546]",m319,449,14.933
+test,faa0f11e666e69d4,camera1_offline_1,motorcycle,white,ltr,black,unknown,1,,,,,,,,,,,done,"[498,535,594,628]",m246,385,12.8
+test,deb0a1ded73d45cd,camera1_offline_1,motorcycle,black,up,white,black,1,,,,,,,,,,,done,"[29,554,62,619]",m299,365,12.133
+test,ddc436fd94234bbe,camera1_offline_1,motorcycle,black,up,brown,silver,1,,,,,,,,,,,done,"[14,470,53,516]",m486,579,19.267
+test,3e46b55943ad23b6,camera1_offline_1,motorcycle,black,ltr,blue,black,1,,,,,,,,,,,done,"[348,569,413,633]",m207,381,12.667
+test,996d221e221fa9d6,camera1_offline_1,motorcycle,unknown,up,blue,yellow,1,,,,,,,,,,,done,"[75,442,115,489]",m476,581,19.333
+test,53f88d50906cf718,camera1_offline_1,motorcycle,black,down,white,black,2,black,black,,,,,,,,,done,"[86,372,111,407]",m380,469,15.6
+test,12f8851f5db71478,camera1_offline_1,motorcycle,silver,up,red,white,1,,,,,,,,,,,done,"[114,399,151,443]",m40,51,1.667
+test,972f15d771071b01,camera1_offline_1,motorcycle,red,ltr,black,white,1,,,,,,,,,,,done,"[349,502,410,556]",m278,377,12.533
+test,b59813d651d79668,camera1_offline_1,motorcycle,black,ltr,other,red,1,,,,,,,,,,,done,"[6,554,83,614]",m2,131,4.333
+test,4d89fa49c28ab85d,camera1_offline_1,motorcycle,white,down,blue,white,1,,,,,,,,,,,done,"[60,379,101,434]",m349,457,15.2
+test,7bc0c7a3838cb083,camera2_offline_1,motorcycle,black,up,blue,black,1,,,,,,,,,,,done,"[405,404,492,491]",m99,77,2.533
+test,61037d95b2a88621,camera2_offline_1,motorcycle,black,up,orange,black,2,brown,red,,,,,,,,,done,"[369,434,478,526]",m177,121,4.0
+test,d0101cc21b918dfd,camera2_offline_1,motorcycle,white,up,green,white,1,,,,,,,,,,,done,"[537,358,600,425]",m559,449,14.933
+test,ee1ceefd5165cd78,camera2_offline_1,motorcycle,black,up,yellow,white,1,,,,,,,,,,,done,"[408,440,496,528]",m55,49,1.6
+test,668dba55a6e5daa7,camera2_offline_1,motorcycle,black,rtl,other,black,1,,,,,,,,,,,done,"[143,375,213,433]",m345,297,9.867
+test,0f247fdc77ca981b,camera2_offline_1,motorcycle,black,up,silver,black,1,,,,,,,,,,,done,"[583,356,635,410]",m499,409,13.6
+test,decad5a1c513cd4f,camera2_offline_1,motorcycle,white,up,white,black,1,,,,,,,,,,,done,"[419,386,487,456]",m224-f177,177,5.867
+test,735a9415028d79c0,camera2_offline_1,motorcycle,red,up,green,black,1,,,,,,,,,,,done,"[423,419,484,479]",m224-f217,217,7.2
+test,0a0e61e521603255,camera2_offline_1,motorcycle,black,ltr,brown,silver,2,white,black,,,,,,,,,done,"[372,429,449,500]",m224-f275,275,9.133
+test,868c23677922a399,camera2_offline_1,motorcycle,black,up,black,black,1,,,,,,,,,,,done,"[594,353,636,417]",m407,351,11.667
+test,3dbac28cc0e24782,camera2_offline_1,motorcycle,black,up,black,black,1,,,,,,,,,,,done,"[653,331,695,386]",m151,133,4.4
+test,e7ec74f6b44798ab,camera2_offline_1,motorcycle,black,up,white,orange,1,,,,,,,,,,,done,"[361,415,440,477]",m129,91,3.0
+test,7d542a8563c722c6,camera2_offline_1,motorcycle,black,up,green,red,1,,,,,,,,,,,done,"[293,408,387,487]",m141,97,3.2
+test,59a988fc2ecb9506,camera2_offline_1,motorcycle,white,up,blue,unknown,1,,,,,,,,,,,done,"[217,400,303,481]",m50,37,1.2
+test,a9506619ff0cefd7,camera2_offline_1,motorcycle,red,up,black,black,1,,,,,,,,,,,done,"[140,435,240,515]",m379,325,10.8
+test,1edbf9e51a642ea3,camera2_offline_1,motorcycle,white,rtl,red,white,1,,,,,,,,,,,done,"[208,343,273,397]",m23,25,0.8
+test,98deb379b949535c,camera2_offline_1,motorcycle,black,up,black,black,1,,,,,,,,,,,done,"[198,373,308,439]",m370,317,10.533
+test,b820cd2271e35b28,camera2_offline_1,motorcycle,white,rtl,black,white,1,,,,,,,,,,,done,"[313,317,344,359]",m597,471,15.667
+test,bc9bcd7ce86d0345,camera2_offline_1,motorcycle,black,ltr,white,black,1,,,,,,,,,,,done,"[805,493,939,555]",m228,201,6.667
+test,4abcae2a2de76039,camera2_offline_1,motorcycle,black,up,white,black,1,,,,,,,,,,,done,"[647,312,697,367]",m149,121,4.0

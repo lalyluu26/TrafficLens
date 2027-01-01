@@ -1,0 +1,90 @@
+{
+  "vehicle_type": {
+    "valid": 109,
+    "correct": 98,
+    "predicted": 100,
+    "accuracy": 0.8990825688073395,
+    "coverage": 0.9174311926605505,
+    "accuracy_covered": 0.98
+  },
+  "direction": {
+    "valid": 109,
+    "correct": 62,
+    "predicted": 100,
+    "accuracy": 0.5688073394495413,
+    "coverage": 0.9174311926605505,
+    "accuracy_covered": 0.62
+  },
+  "color": {
+    "valid": 107,
+    "correct": 71,
+    "predicted": 98,
+    "accuracy": 0.6635514018691588,
+    "coverage": 0.9158878504672897,
+    "accuracy_covered": 0.7244897959183674
+  },
+  "color_white_silver": {
+    "valid": 107,
+    "correct": 77,
+    "predicted": 98,
+    "accuracy": 0.719626168224299,
+    "coverage": 0.9158878504672897,
+    "accuracy_covered": 0.7857142857142857
+  },
+  "riders": {
+    "valid": 50,
+    "correct": 38,
+    "predicted": 46,
+    "accuracy": 0.76,
+    "coverage": 0.92,
+    "accuracy_covered": 0.8260869565217391
+  },
+  "shirt_color": {
+    "valid": 54,
+    "correct": 30,
+    "predicted": 48,
+    "accuracy": 0.5555555555555556,
+    "coverage": 0.8888888888888888,
+    "accuracy_covered": 0.625
+  },
+  "shirt_color_1": {
+    "valid": 50,
+    "correct": 28,
+    "predicted": 46,
+    "accuracy": 0.56,
+    "coverage": 0.92,
+    "accuracy_covered": 0.6086956521739131
+  },
+  "shirt_color_2": {
+    "valid": 4,
+    "correct": 2,
+    "predicted": 2,
+    "accuracy": 0.5,
+    "coverage": 0.5,
+    "accuracy_covered": 1.0
+  },
+  "helmet_color": {
+    "valid": 50,
+    "correct": 31,
+    "predicted": 44,
+    "accuracy": 0.62,
+    "coverage": 0.88,
+    "accuracy_covered": 0.7045454545454546
+  },
+  "helmet_color_1": {
+    "valid": 46,
+    "correct": 30,
+    "predicted": 42,
+    "accuracy": 0.6521739130434783,
+    "coverage": 0.9130434782608695,
+    "accuracy_covered": 0.7142857142857143
+  },
+  "helmet_color_2": {
+    "valid": 4,
+    "correct": 1,
+    "predicted": 2,
+    "accuracy": 0.25,
+    "coverage": 0.5,
+    "accuracy_covered": 0.5
+  }
+}

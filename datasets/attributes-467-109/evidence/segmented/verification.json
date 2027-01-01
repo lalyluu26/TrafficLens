@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "train": 467,
+  "test": 109,
+  "matched": 100,
+  "train_test_video_disjoint": true,
+  "geometry_replayed": true,
+  "training_selection_replayed": true,
+  "refit": true,
+  "independent_color_scoring": true,
+  "hashes": {
+    "frozen.json": "7945412840934c862bbe22ca58397ef18a41b71490540113fa84dec309b448d9",
+    "train.json": "511ff953a655fdde3d35378b32665331258a8d67090cef8ac5781d7434c37638",
+    "test.json": "c508c3bff14653ee81325e644cc74c0655869821d30f4eab68ea030d0f9f8d48",
+    "report.json": "c65ebe9d64a3893be8378fbd455916252faef87dd96dcac42cf53e1ae26f4b4f",
+    "metrics.csv": "66c347ec9b7c4eff2bb558af4e2483dc58bbda64b0932d513142641d38be17b7",
+    "color_groups.csv": "07ba2f953ecb654fe17b695e46ab880c193ee55f097d31e32ec219b34c3dff42",
+    "predictions.json": "ef887f244ed5f2bfc94a3fd09a2111cd97754d8a0af8541f8e49961a344cac53",
+    "scores_by_label.csv": "0d65a866fdcfe3c18eea6510bef5a59ae1f779bbe1ae76a9da05b326d94e3427"
+  }
+}
