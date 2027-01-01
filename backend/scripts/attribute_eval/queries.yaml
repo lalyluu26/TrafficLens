@@ -1,0 +1,37 @@
+queries:
+  - id: Q01
+    text: Tìm xe máy màu đỏ
+    expected: {vehicle_type: motorcycle, color: red}
+  - id: Q02
+    text: Tìm xe máy chở hai người
+    expected: {vehicle_type: motorcycle, riders: 2}
+  - id: Q03
+    text: Tìm xe máy có người lái mặc áo trắng
+    expected: {vehicle_type: motorcycle, people: [{role: driver, shirt_color: white}]}
+  - id: Q04
+    text: Tìm xe máy có người ngồi sau mặc áo xanh
+    expected: {vehicle_type: motorcycle, people: [{role: passenger, shirt_color: [blue, green]}]}
+  - id: Q05
+    text: Tìm xe máy có người không đội mũ bảo hiểm
+    expected: {vehicle_type: motorcycle, people: [{helmet_status: no_helmet}]}
+  - id: Q06
+    text: Tìm xe máy đỏ chở hai người, người lái đội mũ đen
+    expected: {vehicle_type: motorcycle, color: red, riders: 2, people: [{role: driver, helmet_color: black}]}
+  - id: Q07
+    text: Tìm xe máy có người lái áo trắng và người ngồi sau áo đỏ
+    expected: {vehicle_type: motorcycle, people: [{role: driver, shirt_color: white}, {role: passenger, shirt_color: red}]}
+  - id: Q08
+    text: Tìm ô tô màu trắng đi từ trái sang phải
+    expected: {vehicle_type: car, color: white, direction: ltr}
+  - id: Q09
+    text: Tim xe may co nguoi mac ao trang doi mu den
+    expected: {vehicle_type: motorcycle, people: [{shirt_color: white, helmet_color: black}]}
+  - id: Q10
+    text: Xe đạp
+    expected: {vehicle_type: bicycle}
+  - id: Q11
+    text: Ô tô đứng yên
+    expected: {vehicle_type: car, direction: stopped}
+  - id: Q12
+    text: Xe máy đi xuống
+    expected: {vehicle_type: motorcycle, direction: down}

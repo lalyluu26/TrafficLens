@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><title>Đối chiếu ByteTrack — đợt 3</title>
+<style>
+body{font:16px system-ui;margin:24px;background:#101827;color:#e6edf7}h1{font-size:23px}button,select{font:inherit;padding:7px;margin:4px;background:#263750;color:white;border:1px solid #60718b;border-radius:6px}canvas{width:min(100%,1100px);height:auto;display:block;background:#000;margin-top:16px}#info{margin:10px 0}#events{white-space:pre-line;line-height:1.7;color:#ffdc9b}.green{color:#4eff8f}.blue{color:#63c5ff}.red{color:#ff7777}label{margin-left:12px}
+</style>
+<h1>Đối chiếu nhãn đã duyệt và kết quả ByteTrack</h1>
+<p><span class="green">Xanh lá: GT + ID chuẩn</span> · <span class="blue">Xanh dương: kết quả + ID hệ thống</span> · <span class="red">Đỏ: GT vừa bị đổi ID theo phép ghép CLEAR, IoU ≥ 0,5</span>.</p>
+<p>Chỉ xem kết quả; trang này không sửa nhãn. 20 ảnh lấy mẫu 1 FPS, đoạn 1:00–1:20. Vùng xám không được chấm điểm.</p>
+<button id="prev">← Ảnh trước</button><select id="frame"></select><button id="next">Ảnh sau →</button>
+<label><input id="gt" type="checkbox" checked>GT</label><label><input id="pred" type="checkbox" checked>Kết quả</label>
+<div id="info"></div><canvas id="view" width="848" height="480"></canvas><div id="events"></div>
+<script>
+const frames=__FRAMES__;
+const select=document.getElementById('frame'), canvas=document.getElementById('view'), ctx=canvas.getContext('2d');
+let index=0, request=0;
+for(const [i,f] of frames.entries()){const o=document.createElement('option');o.value=i;o.textContent=`Ảnh ${f.frame} — ${f.source_seconds.toFixed(2)} giây`;select.appendChild(o)}
+function box(b,text,color,dash){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash(dash?[6,4]:[]);ctx.strokeRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);ctx.setLineDash([]);ctx.font='12px system-ui';const w=ctx.measureText(text).width+6;const y=Math.max(14,b[1]+(dash?15:-3));ctx.fillStyle='#000c';ctx.fillRect(b[0],y-13,w,16);ctx.fillStyle=color;ctx.fillText(text,b[0]+3,y)}
+function draw(){const f=frames[index],n=++request;select.value=index;document.getElementById('prev').disabled=index===0;document.getElementById('next').disabled=index===frames.length-1;document.getElementById('info').textContent=`Ảnh ${f.frame}/${frames.length} · ${f.source_seconds.toFixed(2)} giây · GT ${f.gt.length} box · Kết quả được chấm ${f.predictions.length} box`;document.getElementById('events').textContent=f.changes.length?f.changes.map(s=>`${s.gt_id}: ID ${s.from_id} → ${s.to_id}`).join('\n'):'Không có lần đổi ID theo CLEAR trong ảnh này.';const image=new Image();image.onload=()=>{if(n!==request)return;ctx.clearRect(0,0,848,480);ctx.drawImage(image,0,0);for(const r of f.ignored){const b=r.bbox;ctx.fillStyle='#7777';ctx.fillRect(b[0],b[1],b[2]-b[0],b[3]-b[1])}if(document.getElementById('gt').checked)for(const o of f.gt)box(o.bbox,`GT ${o.track_id}`,f.changes.some(s=>s.gt_id===o.track_id)?'#ff7777':'#4eff8f',false);if(document.getElementById('pred').checked)for(const p of f.predictions)box(p.box,`ID ${p.track_id} ${p.class}`,'#63c5ff',true)};image.src=f.image}
+select.onchange=()=>{index=Number(select.value);draw()};document.getElementById('prev').onclick=()=>{index=Math.max(0,index-1);draw()};document.getElementById('next').onclick=()=>{index=Math.min(frames.length-1,index+1);draw()};document.getElementById('gt').onchange=draw;document.getElementById('pred').onchange=draw;document.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowRight')document.getElementById('next').click();if(e.key==='ArrowLeft')document.getElementById('prev').click()});draw();
+</script></html>

@@ -1,5 +1,7 @@
 # Tìm ảnh và nhận diện màu
 
+Xem [thuộc tính người trên xe và đánh giá độc lập](../scripts/attribute_eval/README.md) để chạy lại video Offline cũ, so sánh CLIP, HSV, GrabCut và chấm tìm kiếm E1–E4.
+
 ## Luồng tìm ảnh
 
 Ảnh tải lên được nhận diện đối tượng chính và cắt theo khung. Loại đối tượng là bộ lọc cứng; màu là tín hiệu hỗ trợ. Ảnh chưa rõ loại hoặc nhiều đối tượng lớn ngang nhau vẫn yêu cầu chọn lại. Màu chưa rõ không chặn tìm kiếm.
