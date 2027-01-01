@@ -44,7 +44,9 @@ def create_app(folder=DATA, db=ROOT / "work/labels.sqlite"):
             for v in videos:
                 for p in PEOPLE:
                     del v[p+"_motos"]
-            return dict(batch=store.batch_id, videos=videos, ready=store.ready(rows),
+            notes = folder / "review_notes.json"
+            provenance = json.loads(notes.read_bytes()).get("provenance", "") if notes.exists() else ""
+            return dict(batch=store.batch_id, videos=videos, ready=store.ready(rows), review_provenance=provenance,
                         locked=bool(rows["final"]), options=OPTIONS,
                         samples=[dict(sample_id=k, video_id=s["video_id"],
                                       status=rows[who].get(k, {}).get("status", "pending"))
@@ -57,7 +59,14 @@ def create_app(folder=DATA, db=ROOT / "work/labels.sqlite"):
         s = store.samples[sid]
         saved = store.read()[who].get(sid)
         values = saved or store.initial(s)
-        return {**{k: v for k, v in s.items() if k not in ("initial", "track_id")}, "values": values}
+        result = {**{k: v for k, v in s.items() if k not in ("initial", "track_id")}, "values": values}
+        notes = folder / "review_notes.json"
+        if notes.exists():
+            metadata = json.loads(notes.read_bytes())
+            entry = metadata.get("samples", {}).get(sid, {})
+            result["review_note"] = entry.get("by_annotator", {}).get(who, {}).get("note", entry.get("note", ""))
+            result["review_provenance"] = metadata.get("provenance", "")
+        return result
 
     @app.get("/frame/{video}/{number}")
     def frame(video: str, number: int):
@@ -93,7 +102,7 @@ def create_app(folder=DATA, db=ROOT / "work/labels.sqlite"):
             view = dict(frame_id=number, bbox=box)
             batch["samples"].append(dict(sample_id=sid, track_id="manual-"+sid, video_id=video,
                                          **view, timestamp=round((number-1)/store.videos[video].get("fps", FPS), 3),
-                                         views=[view], initial={}))
+                                         views=[view], initial={}, draftLabels=bool(store.videos[video].get("draftLabels"))))
             next(v for v in batch["videos"] if v["video_id"] == video)["samples"] += 1
             write_json(path, batch)
             store.reload()
@@ -112,10 +121,11 @@ def create_app(folder=DATA, db=ROOT / "work/labels.sqlite"):
             return {"count": store.import_csv(who, content)}
 
     @app.get("/api/csv")
-    def personal(who: str):
-        payload = store.personal(who, store.read())
+    def personal(who: str, reviewed: bool = False):
+        payload = store.personal(who, store.read(), reviewed=reviewed)
+        prefix = "reviewed" if reviewed else "annotations"
         return Response(payload, media_type="text/csv",
-                        headers={"Content-Disposition": f'attachment; filename="annotations_{who}.csv"'})
+                        headers={"Content-Disposition": f'attachment; filename="{prefix}_{who}.csv"'})
 
     @app.get("/api/export")
     def export():

@@ -32,6 +32,7 @@ let comparisons, active, draft, compareFilter="open", fieldFilter="", generation
 const url = () => "?who="+who;
 const src = (video,n) => "/frame/"+video+"/"+n;
 const videoOf = s => state.videos.find(v=>v.video_id===s.video_id);
+const videoTitle = v => String(v.displayName || v.video_id).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 const option = (key,title,chosen) => `<option value="${key}" ${key===chosen?"selected":""}>${title}</option>`;
 const options = (dict,chosen) => Object.entries(dict).map(([k,v])=>option(k,v,chosen)).join("");
 const cursorKey = () => [state.batch,"assisted",who].join("-");
@@ -51,6 +52,7 @@ async function api(path,body){
 }
 window.addEventListener("unhandledrejection",event=>toast(event.reason.message));
 function page(id){
+  if(screen==="compare"&&id!=="compare"&&typeof stopReviewPlayback==="function")stopReviewPlayback();
   screen=id;
   for(const el of document.querySelectorAll("nav button")) el.classList.toggle("active",el.id===id);
 }
@@ -71,7 +73,7 @@ async function dashboard(){
   const count=sum(who+"_done");
   main.innerHTML=`<div class="title"><div><div class="eyebrow">GÁN NHÃN · ${state.videos.length} VIDEO</div><h1>Tổng quan gán nhãn</h1>
     <p>Lô ${state.batch.slice(0,8)} · Người ${who}</p></div>
-    <div class="row"><a class="button" href="/api/csv${url()}">Xuất CSV ${who}</a>
+    <div class="row">${state.videos.some(v=>v.draftLabels)?`<a class="button" href="/api/csv${url()}&amp;reviewed=true">CSV đã duyệt ${who}</a>`:""}<a class="button" href="/api/csv${url()}">Xuất CSV ${who}</a>
     <button id="upload">Nhập CSV ${who}</button><input id="file" type="file" hidden accept=".csv">
     ${state.ready?`<a class="button" href="/api/export">Tải 8 CSV</a>`:""}
     <button class="primary" id="resume">${count?"Tiếp tục":"Bắt đầu"} →</button></div></div>
@@ -82,10 +84,12 @@ async function dashboard(){
     <div class="card"><p>Cần xem lại</p><b class="warn">${sum(who+"_review")}</b><div><button class="clear" id="reviews">Mở danh sách →</button></div></div></div>
     <div class="tablebox"><div class="section between"><h2>Tiến độ theo video</h2><small>${sum("xml_tracks")} track XML · ${sum("detected_motos")} track xe máy bổ sung trước kiểm duyệt</small></div>
     <table class="list"><thead><tr><th>Video</th><th>Điều kiện</th><th>Mẫu</th><th>Ô tô</th><th>Xe máy</th><th>Người A</th><th>Người B</th><th>Chờ · ${who}</th><th>Xem lại · ${who}</th><th></th></tr></thead>
-    <tbody>${state.videos.map(v=>`<tr><td><div class="row"><img loading="lazy" class="thumb" src="${src(v.video_id,Math.ceil(v.frames/2))}" alt=""><strong>${v.video_id}</strong></div></td>
+    <tbody>${state.videos.map(v=>`<tr><td><div class="row"><img loading="lazy" class="thumb" src="${src(v.video_id,Math.ceil(v.frames/2))}" alt=""><strong>${videoTitle(v)}</strong></div></td>
     <td>${weather[v.weather]||"—"}</td><td>${v.samples}</td><td>${v.cars}</td><td>${v.motos}</td><td>${bar(v,"A")}</td><td>${bar(v,"B")}</td>
     <td>${v[who+"_pending"]}</td><td>${v[who+"_review"]}</td><td><button class="compact" data-video="${v.video_id}">Mở →</button></td></tr>`).join("")}</tbody></table></div>
-    <p class="foot">Ô tô gồm car và van. Số lượng theo loại là ước tính trên mẫu. Nhập kết quả của người nào thì chọn người đó trước.</p>`;
+    <p class="foot">Ô tô gồm car và van. Số lượng theo loại là ước tính trên mẫu. Nhập kết quả của người nào thì chọn người đó trước.</p>
+    ${state.review_provenance?'<p id="reviewProvenance" class="help"></p>':""}`;
+  if($("reviewProvenance"))$("reviewProvenance").textContent=state.review_provenance;
   $("resume").onclick=()=>start();
   $("reviews").onclick=()=>start("","review");
   main.querySelectorAll("[data-video]").forEach(b=>b.onclick=()=>start(b.dataset.video));
@@ -113,7 +117,7 @@ function move(offset,status){
   if(offset<0&&!next)return;
   if(offset>0&&!state.locked&&values.status!=="rejected"){
     if(status)persist(status);
-    else if(values.status!=="done")persist();
+    else if(values.status!=="done"&&!current.draftLabels)persist();
   }
   return navigate(()=>next?openSample(next.sample_id):dashboard());
 }
@@ -129,7 +133,7 @@ function updateReviewAction(){
 function toggleReview(){
   if(busy||state.locked||values.status==="rejected")return;
   if(values.status!=="review")return move(1,"review");
-  const status=values.bbox&&values.vehicle_type?"done":"pending";
+  const status=!current.draftLabels&&values.bbox&&values.vehicle_type?"done":"pending";
   return saveSampleStatus(status);
 }
 function finishSample(){
@@ -138,6 +142,7 @@ function finishSample(){
     toast("Để hoàn thành, hãy khôi phục hoặc vẽ khung xe và chọn loại phương tiện.");
     return;
   }
+  if(current.draftLabels)return move(1,"done");
   return saveSampleStatus("done");
 }
 function saveSampleStatus(status){
@@ -147,7 +152,7 @@ function saveSampleStatus(status){
     await refresh();
     if(statusFilter&&statusFilter!==status)statusFilter="";
     await openSample(sid);
-    toast(status==="done"?"Đã lưu · Hoàn thành":"Đã bỏ xem lại · Chưa xử lý vì thiếu khung hoặc loại phương tiện.");
+    toast(status==="done"?"Đã lưu · Hoàn thành":current.draftLabels?"Đã bỏ xem lại · Nhãn vẫn chờ duyệt.":"Đã bỏ xem lại · Chưa xử lý vì thiếu khung hoặc loại phương tiện.");
   });
 }
 function showZoom(canvas){
@@ -157,19 +162,20 @@ function showZoom(canvas){
 }
 $("closeZoom").onclick=()=>$("zoom").close();
 function draw(canvas,video,n,boxes=[],crop=null){
+  return new Promise(resolve=>{
   const img=new Image(), key=Symbol();
   canvas.key=key;
   canvas.onclick=()=>{if(!canvas.dragged&&!canvas.classList.contains("drawing")) showZoom(canvas)};
   canvas.onpointerdown=()=>{canvas.dragged=false};
-  img.onerror=()=>toast("Thiếu ảnh "+video+" #"+n);
+  img.onerror=()=>{if(canvas.key===key)toast("Thiếu ảnh "+video+" #"+n);resolve(false)};
   img.onload=()=>{
-    if(canvas.key!==key)return;
+    if(canvas.key!==key){resolve(false);return}
     const ctx=canvas.getContext("2d");
     if(crop){
       const [x,y,r,b]=crop, pad=Math.round(Math.max(b-y,r-x)*.12);
       const l=Math.max(0,x-pad), t=Math.max(0,y-(b-y<85?Math.round(.95*(b-y)):pad));
       canvas.width=Math.min(img.width,r+pad)-l; canvas.height=Math.min(img.height,b+pad)-t;
-      ctx.drawImage(img,-l,-t);return;
+      ctx.drawImage(img,-l,-t);resolve(true);return;
     }
     canvas.width=img.width;canvas.height=img.height;
     const redraw=(extra=[])=>{
@@ -181,9 +187,10 @@ function draw(canvas,video,n,boxes=[],crop=null){
         ctx.strokeStyle=color; ctx.lineWidth=3; ctx.strokeRect(x,y,r-x,b-y);
       }
     };
-    canvas.redraw=redraw;redraw();
+    canvas.redraw=redraw;redraw();resolve(true);
   };
   img.src=src(video,n);
+  });
 }
 function enableDrawing(canvas,callback){
   let origin;
@@ -211,9 +218,37 @@ function enableDrawing(canvas,callback){
 function photos(s,box){
   const views=s.views.map((v,i)=>({...v,bbox:i===0?box:v.bbox})).filter(v=>v.bbox);
   $("shots").innerHTML=views.map((v,i)=>`<div class="shot"><canvas id="shot${i}"></canvas><span>#${v.frame_id}</span></div>`).join("");
-  views.forEach((v,i)=>draw($("shot"+i),s.video_id,v.frame_id,[],v.bbox));
+  views.forEach((v,i)=>{
+    const corrected=i===0&&String(box)!==String(s.bbox);
+    draw($("shot"+i),s.video_id,v.frame_id,[],corrected?v.bbox:(v.context||v.bbox));
+  });
 }
-function renderFrame(){
+let samplePlayback=null;
+function stopSamplePlayback(){
+  if(!samplePlayback)return;
+  clearTimeout(samplePlayback.timer);
+  samplePlayback=null;
+  if($("playSample"))$("playSample").textContent="▶ Xem chuyển động";
+}
+function playSample(){
+  if(samplePlayback)return stopSamplePlayback();
+  const video=videoOf(current), fps=video.fps||5, origin=current.frame_id;
+  const frames=Object.keys(current.track_frames||{}).map(Number);
+  const start=Math.max(1,origin-Math.ceil(2*fps),Math.min(origin,...frames));
+  const end=Math.min(video.frames,origin+Math.ceil(2*fps),Math.max(origin,...frames));
+  const token=samplePlayback={};
+  $("playSample").textContent="Dừng";
+  drawing=null;
+  async function step(n){
+    if(samplePlayback!==token)return;
+    if(n>end){stopSamplePlayback();seek(origin);return}
+    frame=n;
+    await renderFrame(false);
+    if(samplePlayback===token)token.timer=setTimeout(()=>step(n+1),Math.max(120,1000/fps));
+  }
+  return step(start);
+}
+function renderFrame(refreshCrops=true){
   const base=frame===current.frame_id, canvas=$("scene");
   $("number").value=frame;
   $("draw").disabled=$("delete").disabled=!base||state.locked;
@@ -223,7 +258,7 @@ function renderFrame(){
   canvas.classList.toggle("drawing",!!drawing);
   canvas.redraw=null;
   const box=base?values.bbox:current.track_frames?.[frame]||current.views.find(v=>v.frame_id===frame)?.bbox;
-  draw(canvas,current.video_id,frame,[[box,"#39ffbe"]]);
+  const ready=draw(canvas,current.video_id,frame,[[box,"#39ffbe"]]);
   enableDrawing(canvas,async rect=>{
     if(drawing==="new"){
       if(confirm("Thêm xe mới vào lô chung? Chỉ thực hiện trước khi chia dữ liệu cho A và B.")){
@@ -233,9 +268,11 @@ function renderFrame(){
     }else {values.bbox=rect;persist()}
     drawing=null;renderFrame();
   });
-  photos(current,values.bbox);
+  if(refreshCrops)photos(current,values.bbox);
+  return ready;
 }
 function seek(n){
+  stopSamplePlayback();
   frame=Math.max(1,Math.min(videoOf(current).frames,Math.round(n)||current.frame_id));
   drawing=null;renderFrame();
 }
@@ -271,27 +308,31 @@ async function openSample(sid){
   page("label"); localStorage.setItem(cursorKey(),sid);
   const list=queue(), pos=list.findIndex(s=>s.sample_id===sid), status=values.status||"pending";
   main.innerHTML=`<div class="title"><div><div class="eyebrow">Mẫu ${pos+1} / ${list.length} · Người ${who}</div>
-    <div class="row"><h1>${current.video_id}</h1><span id="badge" class="tag ${status}">${states[status]}</span></div>
-    <p>#${frame} · ${current.timestamp.toFixed(2)} s · ${sid}</p></div>
-    <div class="row"><select id="vid" aria-label="Video">${option("","Tất cả video",filter)+state.videos.map(v=>option(v.video_id,v.video_id,filter)).join("")}</select>
+    <div class="row"><h1>${videoTitle(videoOf(current))}</h1><span id="badge" class="tag ${status}">${states[status]}</span></div>
+    <p>#${frame} · ${current.timestamp.toFixed(2)} s · ${sid}</p>
+    ${current.draftLabels&&["pending","review"].includes(status)?'<p>Nhãn gợi ý · Bấm Hoàn thành để duyệt và chuyển mẫu. Nút Sau chỉ chuyển mẫu.</p>':""}
+    ${current.review_note?'<p id="reviewNote" class="help"></p>':""}</div>
+    <div class="row"><select id="vid" aria-label="Video">${option("","Tất cả video",filter)+state.videos.map(v=>option(v.video_id,videoTitle(v),filter)).join("")}</select>
     <label class="row" for="filter">Lọc danh sách <select id="filter" aria-label="Lọc danh sách theo trạng thái">${option("","Mọi trạng thái",statusFilter)+options(states,statusFilter)}</select></label>
     <button id="prev" ${pos===0?"disabled":""}>← Trước</button><button class="primary" id="next">${pos===list.length-1?"Tổng quan":"Sau"} →</button></div></div>
     <div class="workspace"><section class="card"><div class="between panelTitle"><strong>Khung hình gốc</strong><small>Nhấp ảnh để phóng to</small></div>
-    <div class="media"><canvas id="scene"></canvas></div>
-    <div class="row tools"><button id="back">−1</button><input type="number" id="number" aria-label="Frame"><button id="forward">+1</button>
+    <div class="media"><canvas id="scene" ${videoOf(current).height>videoOf(current).width?'style="width:auto;max-width:100%;max-height:59vh;margin:auto"':""}></canvas></div>
+    <div class="row tools">${current.draftLabels&&current.track_frames?'<button id="playSample">▶ Xem chuyển động</button>':""}<button id="back">−1</button><input type="number" id="number" aria-label="Frame"><button id="forward">+1</button>
     <button id="reset">Về #${frame}</button><button id="draw"></button><button id="delete">Xóa khung</button><button id="restore">Khôi phục</button><button id="add"></button></div>
     <p class="help">Chỉ sửa khung ở frame gốc. Chọn Vẽ lại rồi kéo từ góc này sang góc đối diện.</p></section>
     <section class="card crops"><h2>Ảnh cận cảnh</h2><div class="shots" id="shots"></div></section>
     <section class="card form"><table class="fields"><thead><tr><th>Thuộc tính</th><th>Giá trị</th></tr></thead><tbody id="fields"></tbody></table>
     <div class="actions">${state.locked?"Nhãn đã khóa sau phân xử.":`<small id="saved" role="status">Tự động lưu khi chỉnh sửa</small><button class="primary" id="complete">Hoàn thành</button><div class="row"><button id="skip">Xem lại · S</button><button class="danger" id="reject">Loại mẫu</button></div>`}</div></section></div>
     <p class="help"><b>→</b> hoặc <b>Enter</b> sang mẫu tiếp theo &nbsp; <b>←</b> quay lại &nbsp; <b>S</b> đánh dấu hoặc bỏ xem lại &nbsp; <b>[ ]</b> đổi frame</p>`;
+  if($("reviewNote"))$("reviewNote").textContent=current.review_note;
   $("vid").onchange=e=>navigate(()=>start(e.target.value,statusFilter));
   $("filter").onchange=e=>navigate(()=>start(filter,e.target.value));
   $("prev").onclick=()=>move(-1);$("next").onclick=()=>move(1);
   $("back").onclick=()=>seek(frame-1);$("forward").onclick=()=>seek(frame+1);
   $("reset").onclick=()=>seek(current.frame_id);$("number").onchange=e=>seek(+e.target.value);
-  $("draw").onclick=()=>{drawing=drawing==="box"?null:"box";renderFrame()};
-  $("add").onclick=()=>{drawing=drawing==="new"?null:"new";renderFrame()};
+  if($("playSample"))$("playSample").onclick=playSample;
+  $("draw").onclick=()=>{stopSamplePlayback();drawing=drawing==="box"?null:"box";renderFrame()};
+  $("add").onclick=()=>{stopSamplePlayback();drawing=drawing==="new"?null:"new";renderFrame()};
   $("delete").onclick=()=>{values.bbox=null;seek(current.frame_id);persist()};
   $("restore").onclick=()=>{values.bbox=current.bbox;seek(current.frame_id);persist()};
   if(!state.locked){
@@ -304,7 +345,7 @@ async function openSample(sid){
 }
 // Serialize snapshots so a slower earlier write never replaces the latest edit.
 let writes=Promise.resolve(), dirty=false, lastError=null;
-function persist(status=values.status==="review"?"review":values.bbox&&values.vehicle_type?"done":"pending"){
+function persist(status=values.status==="review"?"review":current.draftLabels?"pending":values.bbox&&values.vehicle_type?"done":"pending"){
   if(state.locked)return;
   const path="save/"+current.sample_id+url(), snapshot={...values,status};
   values.status=status;
@@ -327,6 +368,7 @@ function persist(status=values.status==="review"?"review":values.bbox&&values.ve
 }
 async function navigate(action){
   if(busy)return;
+  stopSamplePlayback();
   busy=true;
   main.inert=true;
   $("who").disabled=true;

@@ -135,12 +135,13 @@ class Store:
             self.save(who, changes, importing=True)
         return len(changes)
 
-    def personal(self, who, rows):
+    def personal(self, who, rows, *, reviewed=False):
         if who not in PEOPLE:
             raise ValueError("Sai người gán nhãn")
         return encode_csv(COLUMNS, (dict(batch_id=self.batch_id, mode=DATA_KEY, annotator=who,
                                          **meta(s), **rows[who].get(sid, self.initial(s)))
-                                    for sid, s in self.samples.items()))
+                                    for sid, s in self.samples.items()
+                                    if not reviewed or rows[who].get(sid, {}).get("status") == "done"))
 
     def comparisons(self, rows):
         if not self.ready(rows):

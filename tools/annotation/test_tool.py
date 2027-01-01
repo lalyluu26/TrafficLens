@@ -32,6 +32,15 @@ ROW = dict(status="done", vehicle_type="car", color="red", direction="down", bbo
 
 
 class ToolTests(unittest.TestCase):
+    def test_reviewed_csv_only_contains_confirmed_samples(self):
+        self.store.save("A", {"s0": ROW, "s1": dict(ROW, status="review"),
+                              "s2": dict(ROW, status="pending"), "s3": dict(ROW, status="rejected")})
+        response = self.client.get("/api/csv?who=A&reviewed=true")
+        rows = list(csv.DictReader(io.StringIO(response.content.decode("utf-8-sig"))))
+        self.assertEqual([(r["sample_id"],r["status"]) for r in rows], [("s0","done")])
+        self.assertEqual(len(list(csv.DictReader(io.StringIO(
+            self.client.get("/api/csv?who=A").content.decode("utf-8-sig"))))), 10)
+
     def test_split_mixed_track_preserves_progress_and_separates_views(self):
         batch = json.loads((self.path/"batch.json").read_bytes())
         sample = batch["samples"][0]
@@ -249,6 +258,26 @@ class ToolTests(unittest.TestCase):
             final = list(csv.DictReader(io.StringIO(archive.read("final_annotations.csv").decode("utf-8-sig"))))
             self.assertEqual(len(final),10)
             self.assertEqual(final[2]["color"],"silver")
+
+    def test_saved_adjudication_can_be_reopened_updated_and_exported(self):
+        self.store.save("A",{sid:ROW for sid in self.store.samples})
+        b = dict.fromkeys(self.store.samples,ROW)
+        b["s0"] = dict(ROW,color="white")
+        self.store.save("B",b)
+        path = "/api/save/s0?who=final"
+        self.assertEqual(self.client.post(path,json=dict(ROW,reason="Lần duyệt đầu")).status_code,200)
+        originals = self.store.read()
+        corrected = dict(ROW,color="silver",direction="stopped",reason="Xem nhiều khung: xe đứng yên")
+        self.assertEqual(self.client.post(path,json=corrected).status_code,200)
+        item = self.client.get("/api/compare").json()["items"][0]
+        self.assertEqual(item["final"]["color"],"silver")
+        self.assertEqual(item["final"]["direction"],"stopped")
+        self.assertEqual(item["final"]["reason"],corrected["reason"])
+        self.assertEqual(self.store.read()["A"],originals["A"])
+        self.assertEqual(self.store.read()["B"],originals["B"])
+        final = list(csv.DictReader(io.StringIO(self.store.exports()["final_annotations.csv"].decode("utf-8-sig"))))
+        self.assertEqual(final[0]["color"],"silver")
+        self.assertEqual(final[0]["direction"],"stopped")
 
     def test_input_validation_and_rollback(self):
         for bad in [dict(ROW,bbox=[0,0,961,20]),dict(ROW,color="pink"),dict(ROW,bbox=None)]:
