@@ -21,6 +21,8 @@ class QueryUnderstanding:
         for cid, name in cameras.items():  # cameras created in the UI are part of the gazetteer too
             aliases.setdefault(norm(name), cid)
         rules = RuleBasedParser(aliases, list(cameras)).parse(text, now)
+        if rules.filters.riders or rules.filters.rider_count is not None:
+            return rules  # the legacy LLM schema has no per-person bindings
         if self.llm is not None:
             parsed = self.llm.parse(text, now, cameras)
             if parsed is not None:

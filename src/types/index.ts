@@ -69,6 +69,36 @@ export interface Camera {
   playlist: PlaybackRun[];
 }
 export interface SearchResult {
+  direction?: string;
+  riderStatus?: "known" | "unknown" | "not_applicable";
+  riderCount?: number;
+  riderCountConf?: number;
+  riderEvidence?: {
+    frames?: number;
+    countReason?: string;
+    countEvidence?: {
+      totalFrames: number;
+      usableFrames: number;
+      frameStates: Record<string, number>;
+      coverage: number;
+      agreeingFrames?: number;
+      supportFraction?: number;
+    };
+  };
+  attributeVersion?: string;
+  riders?: {
+    riderIndex?: number;
+    role: string;
+    roleConf?: number;
+    observations: number;
+    associationConf?: number;
+    shirtColor?: string;
+    shirtColorConf?: number;
+    helmetStatus: string;
+    helmetStatusConf?: number;
+    helmetColor?: string;
+    helmetColorConf?: number;
+  }[];
   id: string;
   playlistId: string;
   sourceId: string;
@@ -92,6 +122,7 @@ export interface SearchResult {
   confidence?: number;
   colorConfidence?: number;
   colorEvidence?: {
+    method?: string;
     reason?: string | null;
     region?: string;
     samples?: number;
@@ -117,6 +148,7 @@ export interface Collection {
   description: string;
 }
 export interface SearchFilters {
+  imageTarget?: "car" | "motorcycle" | "bicycle" | "truck" | "bus" | "person" | null;
   mode: "text" | "image";
   query: string;
   camera: string;
@@ -131,6 +163,14 @@ export interface SearchFilters {
 export interface ParsedQuery {
   intent: "search" | "count" | "trace";
   filters: {
+    riderCount?: number | "unknown";
+    riders?: {
+      role?: string;
+      riderIndex?: number;
+      shirtColor: string[];
+      helmetStatus?: string;
+      helmetColor: string[];
+    }[];
     vehicleType: string[];
     color: string[];
     plate?: string;
@@ -163,6 +203,7 @@ export interface SearchState extends SearchFilters {
   latencyMs?: number;
 }
 export interface SearchHistory {
+  imageTarget?: SearchFilters["imageTarget"];
   id: string;
   mode: "text" | "image";
   query: string;

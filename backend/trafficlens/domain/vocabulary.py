@@ -103,6 +103,8 @@ COLOR_LABELS_VI: dict[str, str] = {
     "yellow": "vàng",
     "orange": "cam",
     "brown": "nâu",
+    "other": "khác",
+    "unknown": "không xác định",
 }
 
 # Prompts for CLIP zero-shot colour classification on the vehicle crop (clothes for a person).

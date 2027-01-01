@@ -9,6 +9,8 @@ export const vehicleLabels: Record<string, string> = {
   other: "Phương tiện khác",
 };
 export const colorLabels: Record<string, string> = {
+  other: "khác",
+  unknown: "không xác định",
   white: "trắng",
   black: "đen",
   gray: "xám",
@@ -21,10 +23,17 @@ export const colorLabels: Record<string, string> = {
   brown: "nâu",
 };
 export const directionLabels: Record<string, string> = {
+  unknown: "Hướng không xác định",
   ltr: "Trái sang phải",
   rtl: "Phải sang trái",
   up: "Đi lên",
   down: "Đi xuống",
+};
+export const roleLabels: Record<string, string> = {
+  driver: "Người lái", passenger: "Người ngồi sau", unknown: "Không xác định",
+};
+export const helmetLabels: Record<string, string> = {
+  helmet: "Có đội mũ", no_helmet: "Không đội mũ", unknown: "Không xác định",
 };
 export const motionLabels: Record<string, string> = {
   moving: "Đang chuyển động",

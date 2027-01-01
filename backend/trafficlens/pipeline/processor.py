@@ -29,6 +29,7 @@ from ..infra.ai_client import AiBackend
 from ..infra.bus import EventBus
 from ..infra.storage import ObjectStore
 from ..infra.vectors import VectorIndex
+from ..repositories.riders import columns, replace_people, summary
 from .aggregation import FinalTrack, Observation, TrackAggregator
 from .linking import CrossCameraLinker, LinkWeights, TrackSignature
 from .messages import EventMessage, FrameMessage, ProgressMessage
@@ -65,6 +66,7 @@ class TrackSink:
         if activity == "standing" and self._stopped_bus_during(t):
             activity = "waiting_bus"
         payload: dict[str, Any] = {
+            **summary(getattr(t, "attributes", None)),
             "run_id": t.run_id,
             "camera_id": t.camera_id,
             "vehicle_type": t.vehicle_type,
@@ -93,6 +95,7 @@ class TrackSink:
         with measure("database", "write_track", implementation=self.db.engine.dialect.name, input_count=1, unit="tracks"), self.db.session() as session:
             session.merge(
                 TrackRow(
+                    **columns(getattr(t, "attributes", None)),
                     id=track_id,
                     run_id=t.run_id,
                     camera_id=t.camera_id,
@@ -126,6 +129,7 @@ class TrackSink:
                     created_at=utcnow(),
                 )
             )
+            replace_people(session, track_id, getattr(t, "attributes", None))
         if activity == "bus_stop":
             self._mark_waiting_people(t)
 
@@ -292,6 +296,7 @@ class BatchProcessor:
                 "frameNo": f.frame_no,
                 "offsetMs": f.offset_ms,
                 "jpegB64": f.jpeg_b64,
+                **({"sourceJpegB64": f.source_jpeg_b64} if f.source_jpeg_b64 else {}),
                 "width": f.width,
                 "height": f.height,
                 **({"cameraId": f.camera_id, "sourceId": f.source_id, "mode": f.mode,
@@ -344,6 +349,9 @@ class BatchProcessor:
                     color=crop.get("color"),
                     color_conf=float(crop.get("colorConf") or 0.0),
                     color_evidence=crop.get("colorEvidence"),
+                    paint_view=det.get("paintView"),
+                    rider_view=det.get("riderView"),
+                    color_trials=crop.get("colorTrials"),
                     plate=crop.get("plate"),
                     plate_conf=float(crop.get("plateConf") or 0.0),
                     thumbnail_b64=crop.get("jpegB64"),

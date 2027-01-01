@@ -30,6 +30,7 @@ from trafficlens.nlq.parser import plate_distance
 from trafficlens.services.search_service import _motion_filters
 
 from .branches import BRANCH_OF, BRANCHES, CAR, branch_of
+from trafficlens.repositories.riders import filter_riders
 from .config import DualSettings
 from .matching import fuse_descriptions
 from .pairing import Candidate, Pair, Trajectory, rerank
@@ -208,6 +209,7 @@ class PairSearch:
             T.best_offset_ms, T.best_time, B.turn, B.track_id.is_not(None).label("has_boxes"),
         ).outerjoin(B, B.track_id == T.id).where(T.run_id.in_(scope.runs), T.vehicle_type.in_(role.types))
         order = [T.best_time.desc()]
+        stmt = filter_riders(stmt, slots.rider_count, slots.riders)
         if scope.cameras:
             stmt = stmt.where(T.camera_id.in_(scope.cameras))
         if scope.time_from is not None:
@@ -219,7 +221,7 @@ class PairSearch:
         if activities:
             stmt = stmt.where(T.activity.in_(activities))
         if slots.direction:
-            stmt = stmt.where(T.direction == slots.direction)
+            stmt = stmt.where(T.direction.is_(None) if slots.direction == "unknown" else T.direction == slots.direction)
         if slots.plate and ("*" in slots.plate or len(slots.plate) < 7):
             stmt = stmt.where(T.plate.like("%" + slots.plate.replace("*", "%").strip("%") + "%"))
         if slots.colours:

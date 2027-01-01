@@ -96,7 +96,7 @@ class VirtualCameraPlayer(threading.Thread):
                     self.checkpoint.acknowledge(delivery_id)
                 if msg.frame_no < self._next_ack:
                     return
-                self._acks[msg.frame_no] = msg.model_copy(update={"jpeg_b64": ""})
+                self._acks[msg.frame_no] = msg.model_copy(update={"jpeg_b64": "", "source_jpeg_b64": None})
                 last = None
                 count = 0
                 while self._next_ack in self._acks:
@@ -186,6 +186,8 @@ class VirtualCameraPlayer(threading.Thread):
 
     def _encode(self, image, frame_no: int, position: float, base) -> FrameMessage:
         c = self.control
+        from ..pipeline.images import attribute_source
+        source_jpeg = attribute_source(image, self.settings)
         h, w = image.shape[:2]
         max_w = self.settings.frame_max_width
         if w > max_w:
@@ -207,6 +209,7 @@ class VirtualCameraPlayer(threading.Thread):
             width=w,
             height=h,
             jpeg_b64=base64.b64encode(buf.tobytes()).decode(),
+            source_jpeg_b64=source_jpeg or None,
             duration=c.duration,
         )
 

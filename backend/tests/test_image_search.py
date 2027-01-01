@@ -119,6 +119,31 @@ def test_uploaded_white_car_filters_type_before_top_k_and_keeps_unknown_colour(i
     assert "imageB64" not in json.dumps(result)
 
 
+def test_user_selected_bike_overrides_car_and_is_part_of_search_scope(indexed):
+    cmd(indexed, {"type": "search.update", "patch": {
+        "mode": "image", "imageName": "bike.png", "imageTarget": "motorcycle"}})
+    prepared = indexed.search.prepare(sample_image())
+    assert set(prepared.image_scores) == {"white-bike"}
+    assert prepared.image_color is None
+    cmd(indexed, {"type": "search.execute", "imageB64": sample_image()})
+    assert state(indexed)["search"]["snapshotIds"] == ["white-bike"]
+    cmd(indexed, {"type": "search.update", "patch": {"imageTarget": None}})
+    with indexed.ctx.db.session() as session, pytest.raises(DomainError, match="Bộ lọc"):
+        indexed.search.execute(session, False, prepared)
+
+
+def test_target_selects_small_motorcycle_before_larger_car(ai, monkeypatch):
+    monkeypatch.setattr(ai.engine.detector,"detect",lambda _: [
+        ("car",.91,(0,0,90,90)), ("motorcycle",.38,(95,20,130,70))])
+    monkeypatch.setattr(app.state, "engine",ai.engine,raising=False)
+    response = TestClient(app).post("/v1/search/image",json={
+        "imageB64":sample_image(), "imageTarget":"motorcycle"})
+    assert response.status_code == 200
+    data = response.json()
+    assert data["vehicleType"] == "motorcycle" and data["vehicleConf"] == .38
+    assert cv2.imdecode(np.frombuffer(base64.b64decode(data["cropB64"]),np.uint8),1).shape[1] < 50
+
+
 def test_reference_white_car_filters_type_and_excludes_only_the_reference(indexed):
     cmd(indexed, {"type": "search.update", "patch": {
         "mode": "image", "referenceId": "white-car", "imageName": "reference", "group": False,

@@ -135,6 +135,13 @@ def test_not_a_relation(question):
     assert parse_relation(RULES, question, NOW) is None
 
 
+def test_people_in_relation_stay_with_their_vehicle():
+    p = parse_relation(RULES, "xe máy chở hai người, người lái áo xám cạnh xe đạp có người đội mũ bạc", NOW)
+    assert p.filters.rider_count == 2 and p.filters.riders[0].shirt_color == ["gray"]
+    assert p._relation.anchor.riders[0].helmet_color == ["silver"]
+    assert not p.filters.color and not p._relation.anchor.colours
+
+
 def test_camera_time_and_turn():
     p = parse_relation(RULES, "xe máy đỏ rẽ trái cạnh ô tô xanh ở Hàng Xanh lúc 8 giờ sáng nay", NOW)
     assert p.filters.cameras == ["CAM-01"] and p.filters.time_range and p._relation.subject.turn == "left"

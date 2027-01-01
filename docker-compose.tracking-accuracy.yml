@@ -1,0 +1,14 @@
+# Append after docker-compose.offline.yml for the measured accuracy profile.
+# Sampling and tracker frame rate must agree. More input frames cost more CPU.
+services:
+  api:
+    environment:
+      TL_SAMPLE_FPS: "5"
+  ai:
+    environment:
+      TL_SAMPLE_FPS: "5"
+      TL_AIFIX_DETECTOR_IMGSZ: "960"
+      TL_AIFIX_TRACKER_FIX: "true"
+      # Boxes below .25 only recover recent two-wheeler tracks after motion
+      # gating in SplittingTracker; ByteTrack new-track thresholds stay unchanged.
+      TL_DETECTOR_CONFIDENCE: "0.10"

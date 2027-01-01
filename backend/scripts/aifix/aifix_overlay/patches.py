@@ -12,6 +12,8 @@ from typing import Any
 import numpy as np
 
 from trafficlens.ai.continuity import continuation_geometry, continuation_score, unambiguous_match
+from trafficlens.ai.tracking_guard import IdentityGuard, profile as tracking_profile
+from trafficlens.ai.tracking_inputs import deduplicate_vehicles, gate_weak_recovery
 from trafficlens.core.performance import measure
 from trafficlens.domain.vocabulary import COLORS, PERSON_COLOR_PROMPTS
 from trafficlens.pipeline import aggregation, linking
@@ -143,14 +145,14 @@ class ClassConsistentAggregator(_OriginalAggregator):
             colours = st.__dict__.get("aifix_colours", {}).get(winner)
             if colours is not None:  # colour voted on the winning class's frames only (no colour if none had one)
                 st.color_votes, st.color_weight = Counter(colours[0]), colours[1]
-        return other_vehicle(super()._build(st))
+        return other_vehicle(super()._build(st), st)
 
 
 class OtherVehicleAggregator(_OriginalAggregator):
     """Only lỗi 3 (TL_AIFIX_CLASS_CONSISTENT=false): the original track, then the "other vehicle" check."""
 
     def _build(self, st):
-        return other_vehicle(super()._build(st))
+        return other_vehicle(super()._build(st), st)
 
 
 def _use_aggregator(cls) -> None:
@@ -208,7 +210,7 @@ def closest_prompt(vector) -> str | None:
     return OTHER_VEHICLE["names"][int(np.argmax(matrix @ (v / n)))]
 
 
-def other_vehicle(final):
+def other_vehicle(final, state=None):
     if final is None or OTHER_VEHICLE["matrix"] is None or final.vehicle_type != "truck":
         return final
     closest = closest_prompt(final.embedding)
@@ -218,6 +220,10 @@ def other_vehicle(final):
         logger.info("aifix lỗi 3: %s truck → %s (closest prompt %s, vehicle_conf %.3f)", final.track_id, OTHER_TYPE,
                     closest, final.vehicle_conf)
         final.vehicle_type = OTHER_TYPE
+        if state is not None:
+            from trafficlens.pipeline.riders import summarize
+            views = getattr(state, "rider_views", {}).get("truck", [])
+            final.attributes = summarize("other", {"other": views}, final.direction, final.motion)
     return final
 
 
@@ -326,7 +332,7 @@ class LowFpsTrackerFactory:
         tracker.iou = BIoU(self.iou_buffer)
         tracker.high_conf_det_threshold = self.high_conf
         tracker.track_activation_threshold = self.activation
-        return SplittingTracker(tracker, self.split, self.lost_seconds or 3.0) if self.split > 0 else tracker
+        return SplittingTracker(tracker, self.split, self.lost_seconds or 3.0, self.fps or 2) if self.split > 0 else tracker
 
 
 def colour_histogram(image: np.ndarray, box) -> np.ndarray | None:
@@ -354,23 +360,23 @@ CURRENT_FRAME: dict[str, np.ndarray | None] = {"image": None}  # the frame being
 
 
 class SplittingTracker:
-    """Ends a track when another object takes it over: at 2 frames/s the buffered IoU also matches the next vehicle that
-    enters where the previous one left. A new observation gets a new track number when its box barely overlaps the last
-    box of the track (IoU < 0.3) AND their colour histograms differ (Bhattacharyya coefficient < ``similarity``).
+    """Validate public identity using confident class, motion, geometry and pixel appearance.
 
-    The pixels come from CURRENT_FRAME; without a frame nothing is split. It is a module variable and not an attribute,
-    because the worker pickles the tracker into PostgreSQL after every chunk and restores it before the next one
-    (pipeline/worker.py). Public numbers are allocated here (0, 1, 2 …): the inner tracker keeps one for both objects."""
+    ByteTrack's buffered matching stays intact. Failed continuity checks start a new
+    public identity, including when ByteTrack retains its original ID.
+    """
 
     SAME_PLACE_IOU = 0.3
 
-    def __init__(self, tracker: Any, similarity: float, lost_seconds: float = 3.0) -> None:
+    def __init__(self, tracker: Any, similarity: float, lost_seconds: float = 3.0, fps: float = 2.) -> None:
         self.tracker, self.similarity = tracker, similarity
         self.lost_seconds = lost_seconds
         self._public: dict[int, int] = {}
         self._last: dict[int, tuple[Any, np.ndarray | None]] = {}
         self._seen: dict[int, tuple[float, int | None]] = {}
         self._next = 0
+        self.fps = fps
+        self._guard = IdentityGuard(similarity, lost_seconds, fps)
 
     def __getattr__(self, name: str) -> Any:  # iou, tracks, thresholds of the wrapped tracker
         if name.startswith("__") or "tracker" not in self.__dict__:  # pickle asks before the attributes are restored
@@ -378,54 +384,39 @@ class SplittingTracker:
         return getattr(self.tracker, name)
 
     def update(self, detections: Any, **kwargs: Any) -> Any:
+        # Per-class detector NMS can leave two almost identical bus/truck/car
+        # hypotheses for one object. Avoid spawning competing identities.
+        detections, self.input_cleanup_events = deduplicate_vehicles(detections)
+        guard = self.__dict__.get('_guard')
+        if guard is None:
+            guard = self._guard = IdentityGuard(self.similarity, self.lost_seconds,
+                                                self.__dict__.get('fps', 2.), self._next)
+        detections, self.weak_recovery_events = gate_weak_recovery(detections, guard, kwargs.get('timestamp'))
         result = self.tracker.update(detections, **kwargs)
         if result.tracker_id is None or not len(result):
             return result
-        # Older worker checkpoints have no timestamps yet; populate them as observations arrive.
-        seen = self.__dict__.setdefault("_seen", {})
+        # Trusted old checkpoints acquire a fresh guard and continue allocating monotonic public IDs.
+        guard = self.__dict__.get("_guard")
+        if guard is None:
+            guard = self._guard = IdentityGuard(self.similarity, self.lost_seconds,
+                                                self.__dict__.get("fps", 2.), self._next)
+        guard.events = []
         timestamp = kwargs.get("timestamp")
-        if timestamp is not None:
-            timeout = self.__dict__.get("lost_seconds", 3.0)
-            for previous, (last_time, _) in list(seen.items()):
-                if timestamp - last_time > timeout:
-                    seen.pop(previous)
-        present = {int(inner) for inner in result.tracker_id if inner >= 0}
-        image, ids = CURRENT_FRAME["image"], []
+        image = CURRENT_FRAME["image"]
+        dimensions = (image.shape[1], image.shape[0]) if image is not None else None
+        present = {int(i) for i in result.tracker_id if i >= 0}
+        ids = []
         for index, (box, inner) in enumerate(zip(result.xyxy, result.tracker_id, strict=True)):
             inner = int(inner)
             if inner < 0:
                 ids.append(inner)
                 continue
-            hist = colour_histogram(image, box) if image is not None else None
             cls = int(result.class_id[index]) if result.class_id is not None else None
-            last_box, last_hist = self._last.get(inner, (None, None))
-            changed = (hist is not None and last_hist is not None and box_iou(last_box, box) < self.SAME_PLACE_IOU
-                       and float(np.sqrt(hist * last_hist).sum()) < self.similarity)
-            if inner not in self._public:
-                candidates = []
-                if timestamp is not None and cls is not None:
-                    for previous, (last_time, last_cls) in seen.items():
-                        if previous in present or last_cls != cls or previous not in self._last:
-                            continue
-                        previous_box, previous_hist = self._last[previous]
-                        proximity = continuation_geometry(previous_box, box, timestamp - last_time,
-                                                          self.__dict__.get("lost_seconds", 3.0))
-                        score = continuation_score(previous_hist, hist, proximity)
-                        if score is not None:
-                            candidates.append((score, previous))
-                previous = unambiguous_match(candidates)
-                if previous is not None:
-                    self._public[inner] = self._public.pop(previous)
-                    self._last.pop(previous)
-                    seen.pop(previous)
-                else:
-                    self._public[inner], self._next = self._next, self._next + 1
-            elif changed:
-                self._public[inner], self._next = self._next, self._next + 1
-            self._last[inner] = (np.array(box, dtype=float), hist if hist is not None else last_hist)
-            if timestamp is not None:
-                seen[inner] = (float(timestamp), cls)
-            ids.append(self._public[inner])
+            confidence = float(result.confidence[index]) if result.confidence is not None else 1.
+            identity = guard.assign(inner, box, cls, confidence, tracking_profile(image, box),
+                                    timestamp, dimensions, present)
+            ids.append(identity)
+        self._next = guard.next
         result.tracker_id = np.array(ids, dtype=int)
         return result
 
@@ -473,6 +464,7 @@ def install_rider_fix(engine: Any) -> Any:
     @functools.wraps(detect)
     def detect_and_relabel(image):
         raw = detect(image)
+        engine._raw_detections = raw
         engine._frame_people = [d[2] for d in raw if d[0] == "person"]
         found = without_riders(raw)
         crops = {i: rider_crop(image, det[2]) for i, det in enumerate(found) if det[0] == "person"}

@@ -22,6 +22,7 @@ from ..domain.vocabulary import COLOR_PROMPTS, IMAGE_TYPE_PROMPTS, PERSON_COLOR_
 from ..core.performance import context, identity, measure, timed
 from .models import Detector, ImageEmbedder, PlateReader, TextEmbedder
 from .appearance import foreground_colour
+from .riders import RiderEncoder, collect, hsv_color, hsv_details
 
 logger = logging.getLogger(__name__)
 
@@ -115,6 +116,9 @@ class InferenceEngine:
         idle_seconds: float = 900,
         foreground_color: bool = True,
         color_min_conf: float = 0.4,
+        rider_attributes: bool = True,
+        trained_colors: bool = False,
+        color_device: str = "cpu",
     ) -> None:
         self.detector = detector
         self.image_embedder = image_embedder
@@ -126,6 +130,19 @@ class InferenceEngine:
         self.idle_seconds = idle_seconds
         self.foreground_color = foreground_color
         self.color_min_conf = color_min_conf
+        self.rider_attributes = rider_attributes
+        self.rider_encoder = RiderEncoder(image_embedder)
+        self.track_colors = None
+        self.color_error = None
+        if trained_colors:
+            try:
+                from .track_colors.runtime import TrackColors
+                self.track_colors = TrackColors(color_device, rider_attributes)
+                logger.info("Loaded track colours %s", self.track_colors.version)
+            except Exception as exc:
+                self.color_error = type(exc).__name__
+                logger.exception("Cannot load trained colours, using existing colour pipeline")
+        self.color_trials = False
         self._frame_people: list[tuple] = []
         self._runs: dict[str, _RunState] = {}
         self._lock = threading.Lock()
@@ -142,12 +159,14 @@ class InferenceEngine:
         with self._lock:  # trackers are stateful and must see frames in order
             self._evict()
             pending: list[tuple[dict[str, Any], np.ndarray]] = []
+            rider_regions = []
             for frame in frames:
                 image = decode(frame["jpegB64"])
                 state = self._state(frame["runId"])
                 with context(**identity(frame)):
                     with measure("detection", "detect", implementation=type(self.detector).__name__, input_count=1, unit="frames"):
                         self._frame_people = []
+                        self._raw_detections = None
                         raw = self.detector.detect(image)
                         people = self._frame_people or [d[2] for d in raw if d[0] == "person"]
                         found = without_riders(raw)
@@ -165,12 +184,37 @@ class InferenceEngine:
                     if self._should_embed(state, track_no, det["quality"]):
                         crop = crop_box(image, box)
                         if crop.size:
+                            if cls in TWO_WHEELERS and self._raw_detections is not None:
+                                # CLIP can relabel a lone person to recover a missed bike.
+                                # Such a box may only show clothes, never use it as paint.
+                                det["_noBody"] = any(overlap_of(box, p) >= .94 for p in people) and not any(
+                                    c == cls and overlap_of(box, b) >= .7 for c, _, b in self._raw_detections)
                             det["_colorPeople"] = self._crop_people(box, people) if cls in TWO_WHEELERS else []
                             pending.append((det, crop))
                     detections.append(det)
+                source_image = None
+                if self.rider_attributes:
+                    if frame.get("sourceJpegB64"):
+                        source_image = cv2.imdecode(np.frombuffer(base64.b64decode(frame["sourceJpegB64"], validate=True), np.uint8), cv2.IMREAD_COLOR)
+                        if source_image is None:
+                            raise ValueError("Không đọc được ảnh nguồn cho thuộc tính người.")
+                    collect(image, self._raw_detections or raw, detections,
+                            state.__dict__.setdefault("rider_budget", {}), rider_regions, source_image=source_image,
+                            offset_ms=int(frame["offsetMs"]))
+                if self.track_colors is not None:
+                    candidates = [d for d in detections if d["cls"] != "motorcycle" or
+                                  self._raw_detections is None or any(
+                                      c == "motorcycle" and overlap_of(d["bbox"], b) >= .7
+                                      for c, _, b in self._raw_detections)]
+                    with measure("image_embedding", "trained_colors", input_count=len(candidates), unit="crops"):
+                        self.track_colors.collect(image, candidates, state.__dict__.setdefault("color_frames", {}),
+                                                  self.color_min_conf, source_image)
                 out.append({"runId": frame["runId"], "frameNo": frame["frameNo"], "offsetMs": frame["offsetMs"],
                             "detections": detections, "width": w, "height": h})
             self._describe(pending)
+            if rider_regions:
+                with measure("image_embedding", "rider_attributes", input_count=len(rider_regions), unit="crops"):
+                    self.rider_encoder.describe(rider_regions)
         return out
 
     @timed("text_embedding", "embed", count_arg=1, implementation=lambda engine: type(engine.text_embedder).__name__)
@@ -187,7 +231,7 @@ class InferenceEngine:
             return self.image_embedder.embed_images([image])[0].astype(float).tolist()
 
     @timed("ai", "describe_uploaded_image")
-    def describe_image(self, image_b64: str) -> dict[str, Any]:
+    def describe_image(self, image_b64: str, target: str | None = None) -> dict[str, Any]:
         """Describe the main object with the same crop/colour models used by indexed tracks.
 
         This does not create a tracker or modify any video trajectory. Ambiguous images are
@@ -202,13 +246,23 @@ class InferenceEngine:
             raw = self.detector.detect(image)
             people = self._frame_people or [d[2] for d in raw if d[0] == "person"]
             found = without_riders(raw)
+            if target:
+                # Select the requested object before cropping and computing embeddings.
+                found = [d for d in (raw if target == "person" else found) if d[0] == target]
             found = sorted(
-                (det for det in found if det[1] >= 0.5),
+                (det for det in found if det[1] >= (.25 if target else .5)),
                 key=lambda det: max(0.0, det[2][2] - det[2][0]) * max(0.0, det[2][3] - det[2][1]),
                 reverse=True,
             )
             if found:
                 cls, confidence, box = found[0]
+            elif target:
+                # Explicitly selected tight crop, even if YOLO sees only a rider.
+                cls, confidence = target, 0.
+                h, w = image.shape[:2]
+                box = (0, 0, w, h)
+                if len([d for d in without_riders(raw) if d[1] >= .5]) > 1:
+                    raise ValueError("Chưa tách được loại xe đã chọn. Hãy cắt sát một xe rồi tìm lại.")
             else:
                 cls, confidence = self._image_type(image)
                 if cls is None:
@@ -227,11 +281,13 @@ class InferenceEngine:
             det: dict[str, Any] = {"cls": cls, "_colorPeople": self._crop_people(box, people) if cls in TWO_WHEELERS else []}
             self._describe_query(det, crop, image, box, union)
             info = det["crop"]
+            if self.track_colors is not None and found:
+                self.track_colors.query(image, cls, box, info, self.color_min_conf)
             return {
                 "vector": info["embedding"],
                 "vehicleType": cls,
                 "vehicleConf": confidence,
-                "color": info["color"] if info["colorConf"] >= self.color_min_conf else None,
+                "color": info["color"] if confidence and info["colorConf"] >= self.color_min_conf else None,
                 "colorConf": info["colorConf"],
                 "colorEvidence": info.get("colorEvidence"),
                 "cropB64": info.get("jpegB64"),
@@ -299,7 +355,8 @@ class InferenceEngine:
         views = []
         for det, crop in pending:
             people = det.pop("_colorPeople", [])
-            views.append(foreground_colour(crop, people) if self.foreground_color and det["cls"] != "person" else None)
+            views.append(foreground_colour(crop, people, bike=det["cls"]=="motorcycle")
+                         if self.foreground_color and det["cls"] != "person" else None)
         colour_vectors = vectors.copy()
         isolated = [i for i, view in enumerate(views) if view is not None and view.region == "foreground"]
         if isolated:
@@ -311,7 +368,8 @@ class InferenceEngine:
         probs /= probs.sum(axis=1, keepdims=True)
         for (det, crop), vector, p, view in zip(pending, vectors, probs, views, strict=True):
             best = int(np.argmax(p))
-            low_quality = view is not None and view.reason in ("too_small", "occluded")
+            no_body = det.pop("_noBody", False)
+            low_quality = no_body or (view is not None and view.reason in ("too_small", "occluded"))
             accepted = not low_quality and float(p[best]) >= self.color_min_conf
             top = np.argsort(p)[-2:][::-1]
             info: dict[str, Any] = {
@@ -323,10 +381,32 @@ class InferenceEngine:
                     "region": view.region if view else "crop",
                     "coverage": round(view.coverage, 3) if view else 1.0,
                     "segmentationReason": view.reason if view else None,
-                    "reason": view.reason if low_quality else (None if accepted else "low_confidence"),
+                    "reason": "occluded" if no_body else view.reason if low_quality else (None if accepted else "low_confidence"),
                     "topColors": [{"color": self._color_names[int(i)], "score": round(float(p[i]), 4)} for i in top],
                 },
             }
+            if not info["color"] and not low_quality and view and view.region == "foreground":
+                # Positive evidence for a hue outside the ten CLIP prompts.
+                reading = hsv_details(view.image, view.mask)
+                hue, share = reading["color"], reading["confidence"]
+                if hue == "other" and share >= .6:
+                    info.update(color=hue, colorConf=share)
+                    info["colorEvidence"].update(reason=None, method="foreground_hsv")
+            if det["cls"] in ("car", "motorcycle") and not no_body:
+                info["colorEvidence"]["preview"] = {
+                    "crop": thumbnail(crop, 112),
+                    "foreground": thumbnail(view.image, 112) if view and view.region == "foreground" else None,
+                }
+            if self.color_trials and det["cls"] != "person":
+                raw = vector @ self._color_vectors.T * 100.
+                raw = np.exp(raw - raw.max())
+                raw /= raw.sum()
+                info["colorTrials"] = {
+                    "grabcut_clip": [self._color_names[best] if accepted else None, float(p[best])],
+                    "clip": [self._color_names[int(raw.argmax())] if raw.max() >= self.color_min_conf else None,
+                             float(raw.max())],
+                    "hsv": hsv_color(crop),
+                }
             if self.plate_reader is not None and crop.shape[0] >= 64 and det["cls"] not in ("bicycle", "person"):
                 try:
                     with measure("ocr", "read", implementation=type(self.plate_reader).__name__, input_count=1, unit="crops"):

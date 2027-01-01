@@ -18,9 +18,10 @@ class ColourView:
     region: str
     reason: str | None = None
     coverage: float = 1.0
+    mask: np.ndarray | None = None
 
 
-def foreground_colour(crop: np.ndarray, people: list[tuple] = ()) -> ColourView:
+def foreground_colour(crop: np.ndarray, people: list[tuple] = (), *, bike=False) -> ColourView:
     """Remove crop-border background and known rider boxes, retaining the whole silhouette.
 
     ``people`` are in crop coordinates. A person rectangle is only an exclusion hint, so
@@ -39,6 +40,10 @@ def foreground_colour(crop: np.ndarray, people: list[tuple] = ()) -> ColourView:
     rim = max(1, round(min(sh, sw) * 0.025))
     labels[:rim] = labels[-rim:] = cv2.GC_BGD
     labels[:, :rim] = labels[:, -rim:] = cv2.GC_BGD
+    if bike:
+        from .paint_mask import hanging_items
+        fabric = cv2.resize(hanging_items(image).astype(np.uint8),(sw,sh),interpolation=cv2.INTER_NEAREST)
+        labels[fabric > 0] = cv2.GC_BGD
     for x1, y1, x2, y2 in people:
         xa, ya = max(0, int(x1 * scale)), max(0, int(y1 * scale))
         xb, yb = min(sw, int(np.ceil(x2 * scale))), min(sh, int(np.ceil(y2 * scale)))
@@ -58,7 +63,8 @@ def foreground_colour(crop: np.ndarray, people: list[tuple] = ()) -> ColourView:
     isolated = image.copy()
     isolated[~mask] = 127  # neutral background; never paint in a guessed body colour
     isolated = isolated[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-    return ColourView(isolated, "foreground", coverage=coverage)
+    return ColourView(isolated, "foreground", coverage=coverage,
+                      mask=mask[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
 
 
 def detail_features(image: np.ndarray):

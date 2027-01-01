@@ -7,7 +7,7 @@ from typing import Annotated, Literal, Union
 from pydantic import Field, TypeAdapter
 
 from .base import ApiModel
-from .state import SearchMode, SortMode
+from .state import ImageTarget, SearchMode, SortMode
 
 
 class CameraInput(ApiModel):
@@ -37,6 +37,7 @@ class SearchPatch(ApiModel):
     sort: SortMode | None = None
     group: bool | None = None
     image_name: str | None = None
+    image_target: ImageTarget | None = None
     reference_id: str | None = None
     executed: bool | None = None
     snapshot_ids: list[str] | None = None

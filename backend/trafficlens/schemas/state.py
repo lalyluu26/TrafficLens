@@ -16,6 +16,7 @@ CameraStatus = Literal["ready", "playing", "pausing", "paused", "finished"]
 RunStatus = Literal["waiting", "playing", "pausing", "paused", "processing", "played"]
 ProcessingMode = Literal["offline", "streaming"]
 SearchMode = Literal["text", "image"]
+ImageTarget = Literal["motorcycle", "car", "bicycle", "truck", "bus", "person"]
 SortMode = Literal["relevance", "newest", "oldest"]
 Intent = Literal["search", "count", "trace"]
 MotionFilter = Literal["moving", "stopped"]
@@ -63,6 +64,28 @@ class Camera(ApiModel):
     playlist: list[PlaybackRun] = Field(default_factory=list)
 
 
+class RiderFilter(ApiModel):
+    role: Literal["driver", "passenger", "unknown"] | None = optional()
+    rider_index: int | None = optional(ge=1, le=6)
+    shirt_color: list[str] = Field(default_factory=list)
+    helmet_status: Literal["helmet", "no_helmet", "unknown"] | None = optional()
+    helmet_color: list[str] = Field(default_factory=list)
+
+
+class RiderResult(ApiModel):
+    role: str
+    role_conf: float | None = optional()
+    rider_index: int | None = optional()
+    association_conf: float | None = optional()
+    observations: int
+    shirt_color: str | None = optional()
+    shirt_color_conf: float | None = optional()
+    helmet_status: str
+    helmet_status_conf: float | None = optional()
+    helmet_color: str | None = optional()
+    helmet_color_conf: float | None = optional()
+
+
 class SearchResult(ApiModel):
     id: str
     playlist_id: str
@@ -83,6 +106,13 @@ class SearchResult(ApiModel):
     color: str | None = optional()
     color_confidence: float | None = optional()
     color_evidence: dict | None = optional()
+    direction: str | None = optional()
+    rider_status: str | None = optional()
+    rider_count: int | None = optional()
+    rider_count_conf: float | None = optional()
+    rider_evidence: dict | None = optional()
+    riders: list[RiderResult] | None = optional()
+    attribute_version: str | None = optional()
     plate: str | None = optional()
     track_id: str | None = optional()
     global_id: str | None = optional()
@@ -108,6 +138,8 @@ class Collection(ApiModel):
 
 
 class QueryFilters(ApiModel):
+    rider_count: int | Literal["unknown"] | None = optional()
+    riders: list[RiderFilter] = Field(default_factory=list, max_length=6)
     vehicle_type: list[str] = Field(default_factory=list)
     color: list[str] = Field(default_factory=list)
     plate: str | None = optional()
@@ -147,6 +179,7 @@ class SearchState(ApiModel):
     sort: SortMode = "relevance"
     group: bool = True
     image_name: str = ""
+    image_target: ImageTarget | None = optional()
     reference_id: str | None = None
     executed: bool = False
     snapshot_ids: list[str] = Field(default_factory=list)
@@ -169,6 +202,7 @@ class SearchHistory(ApiModel):
     end: str
     time: str
     image_name: str | None = optional()
+    image_target: ImageTarget | None = optional()
     reference_id: str | None = optional()
 
 

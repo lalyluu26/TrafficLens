@@ -2,40 +2,58 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
+from datetime import timedelta
+
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.util import iso
-from ..db.models import RunRow, SourceRow, TrackRow
+from ..db.models import RiderRow, RunRow, SourceRow, TrackRow
 from ..domain.vocabulary import result_title
 from ..repositories.tracks import TrackRepository
 from ..schemas.state import SearchResult
 from .context import AppContext
-from .playback import playback_boxes
+from .playback import parked_views, playback_boxes
 
 
 class ResultMapper:
     def __init__(self, ctx: AppContext) -> None:
         self.ctx = ctx
 
-    def to_result(self, track: TrackRow, run: RunRow | None, source: SourceRow | None, score: float | None) -> SearchResult:
+    def to_result(self, track: TrackRow, run: RunRow | None, source: SourceRow | None, score: float | None,
+                  riders=None) -> SearchResult:
+        views = parked_views(track)
+        offset = views[len(views)//2]["offsetMs"] if views else track.best_offset_ms
+        thumbnail = self.ctx.thumbnail_url(track.id) if track.thumbnail_key else None
+        if views and thumbnail:
+            thumbnail += f"?view={offset}"
         return SearchResult(
             id=track.id,
             playlist_id=track.run_id,
             source_id=track.source_id,
             camera_id=track.camera_id,
             title=result_title(track.vehicle_type, track.color, track.plate, track.motion, track.activity),
-            offset=track.best_offset_ms / 1000,
+            offset=offset / 1000,
             available_until=run.elapsed if run else track.last_offset_ms // 1000,
             indexed_until=run.indexed if run else track.last_offset_ms // 1000,
-            time=iso(track.best_time) or "",
+            time=iso(track.best_time + timedelta(milliseconds=offset - track.best_offset_ms)) or "",
             scene=source.scene if source else 0,
             score=round(score if score is not None else default_score(track), 3),
-            thumbnail_url=self.ctx.thumbnail_url(track.id) if track.thumbnail_key else None,
+            thumbnail_url=thumbnail,
             boxes_url=self.ctx.boxes_url(track.id),
             vehicle_type=track.vehicle_type,
+            direction=track.direction,
+            rider_status=track.rider_status or ("not_applicable" if track.vehicle_type not in ("motorcycle", "bicycle", "other") else None),
+            rider_count=track.rider_count,
+            rider_count_conf=track.rider_count_conf,
+            rider_evidence=track.rider_evidence,
+            attribute_version=track.attribute_version,
+            riders=riders,
             color=track.color,
             color_confidence=round(track.color_conf, 4),
-            color_evidence=track.color_evidence,
+            color_evidence=({k: v for k, v in track.color_evidence.items() if k not in ("preview", "views")}
+                            if track.color_evidence else None),
             plate=track.plate,
             track_id=track.id,
             global_id=track.global_id,
@@ -58,11 +76,17 @@ class ResultMapper:
         runs = {r.id: r for r in session.query(RunRow).filter(RunRow.id.in_({t.run_id for t in tracks.values()}))}
         sources = {s.id: s for s in session.query(SourceRow).filter(SourceRow.id.in_({t.source_id for t in tracks.values()}))}
         out: list[SearchResult] = []
+        people = defaultdict(list)
+        applicable = [t.id for t in tracks.values() if t.rider_status in ("known", "unknown")]
+        if applicable:
+            for row in session.scalars(select(RiderRow).where(RiderRow.track_id.in_(applicable)).order_by(RiderRow.slot)):
+                people[row.track_id].append(row.evidence)
         for track_id in dict.fromkeys(ids):
             track = tracks.get(track_id)
             if track is None:
                 continue
-            out.append(self.to_result(track, runs.get(track.run_id), sources.get(track.source_id), scores.get(track_id)))
+            out.append(self.to_result(track, runs.get(track.run_id), sources.get(track.source_id), scores.get(track_id),
+                                      people.get(track_id)))
         return out
 
 

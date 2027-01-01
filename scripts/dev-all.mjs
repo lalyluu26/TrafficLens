@@ -4,11 +4,19 @@ import { createServer } from "vite";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const offline = process.argv.includes("--offline");
+const trackingAccuracy = process.argv.includes("--tracking-accuracy");
+if (trackingAccuracy && !offline) {
+  throw new Error("--tracking-accuracy requires --offline");
+}
 const rebuild = !offline || process.argv.includes("--build");
 const compose = offline
   ? ["compose", "-f", "docker-compose.yml", "-f", "docker-compose.override.yml",
       "-f", "docker-compose.aifix.yml", "-f", "docker-compose.dualbranch.yml", "-f", "docker-compose.offline.yml"]
   : ["compose"];
+if (trackingAccuracy) {
+  compose.push("-f", "docker-compose.tracking-accuracy.yml");
+  console.log("Tracking accuracy profile: 5 sampled frames/second (higher CPU cost).");
+}
 
 if (offline) {
   console.log("Switching to stored-video analysis; stopping Streaming and Airflow services...");

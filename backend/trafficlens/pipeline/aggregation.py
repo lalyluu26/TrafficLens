@@ -10,12 +10,31 @@ appearance embeddings, keeps the best-shot thumbnail and derives the movement di
 from __future__ import annotations
 
 import math
+from statistics import median
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
 from ..domain.vocabulary import activity_of
+from .riders import remember, summarize, vote
+
+
+def doubtful_car(state, confidence, paints):
+    """Ignore tiny stationary clutter only when no independent car evidence exists."""
+    if confidence >= .5 or state.plates or paints or state.frames < 5:
+        return False
+    boxes = getattr(state, "boxes", [])
+    if len(boxes) < 5:
+        return False
+    widths = [r-x for _,x,y,r,b in boxes]
+    heights = [b-y for _,x,y,r,b in boxes]
+    w,h = median(widths), median(heights)
+    if w > .033 or h > .045 or w*h > .0011:
+        return False
+    xs = [(x+r)/2 for _,x,y,r,b in boxes]
+    ys = [(y+b)/2 for _,x,y,r,b in boxes]
+    return max(xs)-min(xs) < .25*w and max(ys)-min(ys) < .25*h
 
 
 @dataclass
@@ -35,6 +54,9 @@ class Observation:
     plate_conf: float = 0.0
     thumbnail_b64: str | None = None
     color_evidence: dict[str, Any] | None = None
+    rider_view: dict | None = None
+    color_trials: dict | None = None
+    paint_view: dict | None = None
 
 
 @dataclass
@@ -89,6 +111,8 @@ class FinalTrack:
     activity: str | None = None
     boxes: list[list[float]] = field(default_factory=list)
     color_evidence: dict[str, Any] | None = None
+    attributes: dict | None = None
+    color_trials: dict = field(default_factory=dict)
 
     @property
     def track_id(self) -> str:
@@ -121,6 +145,11 @@ class TrackAggregator:
         state.last = obs
         state.frames += 1
         state.type_votes[obs.vehicle_type] += obs.conf
+        if obs.paint_view:
+            paints = state.__dict__.setdefault("paint_views", {}).setdefault(obs.vehicle_type, [])
+            paints.append(dict(obs.paint_view, offsetMs=obs.offset_ms))
+            del paints[:-10]
+        remember(state.__dict__.setdefault("rider_views", {}), obs.offset_ms, obs.vehicle_type, obs.rider_view)
         if obs.color:
             state.color_votes[obs.color] += obs.color_conf
             state.color_weight += obs.color_conf
@@ -186,6 +215,18 @@ class TrackAggregator:
             return None
         best = st.best or max((o for o in (st.first, st.last)), key=lambda o: o.quality)
         vehicle_type, type_weight = st.type_votes.most_common(1)[0]
+        if vehicle_type == "car":
+            car_views = getattr(st, "paint_views", {}).get("car")
+            if doubtful_car(st, type_weight/st.frames, car_views):
+                return None
+            # Conflicting car/truck votes on a small, nearly square cargo vehicle.
+            boxes = getattr(st, "boxes", [])
+            if (len(boxes) >= 5 and st.type_votes["truck"] >= .35*type_weight
+                    and type_weight/st.frames < .45 and not st.plates
+                    and median(b[3]-b[1] for b in boxes) < .06
+                    and median((b[3]-b[1])*best.frame_w / max(1,(b[4]-b[2])*best.frame_h)
+                               for b in boxes) < 1.2):
+                vehicle_type = "other"
         color, color_conf = (None, 0.0)
         if st.color_votes:
             color, weight = st.color_votes.most_common(1)[0]
@@ -206,6 +247,12 @@ class TrackAggregator:
             supporting = [s for s in samples if s.color == color] if color else samples
             chosen = max(supporting, key=lambda s: s.quality)
             evidence = dict(chosen.color_evidence or {})
+            evidence.pop("preview", None)
+            previews = [dict(s.color_evidence["preview"], offsetMs=s.offset_ms, color=s.color,
+                             method=s.color_evidence.get("method", "clip"))
+                        for s in samples if (s.color_evidence or {}).get("preview")]
+            if previews:
+                evidence["views"] = sorted(previews, key=lambda v: v["offsetMs"])
             evidence.update({"samples": len(samples), "acceptedSamples": sum(s.color is not None for s in samples),
                              "consensus": round(color_conf, 4),
                              "reason": None if color else ("conflicting_views" if top else evidence.get("reason") or "low_confidence")})
@@ -213,9 +260,20 @@ class TrackAggregator:
             if color:
                 weights = [max(s.quality, 0.001) for s in supporting]
                 color_conf *= sum(s.color_conf * w for s, w in zip(supporting, weights)) / sum(weights)
+        paints = getattr(st, "paint_views", {}).get(vehicle_type)
+        if paints:
+            from ..ai.track_colors import paint
+            trained = paint(vehicle_type, paints, color)
+            if trained:
+                color, color_conf, evidence = trained
         plate, plate_conf = vote_plate(st.plates)
         motion, stop_seconds, speed = motion_of(st.motion, self.still_speed, self.min_stop_seconds)
         visible_seconds = (st.last.offset_ms - st.first.offset_ms) / 1000.0
+        direction = direction_of(st.path)
+        views = getattr(st, "rider_views", {})
+        trials = {name: vote([(*s.color_trials[name], s.quality) for s in samples
+                              if getattr(s, "color_trials", None) and name in s.color_trials], 1, .6)[0]
+                  for name in ("clip", "hsv", "grabcut_clip") if any(getattr(s, "color_trials", None) for s in samples)}
         return FinalTrack(
             run_id=st.run_id,
             camera_id=st.camera_id,
@@ -235,7 +293,9 @@ class TrackAggregator:
             best_time=best.event_time,
             frames=st.frames,
             quality=round(best.quality, 4),
-            direction=direction_of(st.path),
+            direction=direction,
+            attributes=summarize(vehicle_type, views, direction, motion) if views else None,
+            color_trials=trials,
             embedding=mean_vector([v for _, v in st.embeddings]),
             thumbnail_b64=best.thumbnail_b64,
             path=st.path[-200:],
@@ -281,12 +341,20 @@ def mean_vector(vectors: list[list[float]]) -> list[float]:
     return [v / norm for v in acc]
 
 
-def direction_of(path: list[list[float]], threshold: float = 0.12) -> str | None:
+def direction_of(path: list[list[float]], threshold: float = 0.02) -> str | None:
     if len(path) < 2:
         return None
-    dx = path[-1][1] - path[0][1]
-    dy = path[-1][2] - path[0][2]
-    if max(abs(dx), abs(dy)) < threshold:
+    from statistics import median
+    # Median endpoint groups resist a single displaced detection. Coordinates
+    # remain normalized by image width/height, matching annotation conventions.
+    count = min(3, max(1, len(path) // 3))
+    dx = median(p[1] for p in path[-count:]) - median(p[1] for p in path[:count])
+    dy = median(p[2] for p in path[-count:]) - median(p[2] for p in path[:count])
+    jitter = 0.0
+    if len(path) >= 5:
+        jitter = max(median(abs(path[i+1][axis] - 2*path[i][axis] + path[i-1][axis])
+                            for i in range(1, len(path)-1)) for axis in (1, 2))
+    if max(abs(dx), abs(dy)) < max(threshold, 3*jitter):
         return None
     if abs(dx) >= abs(dy):
         return "ltr" if dx > 0 else "rtl"

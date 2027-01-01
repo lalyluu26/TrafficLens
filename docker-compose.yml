@@ -202,6 +202,7 @@ services:
       TL_ENABLE_OCR: ${TL_WITH_OCR:-false}
       TL_DEVICE: ${TL_DEVICE:-cpu}
       TL_DETECTOR_WEIGHTS: ${TL_DETECTOR_WEIGHTS:-/models/yolov8n.pt}
+      TL_TRAINED_COLORS: ${TL_TRAINED_COLORS:-true}
     volumes: [model-cache:/models, object-store:/objects, ./performance_logs:/performance_logs]
     ports: ["8100"]
     cpus: ${TL_AI_CPUS:-2}

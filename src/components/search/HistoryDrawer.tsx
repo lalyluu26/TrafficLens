@@ -28,6 +28,7 @@ export function useSearchHistory() {
             end: h.end,
             referenceId: h.referenceId || null,
             imageName: h.imageName || "",
+            imageTarget: h.imageTarget ?? null,
             executed: false,
           },
         });

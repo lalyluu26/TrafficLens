@@ -1238,6 +1238,21 @@ main#main {
   border-color: #9cc3b3;
   background: var(--teal-tint);
 }
+.attribute-builder, .rider-facts {
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+.attribute-builder summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.attribute-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  align-items: end;
+  gap: 12px;
+  margin: 12px 0;
+}
 .search-filters {
   padding: 21px;
   position: sticky;

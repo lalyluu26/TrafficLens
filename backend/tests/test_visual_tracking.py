@@ -3,6 +3,22 @@ import numpy as np
 from trafficlens.services.visual_tracking import extend_boxes
 
 
+def test_parked_bike_does_not_follow_late_occluder():
+    from types import SimpleNamespace
+    from trafficlens.services.playback import parked_views, playback_boxes
+
+    views = [dict(offsetMs=t, box=[10, 20, 80, 70]) for t in (0, 1500, 3000, 4000)]
+    bike = SimpleNamespace(vehicle_type="motorcycle", first_offset_ms=0, last_offset_ms=5500,
+                           best_offset_ms=5200, color_evidence={"views": views})
+    samples = [[t, .1, .2, .8, .7] for t in (0, 1500, 3000, 4000, 5200)]
+    assert playback_boxes(None, None, bike, samples) == samples[:-1]
+    bike.best_offset_ms = 4000
+    assert not parked_views(bike)
+    bike.best_offset_ms = 5200
+    views[-1]["box"] = [45, 20, 115, 70]
+    assert not parked_views(bike)
+
+
 def make_video(tmp_path, occlusion="partial"):
     path = tmp_path / "crossing.avi"
     writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), 30, (320, 240))
@@ -94,6 +110,17 @@ def test_best_shot_recovers_first_frame_and_rejects_wrong_vehicle_on_both_sides(
             assert abs((left + right) * 160 - (44 + .06 * ms)) < 6
             assert abs((top + bottom) * 120 - 107) < 6
     assert samples[0] == [500, *wrong]  # stored evidence is immutable
+
+
+def test_occlusion_recovers_only_with_a_matching_approach_and_departure():
+    from trafficlens.services.visual_tracking import _restore_crossings
+    samples = [[t,x,.4,x+.07,.47] for t,x in
+               [(0,.1),(200,.15),(600,.25),(800,.30),(1200,.40),(1400,.45)]]
+    for visible in (samples[:2],samples[-2:]):
+        assert _restore_crossings(visible,samples,960,540) == samples
+    # A conflicting exit or a permanently missing vehicle has no verified bridge.
+    reverse = samples[:3]+[[800,.18,.4,.25,.47]]
+    assert _restore_crossings(samples[:2],reverse,960,540) == samples[:2]
 
 
 def test_reverse_stops_before_appearance_instead_of_drawing_on_empty_road(tmp_path):

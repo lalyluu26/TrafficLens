@@ -54,6 +54,7 @@ export function ResultCard({
           </span>
         </div>
         <h3>{r.title}</h3>
+        {r.riderCount != null && <p className="small">{r.riderCount} người trên xe</p>}
         <p className="muted small source-filename">{v?.name}</p>
         {saved && m?.note && <p className="note">{m.note}</p>}
         <div className="result-actions">

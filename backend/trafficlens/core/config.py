@@ -79,6 +79,8 @@ class Settings(BaseSettings):
     detector_confidence: float = 0.35
     image_embed_model: str = "clip-ViT-B-32"
     foreground_color: bool = True
+    trained_colors: bool = True
+    rider_attributes: bool = True
     color_min_conf: float = Field(default=0.4, ge=0.0, le=1.0)
     text_embed_model: str = "sentence-transformers/clip-ViT-B-32-multilingual-v1"
     enable_ocr: bool = False

@@ -42,6 +42,7 @@ class FrameMessage(BaseModel):
     width: int = 0
     height: int = 0
     jpeg_b64: str = ""
+    source_jpeg_b64: str | None = None
     final: bool = False  # end-of-run marker: flush all open tracks of this run
     duration: int = 0
 

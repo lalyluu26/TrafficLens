@@ -38,7 +38,7 @@ from ..nlq.understanding import QueryUnderstanding
 from ..repositories.catalog import CameraRepository, SourceRepository
 from ..repositories.library import DocumentRepository, HistoryRepository
 from ..repositories.tracks import TrackQuery, TrackRepository
-from ..schemas.state import ParsedQuery, SearchState, SearchStats
+from ..schemas.state import ParsedQuery, SearchState, SearchStats, RiderFilter
 from .context import AppContext
 from .results import default_score
 from ..ai.appearance import detail_features, verified_detail_similarity
@@ -106,12 +106,13 @@ class SearchService:
         self._validate(q)
         prepared = PreparedQuery(q.mode, q.query, started if started is not None else time.perf_counter(),
                                  image_name=q.image_name, reference_id=q.reference_id,
-                                 image_scope=(q.camera, q.date, q.start, q.end))
+                                 image_scope=(q.camera, q.date, q.start, q.end, q.image_target or ""))
         if not q.reference_id:
             if not image_b64:
                 raise DomainError("Chọn lại ảnh từ máy để tìm kiếm.")
             try:
-                description = self.ctx.ai.describe_image(image_b64)
+                description = (self.ctx.ai.describe_image(image_b64, q.image_target)
+                               if q.image_target else self.ctx.ai.describe_image(image_b64))
                 prepared.vector = description["vector"]
                 prepared.image_vehicle_type = description["vehicleType"]
                 prepared.image_color = description.get("color")
@@ -133,7 +134,7 @@ class SearchService:
             q.mode, q.query, q.image_name, q.reference_id
         ):
             prepared = None  # the question changed in between: fall back to the in-lock path
-        if prepared is not None and q.mode == "image" and prepared.image_scope != (q.camera, q.date, q.start, q.end):
+        if prepared is not None and q.mode == "image" and prepared.image_scope != (q.camera, q.date, q.start, q.end, q.image_target or ""):
             raise DomainError("Bộ lọc đã thay đổi trong lúc tìm ảnh. Bấm Tìm kiếm lại.")
         if prepared is not None:
             started = prepared.started
@@ -159,7 +160,8 @@ class SearchService:
         stats = self._stats(candidates)
         ranked = sorted(candidates, key=lambda t: (-scores.get(t.id, 0.0), -t.best_time.timestamp()))
         if q.group:
-            ranked = self._group(ranked, by_identity=q.mode == "image")
+            constrained = parsed and (parsed.filters.riders or parsed.filters.rider_count is not None)
+            ranked = self._group(ranked, by_identity=q.mode == "image" or bool(constrained))
         ranked = ranked[: (parsed.limit if parsed and parsed.intent == "search" else self.ctx.settings.search_limit)]
 
         elapsed_ms = int((time.perf_counter() - started) * 1000)
@@ -198,6 +200,7 @@ class SearchService:
                         "start": q.start,
                         "end": q.end,
                         "imageName": q.image_name,
+                        "imageTarget": q.image_target,
                         "referenceId": q.reference_id,
                     },
                 )
@@ -215,6 +218,9 @@ class SearchService:
         criteria = internal.get("criteria") or {}
         query = TrackQuery(
             camera_ids=criteria.get("cameras", []),
+            direction=criteria.get("direction"),
+            rider_count=criteria.get("riderCount"),
+            riders=[RiderFilter.model_validate(r) for r in criteria.get("riders", [])],
             vehicle_types=criteria.get("types", []),
             colors=criteria.get("colors", []),
             motions=criteria.get("motions", []),
@@ -284,6 +290,9 @@ class SearchService:
         query = TrackQuery(
             camera_ids=cameras,
             vehicle_types=f.vehicle_type,
+            direction=f.direction,
+            rider_count=f.rider_count,
+            riders=f.riders,
             colors=f.color,
             motions=motions,
             activities=activities,
@@ -303,8 +312,6 @@ class SearchService:
                 parsed.notes.append(
                     "Chưa thấy người đứng đúng lúc có xe buýt dừng; hiển thị những người đang đứng."
                 )
-        if f.direction:
-            tracks = [t for t in tracks if t.direction == f.direction]
         scores = {t.id: default_score(t) for t in tracks}
         if f.plate and plate_like is None:
             # Exact plate first, then one-character OCR confusions ("tìm gần đúng").
@@ -458,6 +465,9 @@ class SearchService:
         return {
             "cameras": cameras,
             "types": f.vehicle_type if f else [],
+            "direction": f.direction if f else None,
+            "riderCount": f.rider_count if f else None,
+            "riders": [r.to_json_dict() for r in f.riders] if f else [],
             "colors": f.color if f else [],
             "motions": motions,
             "activities": activities,

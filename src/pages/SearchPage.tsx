@@ -2,6 +2,7 @@ import { useRef, type ClipboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTrafficLens } from "../hooks/useTrafficLens";
 import { useDraft } from "../hooks/useDraft";
+import { vehicleLabels } from "../data/labels";
 import { service } from "../services";
 import { candidates, getResults } from "../services/selectors";
 import { getImageQuery, setImageQuery } from "../services/imageQuery";
@@ -10,6 +11,7 @@ import { useFeedback } from "../app/Feedback";
 import { useSearchHistory } from "../components/search/HistoryDrawer";
 import { ResultCard } from "../components/search/ResultCard";
 import { QueryInsight } from "../components/search/QueryInsight";
+import { AttributeBuilder } from "../components/search/AttributeBuilder";
 import { ResultMedia } from "../components/search/ResultMedia";
 import { Button, Field, Icon, PageHead } from "../components/ui/primitives";
 export default function SearchPage() {
@@ -21,6 +23,7 @@ export default function SearchPage() {
     ref = useRef<HTMLInputElement>(null),
     results = getResults(s),
     img = results.find((r) => r.id === q.referenceId);
+  const imageTypes = Object.keys(q.stats?.byVehicleType ?? {});
   const update = (patch: Partial<SearchState>) =>
     void ui.attempt(
       () => service.command({ type: "search.update", patch }),
@@ -180,6 +183,7 @@ export default function SearchPage() {
                         setImageQuery();
                         update({
                           imageName: "",
+                          imageTarget: null,
                           referenceId: null,
                           executed: false,
                         });
@@ -231,12 +235,37 @@ export default function SearchPage() {
               ))}
             </div>
           ) : (
-            <p className="section-note">
-              {s.results
-                ? "Tìm cảnh tương tự bằng ảnh đã chọn; bộ lọc được áp dụng cùng lúc."
-                : "Bản mẫu minh họa luồng tìm bằng ảnh; các kết quả mẫu chưa được so khớp bằng AI."}
-            </p>
+            <>
+              {s.results && !q.referenceId && (
+                <Field label="Loại đối tượng trong ảnh">
+                  <select
+                    value={q.imageTarget ?? ""}
+                    onChange={(e) => update({
+                      imageTarget: (e.target.value || null) as SearchState["imageTarget"],
+                      executed: false,
+                    })}
+                  >
+                    <option value="">Tự nhận diện</option>
+                    <option value="motorcycle">Xe máy</option>
+                    <option value="car">Ô tô</option>
+                    <option value="bicycle">Xe đạp</option>
+                    <option value="truck">Xe tải</option>
+                    <option value="bus">Xe buýt</option>
+                    <option value="person">Người</option>
+                  </select>
+                </Field>
+              )}
+              <p className="section-note">
+                {s.results
+                  ? q.executed && imageTypes.length === 1
+                    ? "Đang tìm trong nhóm " + (vehicleLabels[imageTypes[0]] || imageTypes[0]) + "."
+                    : q.referenceId ? "Tìm theo loại đối tượng của kết quả đã chọn."
+                    : "Chọn loại nếu AI nhận nhầm. Khi không tách được đối tượng, AI sẽ dùng cả ảnh. Nên cắt sát xe cần tìm."
+                  : "Đây là dữ liệu mẫu để xem thử giao diện."}
+              </p>
+            </>
           )}
+          {q.mode === "text" && s.results && <AttributeBuilder apply={query.replace} />}
           <div className="search-filters">
             <Field label="Camera">
               <select
@@ -286,7 +315,9 @@ export default function SearchPage() {
               <span>Gộp các khung hình gần nhau</span>
             </label>
             <span className="small muted">
-              Chỉ tra cứu dữ liệu đã được xử lý.
+              {s.results && q.mode === "text" && q.group
+                ? "Các xe cùng loại, màu và trạng thái có thể bị gộp. Bỏ chọn rồi tìm lại để xem từng xe."
+                : "Chỉ tra cứu dữ liệu đã được xử lý."}
             </span>
           </div>
         </form>

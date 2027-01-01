@@ -3,6 +3,8 @@ import type { AppState } from "../../types";
 import {
   activityLabels,
   colorLabels,
+  roleLabels,
+  helmetLabels,
   directionLabels,
   intentLabels,
   motionLabels,
@@ -18,6 +20,32 @@ export function QueryInsight({ state: s }: { state: AppState }) {
   const f = parsed.filters,
     chips: [string, string][] = [
       ["Ý định", intentLabels[parsed.intent] || parsed.intent],
+      ...(f.riderCount
+        ? [
+            [
+              "Số người",
+              f.riderCount === "unknown"
+                ? "Không xác định"
+                : String(f.riderCount),
+            ] as [string, string],
+          ]
+        : []),
+      ...(f.riders ?? []).map((p): [string, string] => [
+        p.role
+          ? roleLabels[p.role]
+          : p.riderIndex
+            ? "Người " + p.riderIndex
+            : "Người trên xe",
+        [
+          p.shirtColor.length
+            ? "áo " + p.shirtColor.map((c) => colorLabels[c]).join(" / ")
+            : "",
+          p.helmetStatus && helmetLabels[p.helmetStatus],
+          p.helmetColor.map((c) => colorLabels[c]).join(" / "),
+        ]
+          .filter(Boolean)
+          .join(" · ") || "Có mặt",
+      ]),
       ...f.vehicleType.map((v): [string, string] => [
         "Đối tượng",
         vehicleLabels[v] || v,

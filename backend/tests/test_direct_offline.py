@@ -74,6 +74,17 @@ def test_direct_video_becomes_searchable_without_streaming(client, direct, monke
     assert not OfflineRunner(direct).run_once()
 
 
+def test_new_offline_job_uses_profile_fps_even_for_existing_camera(client, direct, monkeypatch, tmp_path):
+    install_actor(direct, monkeypatch)
+    assert camera(direct, "CAM-01")["fps"] == 2
+    direct.ctx.settings.sample_fps = 5
+    enqueue(client, direct, tmp_path)
+    assert OfflineRunner(direct).run_once()
+    saved = camera(direct, "CAM-01")
+    assert saved["fps"] == 5
+    assert saved["playlist"][0]["progress"]["indexed"]["frames"] == 15
+
+
 def test_api_and_ai_restart_continue_the_same_tracker(client, direct, monkeypatch, tmp_path):
     actor = install_actor(direct, monkeypatch)
     baseline = enqueue(client, direct, tmp_path, "cam2.mp4", "CAM-02")

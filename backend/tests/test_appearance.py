@@ -45,6 +45,18 @@ def observation(offset, color, quality, confidence=0.8):
                        color=color, color_conf=confidence, color_evidence={"region": "foreground"})
 
 
+def test_small_car_filter_preserves_motion_and_strong_detections():
+    from dataclasses import replace
+    agg = TrackAggregator(3, 1)
+    for i in range(8):
+        for key, velocity, confidence in [(1,0,.33),(2,6,.33),(3,0,.9)]:
+            x = 50+velocity*i
+            obs = replace(observation(i*200,"red",.6),vehicle_type="car",conf=confidence,
+                          bbox=(x,40,x+25,57),frame_w=960,frame_h=540)
+            agg.observe("run","CAM","src",key,obs)
+    assert {t.track_no for t in agg.flush("run")} == {2,3}
+
+
 def test_clear_white_views_outvote_many_poor_black_views_without_claiming_certainty():
     agg = TrackAggregator(3, 1)
     for i in range(10):

@@ -92,7 +92,51 @@ def extend_boxes(capture, samples: list[list[float]], *, anchor_ms: float | None
     before = _follow(capture, anchor, samples[:index][::-1], max(0, samples[0][0] - extra), offsets)
     after = _follow(capture, anchor, samples[index + 1:], samples[-1][0] + extra, offsets)
     result = [*reversed(before), anchor, *after]
-    return _fit_outlines(result, offsets) if offsets else result
+    result = _fit_outlines(result, offsets) if offsets else result
+    if two_wheeler:
+        result = _restore_crossings(result, samples, capture.get(cv2.CAP_PROP_FRAME_WIDTH),
+                                    capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    return result
+
+
+def _restore_crossings(result, samples, width, height):
+    """Keep verified detections across a short optical-flow failure in either direction."""
+    if len(samples) < 4 or not width or not height:
+        return result
+    size = np.array([width, height])
+    times = np.asarray([s[0] for s in samples])
+    boxes = np.asarray([s[1:] for s in samples]) * np.tile(size, 2)
+    centers = (boxes[:,:2]+boxes[:,2:])/2
+    lengths = np.linalg.norm(boxes[:,2:]-boxes[:,:2],axis=1)
+    # Require an observed approach AND exit. Never extrapolate through a sign.
+    pivot = result[0][0]
+    edges = [i for i in range(1,len(samples)-2) if 300 <= times[i+1]-times[i] <= 850]
+    for i in sorted(edges, key=lambda j: abs(times[j]-pivot)):
+        dt, gap, following = np.diff(times[i-1:i+3])
+        if not (0 < dt <= 250 and 300 <= gap <= 850 and 0 < following <= 250):
+            continue
+        left, right = times[i:i+2]
+        if not (result[0][0]-250 <= left <= result[-1][0]+250
+                or result[0][0]-250 <= right <= result[-1][0]+250):
+            continue
+        scale = max(1., (lengths[i]+lengths[i+1])/2)
+        approach, jump, departure = np.diff(centers[i-1:i+3],axis=0)
+        if (not .5*scale <= np.linalg.norm(jump) <= 2.8*scale
+                or np.linalg.norm(jump-approach*gap/dt) > .42*scale
+                or np.linalg.norm(jump-departure*gap/following) > .75*scale
+                or not .6 < lengths[i+1]/max(1.,lengths[i]) < 1.6):
+            continue
+        lo, hi = i-1, i+2
+        while lo and 0 < times[lo]-times[lo-1] <= 250 and np.linalg.norm(centers[lo]-centers[lo-1]) < lengths[lo]:
+            lo -= 1
+        while hi+1 < len(samples) and 0 < times[hi+1]-times[hi] <= 250 and np.linalg.norm(centers[hi]-centers[hi+1]) < lengths[hi]:
+            hi += 1
+        # Replace flow on the actual occluder with endpoints from the tracker.
+        merged = {s[0]:s for s in result if not left < s[0] < right}
+        for sample in samples[lo:hi+1]:
+            merged.setdefault(sample[0],sample)
+        result = [merged[t] for t in sorted(merged)]
+    return result
 
 
 def _compatible_samples(capture, anchor, candidates, reference, view, dimensions):

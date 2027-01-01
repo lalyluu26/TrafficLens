@@ -102,6 +102,9 @@ export function EvidenceVideo({
   }, [playVideo, onStop]);
   const samples = loaded ? evidence.samples : [];
   const box = !seeking && showBoxes ? videoBoxAt(samples, frameTime) : null;
+  const estimated = box && samples.some((sample, i) => i > 0
+    && sample[0] - samples[i - 1][0] >= 300
+    && samples[i - 1][0] < frameTime * 1000 && sample[0] > frameTime * 1000);
   return (
     <div className="media">
       <video
@@ -149,12 +152,14 @@ export function EvidenceVideo({
             width={(box[2] - box[0]) * size.width}
             height={(box[3] - box[1]) * size.height}
             fill="none"
-            stroke="#65ff91"
+            stroke={estimated ? "#ffd96b" : "#65ff91"}
+            strokeDasharray={estimated ? "7 5" : undefined}
             strokeWidth={2.5}
             vectorEffect="non-scaling-stroke"
           />
         </svg>
       )}
+      {estimated && <span className="video-box-status">Vị trí ước tính giữa hai lần quan sát</span>}
       {showBoxes && !box && !seeking && (
         <span className="video-box-status" role="status">
           {!boxesUrl

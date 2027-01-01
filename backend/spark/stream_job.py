@@ -44,6 +44,7 @@ FRAME_SCHEMA = T.StructType(
         T.StructField("width", T.IntegerType()),
         T.StructField("height", T.IntegerType()),
         T.StructField("jpeg_b64", T.StringType()),
+        T.StructField("source_jpeg_b64", T.StringType()),
         T.StructField("final", T.BooleanType()),
         T.StructField("duration", T.IntegerType()),
     ]

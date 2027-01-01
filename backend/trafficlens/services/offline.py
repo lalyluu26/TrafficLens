@@ -108,6 +108,10 @@ class OfflineRunner:
                 camera = session.get(CameraRow, run.camera_id)
                 if source is None or camera is None:
                     continue
+                # Offline-only deployments select one sampling rate for both the
+                # decoder and ByteTrack. Cameras may predate the active profile.
+                if run.status == "waiting" and not self.ctx.settings.streaming_enabled:
+                    camera.fps = self.ctx.settings.sample_fps
                 run.status = "processing"
                 run.start_at = run.start_at or source.recorded_at or utcnow()
                 return run, source, camera
@@ -220,6 +224,8 @@ class OfflineRunner:
                 if not ok:
                     raise RuntimeError("Không giải mã được khung hình video.")
                 h, w = image.shape[:2]
+                from ..pipeline.images import attribute_source
+                source_jpeg = attribute_source(image, self.ctx.settings)
                 if w > self.ctx.settings.frame_max_width:
                     max_width = self.ctx.settings.frame_max_width
                     image = cv2.resize(image, (max_width, int(h * max_width / w)), interpolation=cv2.INTER_AREA)
@@ -232,7 +238,7 @@ class OfflineRunner:
                     mode="offline", frame_no=frame_no, offset_ms=offset_ms,
                     event_time=iso(run.start_at + timedelta(milliseconds=offset_ms)),
                     produced_at=time.time(), width=w, height=h,
-                    jpeg_b64=base64.b64encode(jpeg.tobytes()).decode(), duration=source.duration)
+                    jpeg_b64=base64.b64encode(jpeg.tobytes()).decode(), source_jpeg_b64=source_jpeg or None, duration=source.duration)
                 frame_no += 1
                 next_sample += step
         finally:

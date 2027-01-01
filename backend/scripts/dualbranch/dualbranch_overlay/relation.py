@@ -77,6 +77,8 @@ class ObjectSlots:
     activity: str | None = None
     turn: str | None = None
     open_description: bool = False  # has words that no attribute covers ("xe cứu thương")
+    rider_count: int | str | None = None
+    riders: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -232,7 +234,7 @@ def _slots(rules, toks, objects: _Objects, span: tuple[int, int], now: datetime)
     parsed = rules.parse(plain, now)
     f = parsed.filters
     return ObjectSlots(tuple(f.vehicle_type), tuple(f.color), text.strip(" ,.;?!"), f.plate, f.direction, f.motion, f.activity,
-                       turn, bool(parsed.semantic_text))
+                       turn, bool(parsed.semantic_text), f.rider_count, tuple(f.riders))
 
 
 def parse_relation(rules, text: str, now: datetime) -> DualParsedQuery | None:
@@ -264,6 +266,7 @@ def parse_relation(rules, text: str, now: datetime) -> DualParsedQuery | None:
     if objects.first(rest, len(toks.original)) is not None:
         notes.append(f"Mỗi câu hỏi chỉ dùng một quan hệ; đã bỏ qua “{' '.join(toks.original[rest:])}”.")
     filters = QueryFilters(
+        rider_count=subject.rider_count, riders=list(subject.riders),
         vehicle_type=list(subject.types), color=list(subject.colours), plate=subject.plate, cameras=cameras,
         time_range=[time_range[0].isoformat(), time_range[1].isoformat()] if time_range else None,
         direction=subject.direction, motion=subject.motion, activity=subject.activity,

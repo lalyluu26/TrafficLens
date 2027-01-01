@@ -173,7 +173,8 @@ def payload(search: PairSearch, answer: Answer, limit: int, shown: set[str] | No
 
 def _slots(s: Any) -> dict[str, Any]:
     return {"text": s.text, "vehicleType": list(s.types), "color": list(s.colours), "plate": s.plate, "motion": s.motion,
-            "activity": s.activity, "direction": s.direction, "turn": s.turn}
+            "activity": s.activity, "direction": s.direction, "turn": s.turn, "riderCount": s.rider_count,
+            "riders": [p.to_json_dict() for p in s.riders]}
 
 
 # ------------------------------------------------------------------------------------------------------------- results

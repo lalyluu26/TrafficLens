@@ -5,6 +5,7 @@ import { service } from "../services";
 import { getResults } from "../services/selectors";
 import { downloadFrame } from "../utils/downloadFrame";
 import { date, time } from "../utils/format";
+import { RiderDetails } from "../components/search/RiderDetails";
 import { useFeedback } from "../app/Feedback";
 import { useBookmarkActions } from "../components/search/BookmarkActions";
 import { useVideoSeekKeys } from "../hooks/useVideoSeekKeys";
@@ -13,9 +14,11 @@ import { Scene } from "../components/Scene";
 import { ResultMedia } from "../components/search/ResultMedia";
 import { EvidenceVideo } from "../components/search/EvidenceVideo";
 import { EvidenceFrame } from "../components/search/EvidenceFrame";
+import { ColorEvidence } from "../components/search/ColorEvidence";
 import {
   activityLabels,
   colorLabels,
+  directionLabels,
   motionLabels,
   vehicleLabels,
 } from "../data/labels";
@@ -25,6 +28,7 @@ const colorReasons: Record<string, string> = {
   occluded: "phần thân xe bị che khuất",
   conflicting_views: "màu chưa nhất quán giữa các khung hình",
   low_confidence: "chưa đủ bằng chứng để xác định màu",
+  weak_paint_support: "vùng sơn còn lại quá ít để xác nhận màu đỏ",
 };
 export default function ResultPage() {
   const { id } = useParams(),
@@ -296,6 +300,9 @@ export default function ResultPage() {
               ? "Đoạn video gốc quanh thời điểm phát hiện. Thanh tua này chỉ đổi phần đang xem; không điều khiển camera hoặc pipeline."
               : "Các cảnh mẫu là hình minh họa có chuyển động mô phỏng. Thanh tua này chỉ đổi phần đang xem; không điều khiển camera hoặc pipeline."}
           </p>
+          {live && r.boxesUrl && (r.vehicleType === "car" || r.vehicleType === "motorcycle") && (
+            <ColorEvidence key={r.id} result={r} seek={(seconds) => { stop(); seekTo(seconds); }} />
+          )}
         </div>
         <aside className="panel result-info">
           <div className="panel-body">
@@ -335,6 +342,7 @@ export default function ResultPage() {
                       ],
                     ]
                   : []),
+                ...(live ? [["Hướng", r.motion === "stopped" ? "Đứng yên" : directionLabels[r.direction ?? ""] ?? "Không xác định"]] : []),
                 ...(r.motion
                   ? [
                       [
@@ -362,6 +370,7 @@ export default function ResultPage() {
                 </div>
               ))}
             </dl>
+            {r.trackId && <RiderDetails result={r} />}
             <div className="divider" />
             <div className="stack">
               <Button
@@ -374,6 +383,7 @@ export default function ResultPage() {
                         patch: {
                           mode: "image",
                           referenceId: r.id,
+                          imageTarget: null,
                           imageName: `Khung hình ${r.cameraId} tại ${time(r.offset)}`,
                           executed: false,
                           camera: "all",

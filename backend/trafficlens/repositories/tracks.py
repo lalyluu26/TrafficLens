@@ -6,10 +6,12 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..db.models import TrackRow
+from ..schemas.state import RiderFilter
+from .riders import filter_riders
 
 
 @dataclass
@@ -25,6 +27,9 @@ class TrackQuery:
     run_ids: list[str] | None = None  # restrict to searchable runs
     created_after: datetime | None = None
     limit: int | None = 500
+    rider_count: int | str | None = None
+    riders: list[RiderFilter] = field(default_factory=list)
+    direction: str | None = None
 
 
 class TrackRepository:
@@ -48,13 +53,18 @@ class TrackRepository:
         return list(self.s.scalars(stmt))
 
     def query(self, q: TrackQuery) -> list[TrackRow]:
-        stmt = select(TrackRow)
+        stmt = filter_riders(select(TrackRow), q.rider_count, q.riders)
+        if q.direction:
+            stmt = stmt.where(TrackRow.direction.is_(None) if q.direction == "unknown" else TrackRow.direction == q.direction)
         if q.camera_ids:
             stmt = stmt.where(TrackRow.camera_id.in_(q.camera_ids))
         if q.vehicle_types:
             stmt = stmt.where(TrackRow.vehicle_type.in_(q.vehicle_types))
         if q.colors:
-            stmt = stmt.where(TrackRow.color.in_(q.colors))
+            condition = TrackRow.color.in_(q.colors)
+            if "unknown" in q.colors:
+                condition = or_(condition, TrackRow.color.is_(None))
+            stmt = stmt.where(condition)
         if q.motions:
             stmt = stmt.where(TrackRow.motion.in_(q.motions))
         if q.activities:
@@ -67,7 +77,7 @@ class TrackRepository:
         if q.time_to is not None:
             stmt = stmt.where(TrackRow.first_time <= q.time_to)
         if q.created_after is not None:
-            stmt = stmt.where(TrackRow.created_at > q.created_after)
+            stmt = stmt.where(or_(TrackRow.created_at > q.created_after, TrackRow.attributes_updated_at > q.created_after))
         if q.run_ids is not None:
             if not q.run_ids:
                 return []

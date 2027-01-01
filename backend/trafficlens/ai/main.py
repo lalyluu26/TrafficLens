@@ -13,6 +13,7 @@ from pydantic.alias_generators import to_camel
 from ..core.config import get_settings
 from ..core.logging import configure_logging
 from ..core.performance import context
+from ..schemas.state import ImageTarget
 from .engine import InferenceEngine, TrackerFactory
 from .models import ClipImageEmbedder, MultilingualTextEmbedder, PaddlePlateReader, YoloDetector
 
@@ -28,6 +29,7 @@ class FrameIn(_Model):
     frame_no: int
     offset_ms: int
     jpeg_b64: str
+    source_jpeg_b64: str | None = None
     width: int = 0
     height: int = 0
     camera_id: str | None = None
@@ -46,6 +48,7 @@ class TextRequest(_Model):
 
 class ImageRequest(_Model):
     image_b64: str = Field(max_length=14_000_000)
+    image_target: ImageTarget | None = None
 
 
 class ReleaseRequest(_Model):
@@ -63,6 +66,9 @@ def build_engine() -> InferenceEngine:
         tracker_factory=TrackerFactory(s.sample_fps, s.track_timeout_seconds),
         plate_reader=plate_reader,
         foreground_color=s.foreground_color,
+        trained_colors=s.trained_colors,
+        color_device=s.device,
+        rider_attributes=s.rider_attributes,
         color_min_conf=s.color_min_conf,
     )
 
@@ -150,7 +156,7 @@ def embed_image(body: ImageRequest, request: Request) -> dict:
 @app.post("/v1/search/image")
 def describe_image(body: ImageRequest, request: Request) -> dict:
     try:
-        return _engine(request).describe_image(body.image_b64)
+        return _engine(request).describe_image(body.image_b64, body.image_target)
     except cv2.error as exc:
         raise HTTPException(status_code=400, detail="Ảnh tải lên không hợp lệ hoặc không đọc được.") from exc
     except ValueError as exc:
@@ -169,5 +175,8 @@ def health(request: Request) -> dict:
         raise HTTPException(status_code=503, detail="loading")
     import socket
     worker = request.app.state.worker
+    colors = getattr(request.app.state.engine, "track_colors", None)
     return {"status": "ok", "worker_id": socket.gethostname(), "active_run": worker.active_run,
+            "trained_colors": colors.version if colors and not colors.error else None,
+            "color_error": colors.error if colors else getattr(request.app.state.engine, "color_error", None),
             "last_error": worker.last_error, "last_success": worker.last_success}

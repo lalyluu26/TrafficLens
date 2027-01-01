@@ -16,6 +16,7 @@ from datetime import date, datetime, time, timedelta
 
 from ..core.util import norm
 from ..schemas.state import ParsedQuery, QueryFilters
+from .riders import parse_riders
 
 TRACE_CUES = (
     "di dau", "roi di", "di tiep", "truy vet", "hanh trinh", "lo trinh", "duong di", "di qua nhung",
@@ -161,7 +162,8 @@ class _Tokens:
 
 
 class RuleBasedParser:
-    def __init__(self, aliases: dict[str, str], camera_ids: list[str]) -> None:
+    def __init__(self, aliases: dict[str, str], camera_ids: list[str], *, extended=True) -> None:
+        self.extended = extended
         self.aliases = dict(sorted(aliases.items(), key=lambda kv: -len(kv[0])))
         self.camera_ids = camera_ids
 
@@ -172,7 +174,7 @@ class RuleBasedParser:
         for name, cues in (("trace", TRACE_CUES), ("count", COUNT_CUES)):
             for cue in cues:
                 for match in toks.phrase(cue):
-                    toks.consume(match.start(), match.end())
+                    toks.consume(match.start(), match.end() - (3 if self.extended and cue.endswith(" xe") else 0))
                     if intent == "search":
                         intent = name
 
@@ -180,14 +182,29 @@ class RuleBasedParser:
         plate = self._plate(toks)
         direction = self._direction(toks)
         time_range = self._time(toks, now, notes)
+        count, riders = None, []
+        special_color = []
+        if self.extended:
+            for match in toks.phrase("huong khong xac dinh"):
+                toks.consume(*match.span())
+                direction = "unknown"
+            count, riders = parse_riders(toks, {**COLOR_PHRASES, **AMBIGUOUS_COLORS, "khac": ["other"],
+                                                "khong xac dinh": ["unknown"], "xam": ["gray"]})
+            for phrase, name in (("mau khac", "other"), ("mau khong xac dinh", "unknown"), ("mau xam", "gray")):
+                for match in toks.phrase(phrase):
+                    toks.consume(*match.span())
+                    special_color.append(name)
         motion, activity, implied = self._motion(toks)
         vehicles = list(dict.fromkeys(implied + self._vehicles(toks)))
+        if (count is not None or riders) and not vehicles:
+            vehicles = ["motorcycle", "bicycle", "other"]
         if activity == "at_bus_stop":  # a person at the bus stop is waiting; a bus there is just stopped
             activity = "waiting_bus" if "person" in vehicles and "bus" not in vehicles else None
-        colors = self._colors(toks)
+        colors = self._colors(toks) + special_color
         semantic = self._residual(toks)
 
         filters = QueryFilters(
+            rider_count=count, riders=riders,
             vehicle_type=vehicles,
             color=colors,
             plate=plate,

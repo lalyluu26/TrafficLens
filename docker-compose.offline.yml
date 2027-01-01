@@ -26,6 +26,7 @@ services:
       - ./backend/config:/app/config:ro
     environment:
       <<: *offline-env
+      TL_RIDER_ATTRIBUTES: ${TL_RIDER_ATTRIBUTES:-true}
     depends_on: !override
       postgres: {condition: service_healthy}
       qdrant: {condition: service_started}

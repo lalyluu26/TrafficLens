@@ -10,6 +10,7 @@ from fastapi.responses import StreamingResponse
 from ...core.errors import NotFoundError
 from ...db.models import SourceRow, TrackRow
 from ...services.results import ResultMapper
+from ...services.playback import parked_thumbnail, parked_views
 from ..deps import container_of
 
 router = APIRouter(tags=["media"])
@@ -24,6 +25,16 @@ def track_boxes(track_id: str, request: Request) -> dict[str, list[list[float]]]
         if track is None:
             raise NotFoundError("Không tìm thấy đối tượng.")
         return {"samples": ResultMapper(container.ctx).boxes(session, track)}
+
+
+@router.get("/media/tracks/{track_id}/color-views")
+def color_views(track_id: str, request: Request) -> dict:
+    """Fetch actual inference inputs only when viewing a single result."""
+    with container_of(request).ctx.db.session() as session:
+        track = session.get(TrackRow, track_id)
+        if track is None:
+            raise NotFoundError("Không tìm thấy đối tượng.")
+        return {"views": (track.color_evidence or {}).get("views", [])}
 
 
 @router.get("/media/videos/{source_id}")
@@ -67,5 +78,9 @@ def thumbnail(track_id: str, request: Request) -> Response:
         if track is None or not track.thumbnail_key:
             raise NotFoundError("Không tìm thấy ảnh minh chứng.")
         key = track.thumbnail_key
-    data = container.ctx.store.read_bytes(key)
+        views = parked_views(track)
+        source = session.get(SourceRow, track.source_id) if views else None
+    data = parked_thumbnail(container.ctx, source, views[len(views)//2]) if source else None
+    if not data:
+        data = container.ctx.store.read_bytes(key)
     return Response(content=data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})

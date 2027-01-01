@@ -67,6 +67,11 @@ export function useDraft(
 
   return {
     value: draft,
+    replace: (value: string) => {
+      latest.current = value;
+      setDraft(value);
+      schedule();
+    },
     /** Send the current text now (e.g. before running a search that reads it from the service). */
     flush: () => send(latest.current),
     bind: {

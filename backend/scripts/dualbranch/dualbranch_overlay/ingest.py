@@ -20,6 +20,7 @@ from .config import DualSettings
 from .encoders import BranchEncoders, View
 from .camera import CameraMotion, of_track, to_first_frame
 from .motion import turn_angle, turn_of
+from trafficlens.repositories.riders import summary
 from .store import CLIP, Shot, TrackBoxesRow, TrackCameraRow, pack_boxes
 
 logger = logging.getLogger(__name__)
@@ -95,12 +96,12 @@ def install_encoders(engine: Any, encoders: BranchEncoders) -> Any:
     image_query = engine.describe_image
 
     @functools.wraps(image_query)
-    def query_without_pipeline_state(image_b64):
+    def query_without_pipeline_state(image_b64, target=None):
         with _DETECT:
             previous = list(_RIDDEN), list(_IMAGE), dict(_VIEWS)
             try:
                 _RIDDEN.clear()
-                return image_query(image_b64)
+                return image_query(image_b64, target) if target else image_query(image_b64)
             finally:
                 _RIDDEN[:], _IMAGE[:] = previous[0], previous[1]
                 _VIEWS.clear()
@@ -220,6 +221,7 @@ def install_pipeline_hooks(settings: DualSettings) -> None:
         if branch:
             whole = [Shot(t.best_offset_ms, t.quality, False, {CLIP: np.asarray(t.embedding, dtype=np.float32)})]
             index.upsert(branch, t.track_id, shots or whole, {
+                **summary(getattr(t, "attributes", None)),
                 "run_id": t.run_id, "camera_id": t.camera_id, "vehicle_type": t.vehicle_type, "color": t.color,
                 "first_ts": t.first_time.timestamp(), "last_ts": t.last_time.timestamp(),
             })

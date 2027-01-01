@@ -1,5 +1,7 @@
 # Overlay sửa lỗi AI (`aifix`)
 
+Xem [bảo vệ ID và đối chứng Tracking trên camera 1](../tracking_eval/README.md) cho thay đổi kiểm tra loại xe, mất dấu, chuyển động và ngoại hình sau ByteTrack.
+
 Sửa các lỗi phía AI trong "Báo cáo lỗi TrafficLens" (Nhóm 10, commit `26efc82`; bản cập nhật 20/12 ở commit `19a4fa4` thêm lỗi 13) mà không sửa file gốc nào. Mỗi bản sửa là một phép gán lại hoặc bọc đối tượng gốc lúc khởi động, và tắt được bằng biến `TL_AIFIX_*`.
 
 | Lỗi | Bản sửa | Biến (mặc định) |
