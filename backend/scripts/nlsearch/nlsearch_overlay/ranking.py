@@ -14,14 +14,15 @@ from trafficlens.infra.vectors import VectorFilter
 from trafficlens.services.search_service import SearchService
 
 from .textindex import TextSideIndex
+from .trained import question_map
 
 logger = logging.getLogger(__name__)
 REID_NOTE = "Đang dùng vector Re-ID"
 LIMIT = 1000
 
 
-def install_text_ranking() -> None:
-    original = SearchService._text_candidates
+def install_text_ranking(trained: bool = False) -> None:
+    original, move = SearchService._text_candidates, question_map(trained)
     if getattr(original, "_nlsearch", False):
         return
 
@@ -39,6 +40,7 @@ def install_text_ranking() -> None:
                 if prepared is not None and prepared.embed_failed:
                     raise ServiceUnavailableError("text embedding failed in prepare()")
                 vector = self.ctx.ai.embed_text([parsed.semantic_text])[0]
+            vector = move(vector) if move else vector
             hits = index.text.search(vector, VectorFilter(track_ids=[t.id for t in tracks]), limit=min(len(tracks), LIMIT))
         except Exception as exc:  # noqa: BLE001 - the attribute matches are still a valid answer
             logger.warning("Text ranking skipped: %s", exc)

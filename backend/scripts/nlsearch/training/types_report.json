@@ -1,0 +1,721 @@
+{
+ "ảnh": {
+  "miotcd": {
+   "truck": 1000,
+   "bus": 500,
+   "car": 500,
+   "pickup": 500,
+   "van": 500
+  },
+  "detrac": {
+   "bus": 195,
+   "car": 300,
+   "truck": 53,
+   "van": 300
+  },
+  "khoa": {
+   "bus": 8,
+   "car": 250,
+   "truck": 112
+  }
+ },
+ "chọn": [
+  {
+   "C": 0.01,
+   "blend": 0.0,
+   "miotcd": 0.3333,
+   "detrac": 0.5723,
+   "khoa": 0.9623,
+   "trung bình": 0.6226
+  },
+  {
+   "C": 0.01,
+   "blend": 0.25,
+   "miotcd": 0.6823,
+   "detrac": 0.9315,
+   "khoa": 0.9406,
+   "trung bình": 0.8515
+  },
+  {
+   "C": 0.01,
+   "blend": 0.5,
+   "miotcd": 0.7847,
+   "detrac": 0.9424,
+   "khoa": 0.9241,
+   "trung bình": 0.8837
+  },
+  {
+   "C": 0.01,
+   "blend": 0.75,
+   "miotcd": 0.8073,
+   "detrac": 0.9241,
+   "khoa": 0.9201,
+   "trung bình": 0.8839
+  },
+  {
+   "C": 0.01,
+   "blend": 0.9,
+   "miotcd": 0.8127,
+   "detrac": 0.9241,
+   "khoa": 0.9201,
+   "trung bình": 0.8856
+  },
+  {
+   "C": 0.01,
+   "blend": 1.0,
+   "miotcd": 0.817,
+   "detrac": 0.9241,
+   "khoa": 0.9201,
+   "trung bình": 0.8871
+  },
+  {
+   "C": 0.03,
+   "blend": 0.0,
+   "miotcd": 0.3397,
+   "detrac": 0.8185,
+   "khoa": 0.9637,
+   "trung bình": 0.7073
+  },
+  {
+   "C": 0.03,
+   "blend": 0.25,
+   "miotcd": 0.6763,
+   "detrac": 0.9269,
+   "khoa": 0.9466,
+   "trung bình": 0.8499
+  },
+  {
+   "C": 0.03,
+   "blend": 0.5,
+   "miotcd": 0.7803,
+   "detrac": 0.9361,
+   "khoa": 0.9221,
+   "trung bình": 0.8795
+  },
+  {
+   "C": 0.03,
+   "blend": 0.75,
+   "miotcd": 0.8053,
+   "detrac": 0.9178,
+   "khoa": 0.9201,
+   "trung bình": 0.8811
+  },
+  {
+   "C": 0.03,
+   "blend": 0.9,
+   "miotcd": 0.8123,
+   "detrac": 0.9241,
+   "khoa": 0.9201,
+   "trung bình": 0.8855
+  },
+  {
+   "C": 0.03,
+   "blend": 1.0,
+   "miotcd": 0.817,
+   "detrac": 0.9241,
+   "khoa": 0.9201,
+   "trung bình": 0.8871
+  },
+  {
+   "C": 0.1,
+   "blend": 0.0,
+   "miotcd": 0.4843,
+   "detrac": 0.8943,
+   "khoa": 0.9706,
+   "trung bình": 0.7831
+  },
+  {
+   "C": 0.1,
+   "blend": 0.25,
+   "miotcd": 0.679,
+   "detrac": 0.916,
+   "khoa": 0.9501,
+   "trung bình": 0.8484
+  },
+  {
+   "C": 0.1,
+   "blend": 0.5,
+   "miotcd": 0.773,
+   "detrac": 0.9309,
+   "khoa": 0.9261,
+   "trung bình": 0.8767
+  },
+  {
+   "C": 0.1,
+   "blend": 0.75,
+   "miotcd": 0.8033,
+   "detrac": 0.9189,
+   "khoa": 0.9201,
+   "trung bình": 0.8808
+  },
+  {
+   "C": 0.1,
+   "blend": 0.9,
+   "miotcd": 0.812,
+   "detrac": 0.9241,
+   "khoa": 0.9201,
+   "trung bình": 0.8854
+  },
+  {
+   "C": 0.1,
+   "blend": 1.0,
+   "miotcd": 0.817,
+   "detrac": 0.9241,
+   "khoa": 0.9201,
+   "trung bình": 0.8871
+  },
+  {
+   "C": 0.3,
+   "blend": 0.0,
+   "miotcd": 0.577,
+   "detrac": 0.9046,
+   "khoa": 0.9706,
+   "trung bình": 0.8174
+  },
+  {
+   "C": 0.3,
+   "blend": 0.25,
+   "miotcd": 0.6797,
+   "detrac": 0.916,
+   "khoa": 0.9561,
+   "trung bình": 0.8506
+  },
+  {
+   "C": 0.3,
+   "blend": 0.5,
+   "miotcd": 0.7647,
+   "detrac": 0.9274,
+   "khoa": 0.9321,
+   "trung bình": 0.8748
+  },
+  {
+   "C": 0.3,
+   "blend": 0.75,
+   "miotcd": 0.8023,
+   "detrac": 0.9189,
+   "khoa": 0.9221,
+   "trung bình": 0.8811
+  },
+  {
+   "C": 0.3,
+   "blend": 0.9,
+   "miotcd": 0.8117,
+   "detrac": 0.9178,
+   "khoa": 0.9201,
+   "trung bình": 0.8832
+  },
+  {
+   "C": 0.3,
+   "blend": 1.0,
+   "miotcd": 0.817,
+   "detrac": 0.9241,
+   "khoa": 0.9201,
+   "trung bình": 0.8871
+  },
+  {
+   "C": 1,
+   "blend": 0.0,
+   "miotcd": 0.6323,
+   "detrac": 0.9126,
+   "khoa": 0.9726,
+   "trung bình": 0.8392
+  },
+  {
+   "C": 1,
+   "blend": 0.25,
+   "miotcd": 0.6963,
+   "detrac": 0.9177,
+   "khoa": 0.9641,
+   "trung bình": 0.8594
+  },
+  {
+   "C": 1,
+   "blend": 0.5,
+   "miotcd": 0.7677,
+   "detrac": 0.9257,
+   "khoa": 0.9461,
+   "trung bình": 0.8798
+  },
+  {
+   "C": 1,
+   "blend": 0.75,
+   "miotcd": 0.801,
+   "detrac": 0.9252,
+   "khoa": 0.9221,
+   "trung bình": 0.8828
+  },
+  {
+   "C": 1,
+   "blend": 0.9,
+   "miotcd": 0.8113,
+   "detrac": 0.9178,
+   "khoa": 0.9201,
+   "trung bình": 0.8831
+  },
+  {
+   "C": 1,
+   "blend": 1.0,
+   "miotcd": 0.817,
+   "detrac": 0.9241,
+   "khoa": 0.9201,
+   "trung bình": 0.8871
+  },
+  {
+   "C": 3,
+   "blend": 0.0,
+   "miotcd": 0.668,
+   "detrac": 0.9075,
+   "khoa": 0.9706,
+   "trung bình": 0.8487
+  },
+  {
+   "C": 3,
+   "blend": 0.25,
+   "miotcd": 0.7107,
+   "detrac": 0.9052,
+   "khoa": 0.9706,
+   "trung bình": 0.8621
+  },
+  {
+   "C": 3,
+   "blend": 0.5,
+   "miotcd": 0.7713,
+   "detrac": 0.92,
+   "khoa": 0.9541,
+   "trung bình": 0.8818
+  },
+  {
+   "C": 3,
+   "blend": 0.75,
+   "miotcd": 0.8027,
+   "detrac": 0.9189,
+   "khoa": 0.9221,
+   "trung bình": 0.8812
+  },
+  {
+   "C": 3,
+   "blend": 0.9,
+   "miotcd": 0.8113,
+   "detrac": 0.9178,
+   "khoa": 0.9201,
+   "trung bình": 0.8831
+  },
+  {
+   "C": 3,
+   "blend": 1.0,
+   "miotcd": 0.817,
+   "detrac": 0.9241,
+   "khoa": 0.9201,
+   "trung bình": 0.8871
+  },
+  {
+   "C": 10,
+   "blend": 0.0,
+   "miotcd": 0.6973,
+   "detrac": 0.8978,
+   "khoa": 0.9686,
+   "trung bình": 0.8546
+  },
+  {
+   "C": 10,
+   "blend": 0.25,
+   "miotcd": 0.726,
+   "detrac": 0.9001,
+   "khoa": 0.9686,
+   "trung bình": 0.8649
+  },
+  {
+   "C": 10,
+   "blend": 0.5,
+   "miotcd": 0.7737,
+   "detrac": 0.912,
+   "khoa": 0.9686,
+   "trung bình": 0.8848
+  },
+  {
+   "C": 10,
+   "blend": 0.75,
+   "miotcd": 0.804,
+   "detrac": 0.9189,
+   "khoa": 0.9241,
+   "trung bình": 0.8824
+  },
+  {
+   "C": 10,
+   "blend": 0.9,
+   "miotcd": 0.8117,
+   "detrac": 0.9178,
+   "khoa": 0.9201,
+   "trung bình": 0.8832
+  },
+  {
+   "C": 10,
+   "blend": 1.0,
+   "miotcd": 0.817,
+   "detrac": 0.9241,
+   "khoa": 0.9201,
+   "trung bình": 0.8871
+  }
+ ],
+ "chọn, chỉnh câu mẫu": [
+  {
+   "kéo về câu mẫu": 3e-05,
+   "miotcd": 0.7793,
+   "detrac": 0.938,
+   "khoa": 0.9411,
+   "trung bình": 0.8861
+  },
+  {
+   "kéo về câu mẫu": 0.0001,
+   "miotcd": 0.783,
+   "detrac": 0.9543,
+   "khoa": 0.9446,
+   "trung bình": 0.894
+  },
+  {
+   "kéo về câu mẫu": 0.0003,
+   "miotcd": 0.7887,
+   "detrac": 0.9462,
+   "khoa": 0.9341,
+   "trung bình": 0.8897
+  },
+  {
+   "kéo về câu mẫu": 0.001,
+   "miotcd": 0.7913,
+   "detrac": 0.9523,
+   "khoa": 0.9281,
+   "trung bình": 0.8906
+  },
+  {
+   "kéo về câu mẫu": 0.003,
+   "miotcd": 0.7903,
+   "detrac": 0.9277,
+   "khoa": 0.9261,
+   "trung bình": 0.8814
+  },
+  {
+   "kéo về câu mẫu": 0.01,
+   "miotcd": 0.7963,
+   "detrac": 0.9151,
+   "khoa": 0.9201,
+   "trung bình": 0.8772
+  }
+ ],
+ "câu mẫu chưa train": {
+  "C": 0.01,
+  "blend": 1.0,
+  "miotcd": 0.817,
+  "detrac": 0.9241,
+  "khoa": 0.9201,
+  "trung bình": 0.8871
+ },
+ "đã chọn": {
+  "kéo về câu mẫu": 0.0001,
+  "miotcd": 0.783,
+  "detrac": 0.9543,
+  "khoa": 0.9446,
+  "trung bình": 0.894
+ },
+ "kiểm tra": {
+  "truck3cam": {
+   "nhãn do": "Claude",
+   "câu mẫu (cũ)": {
+    "bảng": {
+     "bus": {
+      "truck": 4,
+      "bus": 32
+     },
+     "car": {
+      "car": 187,
+      "bus": 5,
+      "truck": 3
+     },
+     "pickup": {
+      "car": 7,
+      "truck": 2
+     },
+     "truck": {
+      "truck": 210,
+      "bus": 14,
+      "car": 2
+     },
+     "van": {
+      "truck": 20,
+      "car": 7,
+      "bus": 23
+     }
+    },
+    "car": {
+     "có": 195,
+     "tìm được": 187,
+     "được gọi": 189
+    },
+    "truck": {
+     "có": 226,
+     "tìm được": 210,
+     "được gọi": 217
+    },
+    "bus": {
+     "có": 36,
+     "tìm được": 32,
+     "được gọi": 51
+    }
+   },
+   "đã train": {
+    "bảng": {
+     "bus": {
+      "truck": 9,
+      "bus": 27
+     },
+     "car": {
+      "car": 190,
+      "truck": 5
+     },
+     "pickup": {
+      "car": 8,
+      "truck": 1
+     },
+     "truck": {
+      "car": 5,
+      "truck": 221
+     },
+     "van": {
+      "truck": 33,
+      "car": 15,
+      "bus": 2
+     }
+    },
+    "car": {
+     "có": 195,
+     "tìm được": 190,
+     "được gọi": 195
+    },
+    "truck": {
+     "có": 226,
+     "tìm được": 221,
+     "được gọi": 235
+    },
+    "bus": {
+     "có": 36,
+     "tìm được": 27,
+     "được gọi": 27
+    }
+   }
+  },
+  "khoa": {
+   "nhãn do": "người (tên file)",
+   "câu mẫu (cũ)": {
+    "bảng": {
+     "bus": {
+      "bus": 6
+     },
+     "car": {
+      "car": 32
+     },
+     "truck": {
+      "truck": 26
+     }
+    },
+    "car": {
+     "có": 32,
+     "tìm được": 32,
+     "được gọi": 32
+    },
+    "truck": {
+     "có": 26,
+     "tìm được": 26,
+     "được gọi": 26
+    },
+    "bus": {
+     "có": 6,
+     "tìm được": 6,
+     "được gọi": 6
+    }
+   },
+   "đã train": {
+    "bảng": {
+     "bus": {
+      "bus": 6
+     },
+     "car": {
+      "car": 32
+     },
+     "truck": {
+      "truck": 26
+     }
+    },
+    "car": {
+     "có": 32,
+     "tìm được": 32,
+     "được gọi": 32
+    },
+    "truck": {
+     "có": 26,
+     "tìm được": 26,
+     "được gọi": 26
+    },
+    "bus": {
+     "có": 6,
+     "tìm được": 6,
+     "được gọi": 6
+    }
+   }
+  },
+  "stations": {
+   "nhãn do": "Claude",
+   "câu mẫu (cũ)": {
+    "bảng": {
+     "bus": {
+      "truck": 16,
+      "bus": 40,
+      "car": 5
+     },
+     "car": {
+      "car": 63,
+      "truck": 31,
+      "bus": 22
+     },
+     "pickup": {
+      "truck": 3,
+      "car": 1
+     },
+     "truck": {
+      "truck": 68,
+      "bus": 9
+     },
+     "van": {
+      "bus": 25,
+      "truck": 35,
+      "car": 2
+     }
+    },
+    "car": {
+     "có": 116,
+     "tìm được": 63,
+     "được gọi": 68
+    },
+    "truck": {
+     "có": 77,
+     "tìm được": 68,
+     "được gọi": 115
+    },
+    "bus": {
+     "có": 61,
+     "tìm được": 40,
+     "được gọi": 71
+    }
+   },
+   "đã train": {
+    "bảng": {
+     "bus": {
+      "truck": 24,
+      "bus": 28,
+      "car": 9
+     },
+     "car": {
+      "car": 79,
+      "truck": 35,
+      "bus": 2
+     },
+     "pickup": {
+      "car": 2,
+      "truck": 2
+     },
+     "truck": {
+      "truck": 72,
+      "car": 5
+     },
+     "van": {
+      "car": 12,
+      "truck": 49,
+      "bus": 1
+     }
+    },
+    "car": {
+     "có": 116,
+     "tìm được": 79,
+     "được gọi": 93
+    },
+    "truck": {
+     "có": 77,
+     "tìm được": 72,
+     "được gọi": 131
+    },
+    "bus": {
+     "có": 61,
+     "tìm được": 28,
+     "được gọi": 30
+    }
+   }
+  },
+  "A": {
+   "nhãn do": "người gán A",
+   "câu mẫu (cũ)": {
+    "bảng": {
+     "bus": {
+      "bus": 19,
+      "truck": 1,
+      "car": 2
+     },
+     "car": {
+      "car": 224,
+      "truck": 3,
+      "bus": 11
+     },
+     "truck": {
+      "bus": 1,
+      "truck": 2
+     }
+    },
+    "car": {
+     "có": 238,
+     "tìm được": 224,
+     "được gọi": 226
+    },
+    "truck": {
+     "có": 3,
+     "tìm được": 2,
+     "được gọi": 6
+    },
+    "bus": {
+     "có": 22,
+     "tìm được": 19,
+     "được gọi": 31
+    }
+   },
+   "đã train": {
+    "bảng": {
+     "bus": {
+      "bus": 18,
+      "car": 2,
+      "truck": 2
+     },
+     "car": {
+      "car": 227,
+      "truck": 9,
+      "bus": 2
+     },
+     "truck": {
+      "bus": 1,
+      "truck": 2
+     }
+    },
+    "car": {
+     "có": 238,
+     "tìm được": 227,
+     "được gọi": 229
+    },
+    "truck": {
+     "có": 3,
+     "tìm được": 2,
+     "được gọi": 13
+    },
+    "bus": {
+     "có": 22,
+     "tìm được": 18,
+     "được gọi": 21
+    }
+   }
+  }
+ }
+}

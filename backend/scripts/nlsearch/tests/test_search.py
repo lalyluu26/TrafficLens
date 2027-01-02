@@ -38,14 +38,23 @@ def engine():
 
 
 @pytest.fixture
-def world(settings, bus, engine, monkeypatch):
+def everything_means_white(monkeypatch):
+    """A question matrix whose effect cannot be missed."""
+    from nlsearch_overlay import ranking
+
+    white = ColorTextEmbedder().embed_texts(["trắng"])[0].tolist()
+    monkeypatch.setattr(ranking, "question_map", lambda enabled: (lambda vector: white) if enabled else None)
+
+
+@pytest.fixture
+def world(request, settings, bus, engine, monkeypatch):
     """The API and the pipeline with the overlay's vector index, and a white and a red truck already processed."""
     from aifix_overlay.patches import install_full_question
     from nlsearch_overlay.ranking import install_text_ranking
 
     monkeypatch.setattr(SearchService, "prepare", SearchService.prepare)  # both are restored after the test
     monkeypatch.setattr(SearchService, "_text_candidates", SearchService._text_candidates)
-    install_text_ranking()
+    install_text_ranking(trained=getattr(request, "param", False))
     install_full_question()
     assert settings.embedding_backend == "reid"
     store = LocalObjectStore(settings.local_storage_dir)
@@ -87,6 +96,13 @@ def test_free_description_is_ranked_by_the_clip_collection(world, tmp_path):
     assert not any("vector Re-ID" in n for n in parsed["notes"]), parsed["notes"]
     results, _ = search(world, "xe tải chở hàng trắng")
     assert results[0]["color"] == "white"
+
+
+@pytest.mark.parametrize(("world", "first"), [(True, "white"), (False, "red")], indirect=["world"])
+def test_the_trained_matrix_is_applied_to_the_question(everything_means_white, world, first, tmp_path):
+    process(world, tmp_path)
+    results, parsed = search(world, "xe tải chở hàng đỏ")
+    assert parsed["filters"]["color"] == [] and results[0]["color"] == first
 
 
 def test_plain_attribute_question_is_unchanged(world, tmp_path):

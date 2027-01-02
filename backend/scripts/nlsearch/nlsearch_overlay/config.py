@@ -22,6 +22,9 @@ class NlsearchSettings(BaseSettings):
     # "xe container", "xe bồn" … also rank by the word itself, not only by the class truck.
     truck_words: bool = True
     fast_reid: bool = True
+    # Layers trained by ../training (trained.py). Each falls back to the untrained behaviour without its file.
+    trained_types: bool = False  # finds more trucks but fewer buses: see training/README.md
+    trained_text: bool = True
 
     # Only docker-compose.offline-types.yml (offline_ai.py, sure_types.py)
     ai_base: str = "dualbranch_overlay.ai"

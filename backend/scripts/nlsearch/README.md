@@ -4,6 +4,8 @@ Stack mặc định (`docker-compose.yml`) dùng vector Re-ID, DeepSORT và bộ
 
 **Tình trạng (30/12/2026):** test qua hết. Đã chạy trong Docker ở chế độ xử lý video có sẵn (Offline), trên một project tách riêng với một video 90 giây. **Chưa thử với Kafka, Spark và Airflow** (chế độ Streaming), chưa thử trên stack chính.
 
+**Đã train thêm (31/12/2026):** một lớp nhỏ cho mô tả tự do (bật mặc định) và một lớp cho loại xe (tắt mặc định). Cách train, kết quả và lệnh chạy lại: [training/README.md](training/README.md). Hai lớp này chưa chạy trong Docker.
+
 Không dùng chung với `npm run dev:offline`, `docker-compose.aifix.yml` hay `docker-compose.viclip.yml`: các stack đó có điểm vào riêng. Riêng phần nhận loại xe đã có bản cho `dev:offline`, xem mục ngay dưới.
 
 ## Loại xe cho `dev:offline`
@@ -71,6 +73,7 @@ Gỡ: chạy lại stack cũ, không có `-f docker-compose.nlsearch.yml`. Hai b
 | Loại xe | CLIP quyết định ô tô / xe tải / xe buýt, cộng điểm qua cả track. Dùng lại vector CLIP đã tính cho màu nên không chạy thêm mô hình nào | `vehicle_type.py` |
 | Từ vựng | Hiểu thêm: xe đầu kéo, xe bồn, xe cẩu, xe trộn bê tông, xe thùng, rơ moóc, bán tải, pickup… Sửa lỗi "xe bên trái đường" bị hiểu là xe ben | `words.py` |
 | Mô tả tự do | Lưu thêm vector CLIP của mỗi track vào `tracks_text`; câu hỏi được xếp hạng theo đó. Hỏng phần này thì vẫn lọc theo thuộc tính như cũ | `textindex.py`, `ranking.py` |
+| Phần đã train | Chỉnh vector câu hỏi trước khi so với ảnh; tuỳ chọn thay câu mẫu loại xe | `trained.py`, `trained/`, `training/` |
 | Tốc độ | OSNet / MobileNetV2 chạy trên CPU nhanh khoảng 3 lần trong Docker, vector không đổi | `speed.py` |
 | Lỗi DeepSORT | Tránh lỗi làm hỏng lượt xử lý khi xe rời khung hình, kể cả với image build trước khi sửa file gốc (mục dưới) | `deepsort_fix.py` |
 
@@ -98,6 +101,8 @@ Ngày 30/12/2026 dòng này được sửa ở file gốc: `dead_targets = list(
 | `TL_NLSEARCH_TEXT_INDEX` | `true` | Lưu và tìm theo vector mô tả |
 | `TL_NLSEARCH_TEXT_COLLECTION` | `tracks_text` | Tên bộ sưu tập |
 | `TL_NLSEARCH_TRUCK_WORDS` | `true` | Từ vựng xe tải |
+| `TL_NLSEARCH_TRAINED_TEXT` | `true` | Dùng lớp đã train cho mô tả tự do |
+| `TL_NLSEARCH_TRAINED_TYPES` | `false` | Dùng lớp đã train cho loại xe: thêm xe tải, mất bớt xe buýt |
 | `TL_NLSEARCH_FAST_REID` | `true` | Tăng tốc Re-ID trên CPU |
 | `TL_SEMANTIC_MIN_SCORE` | 0.18 | Độ giống tối thiểu với phần mô tả |
 
@@ -209,7 +214,7 @@ Phần `dev:offline`: `bash backend/data/eval/offline_types/cfg/dc.sh up -d --wa
 
 - Chưa thử chế độ Streaming.
 - Xử lý vẫn chậm hơn thời gian thực: 162 giây cho 90 giây video với 4 CPU. Mặc định của stack là 2 CPU.
-- **Xếp hạng theo mô tả tự do còn yếu:** với kiểu thùng xe tải chỉ hơn xếp bừa một chút (mục "Xếp hạng theo mô tả"). Ví dụ trên video thử: "xe tải thùng kín màu trắng" cho 5 kết quả với điểm sát nhau (0,287–0,297), có cả xe không phải thùng kín; "xe container màu vàng" trả về một xe buýt nhỏ màu vàng, vì xe đó bị nhận nhầm là xe tải.
+- **Xếp hạng theo mô tả tự do còn yếu:** với kiểu thùng xe tải, mAP sau khi train là 0,269 (trước 0,230, xếp bừa khoảng 0,20). Ví dụ trên video thử, trước khi train: "xe tải thùng kín màu trắng" cho 5 kết quả với điểm sát nhau (0,287–0,297), có cả xe không phải thùng kín; "xe container màu vàng" trả về một xe buýt nhỏ màu vàng, vì xe đó bị nhận nhầm là xe tải.
 - Tuỳ chọn "Gộp các khung hình gần nhau" (có sẵn, đang bật) chỉ giữ một kết quả cho các xe cùng loại, cùng màu trong 24 giây: video thử có 34 track xe tải nhưng câu "tìm xe tải" trả về 19. Tắt nó để thấy đủ.
 - Chưa có số cho xe máy: overlay không đổi cách nhận diện xe máy.
 - Xe van và xe bán tải không có lớp riêng. "Xe bán tải" được tìm trong nhóm xe tải, nhưng 7/9 lượt xe bán tải trong video bị gọi là ô tô.

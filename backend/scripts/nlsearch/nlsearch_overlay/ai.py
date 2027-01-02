@@ -10,7 +10,7 @@ import logging
 from trafficlens.ai import main as original
 from trafficlens.core.config import get_settings
 
-from . import deepsort_fix, vehicle_type
+from . import deepsort_fix, trained, vehicle_type
 from .config import NlsearchSettings
 from .detector import TwoDetectors
 from .speed import FastReidEmbedder, round_denormals_to_zero
@@ -44,6 +44,7 @@ def build_engine():
         engine.image_embedder = FastReidEmbedder(engine.image_embedder)
     if settings.clip_types and s.embedding_backend == "reid":
         vehicle_type.install(engine)
+        engine.type_prompts = trained.types(engine.type_prompts, settings.trained_types)
     logger.warning("nlsearch_overlay (AI) active: engine=%s detector=%s text_index=%s %s", type(engine).__name__,
                    type(engine.detector).__name__, needs_text_index(s), settings.model_dump())
     _engine = engine

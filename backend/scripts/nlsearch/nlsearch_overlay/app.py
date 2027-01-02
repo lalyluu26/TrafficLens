@@ -20,7 +20,7 @@ settings = NlsearchSettings()
 if settings.truck_words:
     install_truck_words()
 if settings.text_index:
-    install_text_ranking()
+    install_text_ranking(settings.trained_text)
     install_full_question()  # last, so that the ranking above also gets the vector of the whole question
 
 

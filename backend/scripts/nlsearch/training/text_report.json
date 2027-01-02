@@ -1,0 +1,276 @@
+{
+ "chưa train": {
+  "mAP miotcd": 0.3061,
+  "mAP detrac": 0.61,
+  "mAP khoa": 0.8754,
+  "đúng nghĩa": 0.1241
+ },
+ "đã thử": [
+  {
+   "nghĩa": 0.0,
+   "ảnh": 1.0,
+   "kéo về 0": 0.003,
+   "mAP miotcd": 0.3682,
+   "mAP detrac": 0.6237,
+   "mAP khoa": 0.8035,
+   "đúng nghĩa": 0.1693,
+   "mAP trung bình": 0.5985
+  },
+  {
+   "nghĩa": 0.0,
+   "ảnh": 1.0,
+   "kéo về 0": 0.01,
+   "mAP miotcd": 0.3645,
+   "mAP detrac": 0.6537,
+   "mAP khoa": 0.7992,
+   "đúng nghĩa": 0.1717,
+   "mAP trung bình": 0.6058
+  },
+  {
+   "nghĩa": 0.0,
+   "ảnh": 1.0,
+   "kéo về 0": 0.1,
+   "mAP miotcd": 0.3548,
+   "mAP detrac": 0.677,
+   "mAP khoa": 0.8409,
+   "đúng nghĩa": 0.1238,
+   "mAP trung bình": 0.6242
+  },
+  {
+   "nghĩa": 1.0,
+   "ảnh": 0.0,
+   "kéo về 0": 0.003,
+   "mAP miotcd": 0.3342,
+   "mAP detrac": 0.6703,
+   "mAP khoa": 0.8074,
+   "đúng nghĩa": 0.7425,
+   "mAP trung bình": 0.604
+  },
+  {
+   "nghĩa": 1.0,
+   "ảnh": 0.0,
+   "kéo về 0": 0.01,
+   "mAP miotcd": 0.3306,
+   "mAP detrac": 0.6748,
+   "mAP khoa": 0.7987,
+   "đúng nghĩa": 0.7456,
+   "mAP trung bình": 0.6014
+  },
+  {
+   "nghĩa": 1.0,
+   "ảnh": 0.0,
+   "kéo về 0": 0.1,
+   "mAP miotcd": 0.3202,
+   "mAP detrac": 0.5945,
+   "mAP khoa": 0.8285,
+   "đúng nghĩa": 0.5212,
+   "mAP trung bình": 0.5811
+  },
+  {
+   "nghĩa": 1.0,
+   "ảnh": 1.0,
+   "kéo về 0": 0.003,
+   "mAP miotcd": 0.3532,
+   "mAP detrac": 0.6635,
+   "mAP khoa": 0.8204,
+   "đúng nghĩa": 0.6994,
+   "mAP trung bình": 0.6124
+  },
+  {
+   "nghĩa": 1.0,
+   "ảnh": 1.0,
+   "kéo về 0": 0.01,
+   "mAP miotcd": 0.3439,
+   "mAP detrac": 0.654,
+   "mAP khoa": 0.8048,
+   "đúng nghĩa": 0.7232,
+   "mAP trung bình": 0.6009
+  },
+  {
+   "nghĩa": 1.0,
+   "ảnh": 1.0,
+   "kéo về 0": 0.1,
+   "mAP miotcd": 0.3265,
+   "mAP detrac": 0.6878,
+   "mAP khoa": 0.8788,
+   "đúng nghĩa": 0.5515,
+   "mAP trung bình": 0.631
+  }
+ ],
+ "đã chọn": {
+  "nghĩa": 1.0,
+  "ảnh": 0.0,
+  "kéo về 0": 0.01,
+  "mAP miotcd": 0.3306,
+  "mAP detrac": 0.6748,
+  "mAP khoa": 0.7987,
+  "đúng nghĩa": 0.7456,
+  "mAP trung bình": 0.6014
+ },
+ "kiểm tra": {
+  "loại và màu (người gán A)": {
+   "số câu": 24,
+   "số ảnh": 275,
+   "xếp bừa": 0.041,
+   "chưa train": 0.241,
+   "đã train": 0.3,
+   "chênh lệch 95%": [
+    -0.004,
+    0.135
+   ],
+   "từng câu": {
+    "ô tô màu đen": [
+     0.225,
+     0.264
+    ],
+    "ô tô màu trắng": [
+     0.414,
+     0.503
+    ],
+    "ô tô màu xám": [
+     0.184,
+     0.178
+    ],
+    "ô tô màu bạc": [
+     0.239,
+     0.21
+    ],
+    "ô tô màu đỏ": [
+     0.807,
+     0.702
+    ],
+    "ô tô màu xanh dương": [
+     0.183,
+     0.188
+    ],
+    "ô tô màu xanh lá": [
+     0.506,
+     0.542
+    ],
+    "ô tô màu nâu": [
+     0.07,
+     0.094
+    ],
+    "ô tô màu cam": [
+     0.388,
+     0.295
+    ],
+    "xe buýt màu đen": [
+     0.646,
+     0.41
+    ],
+    "xe buýt màu trắng": [
+     0.156,
+     0.189
+    ],
+    "xe buýt màu xám": [
+     0.298,
+     0.305
+    ],
+    "xe buýt màu bạc": [
+     0.061,
+     0.043
+    ],
+    "xe buýt màu đỏ": [
+     0.591,
+     0.53
+    ],
+    "xe buýt màu xanh dương": [
+     0.163,
+     0.171
+    ],
+    "xe buýt màu vàng": [
+     0.125,
+     0.145
+    ],
+    "xe máy màu đen": [
+     0.015,
+     0.025
+    ],
+    "xe máy màu trắng": [
+     0.005,
+     0.006
+    ],
+    "xe máy màu xám": [
+     0.037,
+     0.343
+    ],
+    "xe máy màu đỏ": [
+     0.04,
+     0.523
+    ],
+    "xe máy màu xanh dương": [
+     0.107,
+     0.51
+    ],
+    "xe tải màu bạc": [
+     0.5,
+     1.0
+    ],
+    "xe tải màu xanh lá": [
+     0.024,
+     0.028
+    ],
+    "xe tải màu vàng": [
+     0.005,
+     0.005
+    ]
+   }
+  },
+  "kiểu thùng xe tải (nhãn Claude)": {
+   "số câu": 7,
+   "số ảnh": 140,
+   "xếp bừa": 0.198,
+   "chưa train": 0.23,
+   "đã train": 0.269,
+   "chênh lệch 95%": [
+    0.017,
+    0.064
+   ],
+   "từng câu": {
+    "xe container": [
+     0.207,
+     0.224
+    ],
+    "xe tải chở container": [
+     0.19,
+     0.198
+    ],
+    "xe tải thùng kín": [
+     0.453,
+     0.555
+    ],
+    "xe tải phủ bạt": [
+     0.294,
+     0.372
+    ],
+    "xe tải thùng mui bạt": [
+     0.284,
+     0.299
+    ],
+    "xe đầu kéo": [
+     0.108,
+     0.144
+    ],
+    "xe tải thùng lửng": [
+     0.076,
+     0.094
+    ]
+   }
+  }
+ },
+ "độ giống": {
+  "chưa train": [
+   0.2,
+   0.235,
+   0.27,
+   0.286
+  ],
+  "đã train": [
+   0.17,
+   0.223,
+   0.28,
+   0.303
+  ]
+ }
+}

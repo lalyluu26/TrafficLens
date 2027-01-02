@@ -35,6 +35,7 @@ assert isinstance(engine.image_embedder, FastReidEmbedder) and engine.image_embe
 assert not isinstance(engine.color_embedder, FastReidEmbedder)
 vectors = m.build_worker_vectors(get_settings())
 assert type(engine).__name__ == "TypedEngine"
+assert type(engine.type_prompts).__name__ == ("TrainedTypes" if o.settings.trained_types else "TypePrompts")
 from trafficlens.ai.deep_sort.tracker import Tracker
 assert Tracker.update._nlsearch
 assert vectors.collection == "tracks" and vectors.text.collection == "tracks_text"
@@ -76,6 +77,8 @@ from trafficlens.services.search_service import SearchService
 from nlsearch_overlay import app as o
 assert o.app.title == "TrafficLens API" and parser.VEHICLE_PHRASES["xe dau keo"] == "truck"
 assert SearchService._text_candidates.__wrapped__._nlsearch and SearchService.prepare.__wrapped__
+from nlsearch_overlay.trained import question_map
+assert o.settings.trained_text and question_map(True) is not None  # the trained file is in the repository
 captured = {}
 o.Container.build = classmethod(lambda cls, s, **kw: captured.update(kw) or "container")
 s = o.get_settings()
@@ -98,6 +101,10 @@ def run(code: str, tmp_path: Path, **extra: str) -> None:
 
 def test_ai_entry_point_on_the_default_stack(tmp_path):
     run(AI, tmp_path)
+
+
+def test_ai_entry_point_with_trained_types(tmp_path):
+    run(AI.replace("engine = m.build_engine()", "assert o.settings.trained_types; engine = m.build_engine()"), tmp_path, TL_NLSEARCH_TRAINED_TYPES="true")
 
 
 def test_ai_entry_point_adds_nothing_to_a_clip_and_coco_stack(tmp_path):
